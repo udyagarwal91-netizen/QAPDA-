@@ -1,0 +1,28 @@
+# Build plan (from the approved Architecture Proposal, Section 13)
+
+| Phase | Weeks | Status |
+|---|---|---|
+| Foundation | 1–2 | In progress — database, security, ledger, QR done; needs accounts below for environments, login and admin shell |
+| B2B core | 3–12 | Next |
+| Shop: POS, settlement | 13–15 | |
+| Pilot gate: 3 brands, 10 franchisees, one pincode | 15 | |
+| B2C and delivery | 16–23 | |
+| AI and scale | 24–30 | |
+| Full launch | 30 | |
+
+## Accounts Param must open (in his / the LLP's name)
+Start the slow ones in week 1: Razorpay Route and the WhatsApp BSP take weeks to approve.
+
+| Account | Why | Lead time |
+|---|---|---|
+| GitHub (organisation `qapda`) | Holds this code; connects to Claude Code | Same day |
+| Supabase (Pro, Mumbai region) — two projects: `qapda-qa`, `qapda-prod` | Database, login, files | Same day |
+| Vercel (Pro) | Hosting web apps and QA links | Same day |
+| Razorpay (Payment Gateway + Route + RazorpayX) | Collections, escrow, payouts | 2–6 weeks (marketplace review) |
+| WhatsApp BSP (Gupshup, AiSensy or Wati) + Meta Business verification | Bot and campaigns | 2–4 weeks |
+| MSG91 + DLT registration | OTP SMS | 1–2 weeks |
+| Domain `qapda.in` + Cloudflare | Web addresses, security | Same day |
+| Expo (EAS) | Store OS and Fleet app builds | Same day |
+| Anthropic API, Sarvam AI, fal.ai | AI assistant, voice, images | Same day (needed from week 24) |
+
+Never paste passwords or keys into a chat. Each service's keys go into Supabase / Vercel settings, and `.env.example` lists the names.

@@ -1,0 +1,42 @@
+# QAPDA
+
+The franchise operating system for small garment retailers: multi-brand sale-or-return buying,
+shop billing (POS), own products, online selling, delivery, and weekly settlement — all money
+through the QAPDA account.
+
+Approved documents: **QAPDA PRD v2** and the **QAPDA Architecture Proposal** (20 Nov 2026).
+
+## What is built so far (Foundation phase)
+
+| Part | Status | Where |
+|---|---|---|
+| Repository layout and AI rules | Done | `CLAUDE.md`, folders below |
+| Database: identity, catalog, inventory/QR, ledger, audit | Done, tested | `db/migrations` |
+| Security: each brand and franchisee sees only its own data | Done, tested | `db/migrations/0006_row_level_security.sql`, `db/tests/checks.sql` |
+| Money rules: price structure, every PRD money event, weekly settlement | Done, tested | `core/ledger` |
+| QR serials, 30-day return clock, box packing check | Done, tested | `core/inventory-qr` |
+| Apps (Brand Panel, Store OS, Customer, Fleet, Admin, WhatsApp) | Next phases | `apps/` |
+
+Test results: 41 unit tests and 11 database checks, all passing.
+
+## Folder map
+
+```
+apps/        one folder per app (built in the next phases)
+core/        shared services: ledger and inventory-qr are built; others are next
+db/          migrations, local test setup, database checks
+specs/       what each module does + plain-English test scripts + changelog
+decisions/   why each architecture choice was made
+```
+
+## Running the checks (for whoever runs the build)
+
+```
+pnpm install
+pnpm test        # money and QR rules
+pnpm db:test     # database security and ledger rules (needs Postgres 16 installed)
+```
+
+## Next phase
+
+See `specs/platform/BUILD-PLAN.md`. The next slice needs the accounts listed there.
