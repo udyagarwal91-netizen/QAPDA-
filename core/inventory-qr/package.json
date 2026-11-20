@@ -1,1 +1,1 @@
-{ "name": "@qapda/inventory-qr", "version": "0.1.0", "private": true, "main": "src/index.ts" }
+{"name":"@qapda/inventory-qr","version":"0.1.0","private":true,"main":"src/index.ts","dependencies":{"pdf-lib":"1.17.1","qrcode":"1.5.4"},"devDependencies":{"@types/qrcode":"1.5.5"}}

@@ -1,0 +1,249 @@
+/**
+ * Piece stickers and box labels (PRD 16.1, 16.2; inventory-qr SPEC "B2B core slice").
+ * A piece sticker carries the QR (piece link), the MRP, the SKU and the serial printed in two
+ * groups of five so it can be typed in by hand if the QR is damaged. A box label carries the box
+ * QR, "Box n of N", the order reference and the addresses.
+ *
+ * QR codes are drawn as vector squares, so they stay sharp on any printer.
+ * The standard PDF fonts have no ₹ sign, so the MRP is printed as "Rs.".
+ */
+import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from 'pdf-lib';
+import QRCode from 'qrcode';
+import { assertPaise, formatINR } from '../../ledger/src/index';
+import { boxUrl, isValidSerial, pieceUrl } from './serial';
+
+const PT_PER_MM = 72 / 25.4;
+const mm = (v: number) => v * PT_PER_MM;
+const BLACK = rgb(0, 0, 0);
+
+export interface SheetLayout {
+  name: string;
+  pageWidthMm: number;
+  pageHeightMm: number;
+  cols: number;
+  rows: number;
+  labelWidthMm: number;
+  labelHeightMm: number;
+  marginTopMm: number;
+  marginLeftMm: number;
+  /** Distance from the left edge of one label to the next (label width + gap). */
+  pitchXMm: number;
+  /** Distance from the top edge of one label to the next. */
+  pitchYMm: number;
+}
+
+/** A4 sheet, 24 labels of 63.5 × 33.9 mm (common office label stock, e.g. L7159 size). */
+export const A4_24: SheetLayout = {
+  name: 'A4 24-up 63.5×33.9 mm',
+  pageWidthMm: 210, pageHeightMm: 297, cols: 3, rows: 8,
+  labelWidthMm: 63.5, labelHeightMm: 33.9, marginTopMm: 13.1, marginLeftMm: 6.5,
+  pitchXMm: 66.0, pitchYMm: 33.9,
+};
+
+/** Thermal roll printer, one 50 × 25 mm sticker per page. */
+export const ROLL_50x25: SheetLayout = {
+  name: 'Roll 50×25 mm',
+  pageWidthMm: 50, pageHeightMm: 25, cols: 1, rows: 1,
+  labelWidthMm: 50, labelHeightMm: 25, marginTopMm: 0, marginLeftMm: 0, pitchXMm: 50, pitchYMm: 25,
+};
+
+/** Shipping label, 100 × 150 mm (4 × 6 inch), one box per page. */
+export const BOX_100x150: SheetLayout = {
+  name: 'Box label 100×150 mm',
+  pageWidthMm: 100, pageHeightMm: 150, cols: 1, rows: 1,
+  labelWidthMm: 100, labelHeightMm: 150, marginTopMm: 0, marginLeftMm: 0, pitchXMm: 100, pitchYMm: 150,
+};
+
+export interface StickerItem {
+  serial: string;
+  mrpPaise: number;
+  skuCode: string;
+  size?: string;
+  colour?: string;
+}
+
+export interface BoxLabel {
+  serial: string;
+  boxNo: number;
+  boxCount: number;
+  orderRef: string;
+  fromName: string;
+  toName: string;
+  toAddress?: string;
+  pieces: number;
+}
+
+/** "ABCDEFGHJK" → "ABCDE FGHJK": easier to read and type; the space is ignored when typed back. */
+export function printedSerial(serial: string): string {
+  return `${serial.slice(0, 5)} ${serial.slice(5)}`;
+}
+
+/** "MRP Rs. 1,29,999" — Indian digit grouping, no ₹ glyph (not in the standard PDF fonts). */
+export function printedMrp(mrpPaise: number): string {
+  return `MRP Rs. ${formatINR(mrpPaise).replace('₹', '')}`;
+}
+
+export function stickerLines(item: StickerItem): string[] {
+  const variant = [item.colour, item.size && `Size ${item.size}`].filter(Boolean).join(' · ');
+  return [printedMrp(item.mrpPaise), '(Incl. of all taxes)', item.skuCode, variant, printedSerial(item.serial)].filter(
+    (l): l is string => !!l,
+  );
+}
+
+export interface Placement {
+  page: number; // 0-based
+  xMm: number; // label's left edge from the page's left edge
+  yMm: number; // label's top edge from the page's top edge
+}
+
+/** Where label number i goes on the sheet. */
+export function placement(i: number, layout: SheetLayout): Placement {
+  const perPage = layout.cols * layout.rows;
+  const k = i % perPage;
+  return {
+    page: Math.floor(i / perPage),
+    xMm: layout.marginLeftMm + (k % layout.cols) * layout.pitchXMm,
+    yMm: layout.marginTopMm + Math.floor(k / layout.cols) * layout.pitchYMm,
+  };
+}
+
+export function pageCount(labels: number, layout: SheetLayout): number {
+  return Math.ceil(labels / (layout.cols * layout.rows));
+}
+
+/** Checks a print run before anything is drawn. Returns problems in plain words (empty = fine). */
+export function checkPrintRun(items: StickerItem[]): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  if (!items.length) problems.push('Nothing to print');
+  for (const it of items) {
+    if (!isValidSerial(it.serial)) problems.push(`${it.serial}: not a valid QAPDA serial`);
+    if (seen.has(it.serial)) problems.push(`${it.serial}: printed twice in this run`);
+    seen.add(it.serial);
+    try {
+      assertPaise(it.mrpPaise, 'MRP');
+      if (it.mrpPaise <= 0) problems.push(`${it.serial}: MRP must be more than zero`);
+    } catch {
+      problems.push(`${it.serial}: MRP must be whole paise`);
+    }
+    if (!it.skuCode.trim()) problems.push(`${it.serial}: SKU code missing`);
+  }
+  return problems;
+}
+
+/** Draws a QR code with its top-left corner at (xPt, yTopPt) in PDF points. */
+function drawQr(page: PDFPage, text: string, xPt: number, yTopPt: number, sidePt: number) {
+  const qr = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const n = qr.modules.size;
+  const quiet = 2; // modules of white border inside the drawn square
+  const cell = sidePt / (n + quiet * 2);
+  for (let r = 0; r < n; r++) {
+    let c = 0;
+    while (c < n) {
+      if (!qr.modules.get(r, c)) { c++; continue; }
+      const start = c;
+      while (c < n && qr.modules.get(r, c)) c++;
+      page.drawRectangle({
+        x: xPt + (start + quiet) * cell,
+        y: yTopPt - (r + quiet + 1) * cell,
+        width: (c - start) * cell,
+        height: cell,
+        color: BLACK,
+      });
+    }
+  }
+}
+
+/** Largest font size ≤ max at which the text fits the width. */
+function fit(font: PDFFont, text: string, maxSize: number, widthPt: number): number {
+  let size = maxSize;
+  while (size > 4 && font.widthOfTextAtSize(text, size) > widthPt) size -= 0.25;
+  return size;
+}
+
+async function newDoc(title: string) {
+  const doc = await PDFDocument.create();
+  doc.setTitle(title);
+  doc.setCreator('QAPDA');
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const mono = await doc.embedFont(StandardFonts.CourierBold);
+  return { doc, regular, bold, mono };
+}
+
+/** Piece stickers for a print run, laid out on the chosen sheet. */
+export async function stickerSheetPdf(items: StickerItem[], layout: SheetLayout = A4_24): Promise<Uint8Array> {
+  const problems = checkPrintRun(items);
+  if (problems.length) throw new Error(`Cannot print: ${problems.join('; ')}`);
+  const { doc, regular, bold, mono } = await newDoc('QAPDA piece stickers');
+  const pages: PDFPage[] = [];
+  for (let p = 0; p < pageCount(items.length, layout); p++) {
+    pages.push(doc.addPage([mm(layout.pageWidthMm), mm(layout.pageHeightMm)]));
+  }
+  items.forEach((item, i) => {
+    const at = placement(i, layout);
+    const page = pages[at.page]!;
+    const pad = mm(1.5);
+    const left = mm(at.xMm);
+    const top = mm(layout.pageHeightMm - at.yMm);
+    const h = mm(layout.labelHeightMm);
+    const w = mm(layout.labelWidthMm);
+    const qrSide = Math.min(h - 2 * pad, w * 0.45);
+    drawQr(page, pieceUrl(item.serial), left + pad, top - pad, qrSide);
+    const textX = left + pad + qrSide + mm(1);
+    const textW = w - (textX - left) - pad;
+    const [mrp, tax, ...rest] = stickerLines(item);
+    const serialLine = rest.pop()!;
+    let y = top - pad - mm(3.2);
+    const mrpSize = fit(bold, mrp!, 9, textW);
+    page.drawText(mrp!, { x: textX, y, size: mrpSize, font: bold });
+    y -= mm(2.6);
+    page.drawText(tax!, { x: textX, y, size: fit(regular, tax!, 5.5, textW), font: regular });
+    for (const line of rest) {
+      y -= mm(3);
+      page.drawText(line, { x: textX, y, size: fit(regular, line, 7, textW), font: regular });
+    }
+    page.drawText(serialLine, {
+      x: textX, y: top - h + pad + mm(0.5), size: fit(mono, serialLine, 9, textW), font: mono,
+    });
+  });
+  return doc.save();
+}
+
+/** One shipping label per box: box QR, "Box n of N", order, from / to. */
+export async function boxLabelPdf(labels: BoxLabel[], layout: SheetLayout = BOX_100x150): Promise<Uint8Array> {
+  if (!labels.length) throw new Error('Cannot print: no boxes');
+  for (const b of labels) {
+    if (!isValidSerial(b.serial)) throw new Error(`Cannot print: ${b.serial} is not a valid QAPDA serial`);
+    if (!Number.isInteger(b.boxNo) || !Number.isInteger(b.boxCount) || b.boxNo < 1 || b.boxNo > b.boxCount) {
+      throw new Error(`Cannot print: box ${b.boxNo} of ${b.boxCount} is not a valid box number`);
+    }
+  }
+  const { doc, regular, bold, mono } = await newDoc('QAPDA box labels');
+  for (const b of labels) {
+    const page = doc.addPage([mm(layout.pageWidthMm), mm(layout.pageHeightMm)]);
+    const W = mm(layout.pageWidthMm);
+    const H = mm(layout.pageHeightMm);
+    const pad = mm(5);
+    const textW = W - 2 * pad;
+    const qrSide = Math.min(W - 2 * pad, H * 0.5);
+    drawQr(page, boxUrl(b.serial), (W - qrSide) / 2, H - pad, qrSide);
+    let y = H - pad - qrSide - mm(10);
+    const big = `BOX ${b.boxNo} OF ${b.boxCount}`;
+    page.drawText(big, { x: pad, y, size: fit(bold, big, 28, textW), font: bold });
+    y -= mm(8);
+    const ser = printedSerial(b.serial);
+    page.drawText(ser, { x: pad, y, size: fit(mono, ser, 16, textW), font: mono });
+    const lines: Array<[string, PDFFont, number]> = [
+      [`Order ${b.orderRef}  ·  ${b.pieces} pieces`, bold, 11],
+      [`From: ${b.fromName}`, regular, 11],
+      [`To: ${b.toName}`, bold, 12],
+      ...(b.toAddress ? [[b.toAddress, regular, 10] as [string, PDFFont, number]] : []),
+    ];
+    for (const [text, font, size] of lines) {
+      y -= mm(7);
+      page.drawText(text, { x: pad, y, size: fit(font, text, size, textW), font });
+    }
+  }
+  return doc.save();
+}

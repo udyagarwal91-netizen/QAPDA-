@@ -20,5 +20,8 @@ for f in db/migrations/*.sql; do
   "${PSQL[@]}" -d qapda_test -f "$f"
 done
 echo "run security and ledger checks"
-"${PSQL[@]}" -d qapda_test -f db/tests/checks.sql
+for f in db/tests/checks*.sql; do
+  echo "run $f"
+  "${PSQL[@]}" -d qapda_test -f "$f"
+done
 echo "ALL DATABASE CHECKS PASSED"

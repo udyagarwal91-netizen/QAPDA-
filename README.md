@@ -15,9 +15,10 @@ Approved documents: **QAPDA PRD v2** and the **QAPDA Architecture Proposal** (20
 | Security: each brand and franchisee sees only its own data | Done, tested | `db/migrations/0006_row_level_security.sql`, `db/tests/checks.sql` |
 | Money rules: price structure, every PRD money event, weekly settlement | Done, tested | `core/ledger` |
 | QR serials, 30-day return clock, box packing check | Done, tested | `core/inventory-qr` |
+| Stickers and box labels (PDF), offline scans, receive by box, return boxing — behind switches | Done, tested | `core/inventory-qr`, `db/migrations/0007_b2b_inventory.sql` |
 | Apps (Brand Panel, Store OS, Customer, Fleet, Admin, WhatsApp) | Next phases | `apps/` |
 
-Test results: 41 unit tests and 11 database checks, all passing.
+Test results: 60 unit tests and 17 database checks, all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Folder map
 

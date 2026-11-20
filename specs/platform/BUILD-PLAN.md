@@ -3,7 +3,7 @@
 | Phase | Weeks | Status |
 |---|---|---|
 | Foundation | 1–2 | In progress — database, security, ledger, QR done; needs accounts below for environments, login and admin shell |
-| B2B core | 3–12 | Next |
+| B2B core | 3–12 | Started — stickers, box labels, offline scans, receive by box, return boxing done (no accounts needed). Orders, catalog screens and Brand Panel next |
 | Shop: POS, settlement | 13–15 | |
 | Pilot gate: 3 brands, 10 franchisees, one pincode | 15 | |
 | B2C and delivery | 16–23 | |
