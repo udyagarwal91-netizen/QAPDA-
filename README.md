@@ -4,7 +4,7 @@ The franchise operating system for small garment retailers: multi-brand sale-or-
 shop billing (POS), own products, online selling, delivery, and weekly settlement — all money
 through the QAPDA account.
 
-Approved documents: **QAPDA PRD v2** and the **QAPDA Architecture Proposal** (20 Nov 2026).
+Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in `docs/architecture/`. Start with `docs/README.md`.
 
 ## What is built so far (Foundation phase)
 
@@ -27,6 +27,7 @@ core/        shared services: ledger and inventory-qr are built; others are next
 db/          migrations, local test setup, database checks
 specs/       what each module does + plain-English test scripts + changelog
 decisions/   why each architecture choice was made
+docs/        PRD, architecture, design references
 ```
 
 ## Running the checks (for whoever runs the build)

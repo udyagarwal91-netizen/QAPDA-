@@ -8,7 +8,14 @@ A franchise operating system for small garment retailers. Brands list products (
 franchisees buy on sale-or-return against a franchisee fee, sell in their shop (Store OS POS)
 and online (Customer app, WhatsApp), and deliver with their own boy or the QAPDA fleet.
 All money flows through the QAPDA account. Full rules: the QAPDA PRD v2 and the
-Architecture Proposal (both approved 20 Nov 2026). Module specs live in `specs/`.
+Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
+
+## Read first, every session
+1. `docs/README.md` — which document wins when they disagree
+2. `docs/prd/QAPDA_PRD_v2.md` — the sections for the module you are changing
+3. `docs/architecture/ARCHITECTURE.md` — stack and structure (do not change the stack without Param)
+4. `specs/<module>/SPEC.md` and `specs/platform/BUILD-PLAN.md`
+5. `docs/reference/product-creation-admin.html` — model for the Brand Panel listing screens
 
 ## Layout
 - `apps/<app>`   — one folder per app (brand-panel, store-os, customer, fleet, admin, whatsapp-bot)
@@ -16,6 +23,7 @@ Architecture Proposal (both approved 20 Nov 2026). Module specs live in `specs/`
 - `db/migrations` — numbered SQL migrations; `db/tests` — database checks (row-level security etc.)
 - `specs/<module or app>/SPEC.md` — what it does; `tests/` plain-English test scripts; `CHANGELOG.md`
 - `decisions/` — one short note per architecture decision
+- `docs/` — PRD, architecture, design references
 
 ## Hard rules
 1. **Walls between modules.** An app imports a core module only from its `index.ts`. Never import
