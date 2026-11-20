@@ -17,6 +17,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
       - name: Install Postgres 16
         run: |
           sudo apt-get update -qq

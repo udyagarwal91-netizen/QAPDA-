@@ -1,3 +1,4 @@
 # brand-panel
 
-Built in a later phase — see specs/platform/BUILD-PLAN.md. Rules: CLAUDE.md.
+Brand web app (Next.js). Spec: `specs/brand-panel/SPEC.md`. Run locally: `pnpm dev:brand` → http://localhost:3002.
+Rules: CLAUDE.md.

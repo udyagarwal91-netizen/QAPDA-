@@ -19,8 +19,9 @@ Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
 
 ## Layout
 - `apps/<app>`   — one folder per app (brand-panel, store-os, customer, fleet, admin, whatsapp-bot)
+- `packages/<name>` — shared app plumbing, not business logic: `ui` (shared screens kit), `supabase` (login-aware database client, public key only)
 - `core/<module>` — shared services (auth, catalog, inventory-qr, orders, routing, ledger, payments, notify, ai-gateway)
-- `db/migrations` — numbered SQL migrations; `db/tests` — database checks (row-level security etc.)
+- `supabase/migrations` — numbered SQL migrations; `db/tests` — database checks (row-level security etc.)
 - `specs/<module or app>/SPEC.md` — what it does; `tests/` plain-English test scripts; `CHANGELOG.md`
 - `decisions/` — one short note per architecture decision
 - `docs/` — PRD, architecture, design references
@@ -58,3 +59,5 @@ Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
 - `pnpm install` — install
 - `pnpm test` — all unit tests
 - `pnpm db:test` — apply migrations to a throwaway local Postgres and run the security checks
+- `pnpm build` — build every web app; `pnpm dev:admin` (port 3001), `pnpm dev:brand` (port 3002) — run one locally
+- `pnpm typecheck` — type-check core, packages and apps

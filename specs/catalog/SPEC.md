@@ -2,7 +2,7 @@
 
 Sources: PRD 15 (listing and master SKU), 17 (pricing), 14.1 (MRP audit). Screen model: `docs/reference/product-creation-admin.html`.
 
-## Hierarchy (tables exist in `db/migrations/0002_catalog.sql`)
+## Hierarchy (tables exist in `supabase/migrations/0002_catalog.sql`)
 - **Product (master SKU / style):** name, brand / sub-brand, collection, tags, HSN, GST %, images, description,
   returnable flag, Try and Buy flag, status draft → live → archived.
 - **SKU (child):** one colour × one size. Code, MRP, brand rate, stock. Every piece QR maps to exactly one child SKU.

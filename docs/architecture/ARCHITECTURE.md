@@ -61,7 +61,7 @@ and every core service writes to the one Postgres database under row-level secur
 
 Every business row carries `org_id`; row-level security returns only the user's organisation's rows
 (QAPDA staff excepted, and logged). Money is whole paise (integers). Built so far: identity, catalog,
-inventory, ledger, audit — see `db/migrations`.
+inventory, ledger, audit — see `supabase/migrations`.
 
 ## QR and scan service
 

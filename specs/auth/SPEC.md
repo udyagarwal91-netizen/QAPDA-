@@ -4,7 +4,7 @@ Sources: PRD 3.1 (KYC), 14.1–14.2 (brand onboarding and roles), 21 (security, 
 
 ## Organisations and roles
 - Organisation kinds: `qapda`, `brand`, `franchisee`. Status: pending → approved → suspended / exited.
-- Roles (already in `db/migrations/0001_identity.sql`):
+- Roles (already in `supabase/migrations/0001_identity.sql`):
   - QAPDA: `qapda_admin`, `qapda_ops`
   - Brand: `brand_owner`, `catalog_manager`, `packing`, `accounts`, `returns_desk`
   - Franchisee: `franchisee_owner`, `cashier`, `delivery_boy`
