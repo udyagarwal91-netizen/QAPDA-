@@ -5,6 +5,7 @@
 | `prd/QAPDA_PRD_v2.md` | The product requirements, as Markdown for AI sessions (converted from the Word file) | Approved |
 | `prd/QAPDA_PRD_v2.docx` | The same PRD as the Word original | Approved |
 | `architecture/ARCHITECTURE.md` | How the platform is built: stack, data, money, security, scale, testing, build order | Approved 20 Nov 2026 |
+| `OPEN-QUESTIONS.md` | Decisions still needed from Param, with the defaults used until answered | Open |
 | `reference/product-creation-admin.html` | Param's sample product-creation screen — the model for the Brand Panel listing flow (PRD Section 15) | Design reference |
 
 ## Which rule wins
