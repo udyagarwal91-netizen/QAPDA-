@@ -4,7 +4,7 @@ import {
   issueBlock, A4_24, ROLL_50x25, placement, pageCount, checkPrintRun, stickerLines, printedSerial, printedMrp,
   stickerSheetPdf, boxLabelPdf, normaliseSerial,
   ScanQueue, memoryStore, orderForApply, type QueuedScan, type SyncResponse,
-  receiveBox, spotCheck, type BoxState, type BoxPiece,
+  receiveBox, spotCheck, boxesNotReceived, type BoxState, type BoxPiece,
   packReturnBox, inspectReturnBox, type ReturnCandidate, pieceUrl, boxUrl,
 } from './src';
 
@@ -50,18 +50,25 @@ describe('stickers', () => {
 
   it('produce a PDF with the right number of pages', async () => {
     const items = issueBlock(30).map((serial) => ({ serial, mrpPaise: 49900, skuCode: 'CLN-TRK-BLK-L', size: 'L' }));
-    const a4 = await PDFDocument.load(await stickerSheetPdf(items));
+    const a4 = await PDFDocument.load(await stickerSheetPdf(items, A4_24));
     expect(a4.getPageCount()).toBe(2);
+    const byDefault = await PDFDocument.load(await stickerSheetPdf(items.slice(0, 2)));
+    expect(byDefault.getPage(0).getSize().width).toBeCloseTo((50 * 72) / 25.4); // default: 50 × 25 mm roll
     const roll = await PDFDocument.load(await stickerSheetPdf(items.slice(0, 3), ROLL_50x25));
     expect(roll.getPageCount()).toBe(3);
     await expect(stickerSheetPdf([{ serial: 'BAD', mrpPaise: 1, skuCode: 'X' }])).rejects.toThrow('Cannot print');
   });
 
-  it('produce one box label per box and refuse an impossible box number', async () => {
-    const box = { serial: BOX!, boxNo: 2, boxCount: 5, orderRef: 'PO-1042', fromName: 'Colin', toName: 'Sharma Garments', pieces: 24 };
+  it('produce one box label per box, listing the piece serials, and refuse a bad box', async () => {
+    const box = { serial: BOX!, boxNo: 2, boxCount: 5, orderRef: 'PO-1042', fromName: 'Colin', toName: 'Sharma Garments', pieceSerials: issueBlock(24) };
     const pdf = await PDFDocument.load(await boxLabelPdf([box, { ...box, boxNo: 3 }]));
     expect(pdf.getPageCount()).toBe(2);
+    const big = await PDFDocument.load(await boxLabelPdf([{ ...box, pieceSerials: issueBlock(300) }]));
+    expect(big.getPageCount()).toBeGreaterThan(1); // long piece list continues on extra pages
     await expect(boxLabelPdf([{ ...box, boxNo: 6 }])).rejects.toThrow('not a valid box number');
+    await expect(boxLabelPdf([{ ...box, pieceSerials: [] }])).rejects.toThrow('has no pieces');
+    await expect(boxLabelPdf([{ ...box, pieceSerials: [S1!, S1!] }])).rejects.toThrow('listed twice');
+    await expect(boxLabelPdf([{ ...box, pieceSerials: ['BADSERIAL1'] }])).rejects.toThrow('not valid piece serials');
   });
 });
 
@@ -124,17 +131,17 @@ describe('receive by box', () => {
   const now = '2026-11-20T10:00:00Z';
 
   it('one scan receives every piece in the box and starts their clocks', () => {
-    expect(receiveBox(box, pieces, F1, now)).toEqual({ ok: true, receivedAt: now, received: [S1, S2, S3], missing: [], skipped: [] });
+    expect(receiveBox(box, pieces, F1, now)).toEqual({ ok: true, receivedAt: now, received: [S1, S2, S3], missing: [], skipped: [], alert: [] });
   });
 
   it('pieces reported missing are not received', () => {
     const r = receiveBox(box, pieces, F1, now, [S2!]);
-    expect(r).toMatchObject({ ok: true, received: [S1, S3], missing: [S2] });
+    expect(r).toMatchObject({ ok: true, received: [S1, S3], missing: [S2], alert: ['admin', 'brand'] });
     expect(receiveBox(box, pieces, F1, now, [S4!])).toMatchObject({ ok: false });
   });
 
   it('refuses a box meant for someone else, not yet dispatched, already received, or a return box', () => {
-    expect(receiveBox(box, pieces, F2, now)).toEqual({ ok: false, reason: 'Box is addressed to another retailer' });
+    expect(receiveBox(box, pieces, F2, now)).toEqual({ ok: false, reason: 'Box is addressed to another retailer', alert: ['brand', 'admin'] });
     expect(receiveBox({ ...box, status: 'sealed' }, pieces, F1, now)).toMatchObject({ ok: false });
     expect(receiveBox({ ...box, status: 'received' }, pieces, F1, now)).toEqual({ ok: false, reason: 'Box already received' });
     expect(receiveBox({ ...box, kind: 'return' }, pieces, F1, now)).toMatchObject({ ok: false });
@@ -143,6 +150,13 @@ describe('receive by box', () => {
   it('a voided piece still listed in the box is set aside, not received', () => {
     const r = receiveBox(box, [...pieces, { serial: S4!, skuCode: 'X', status: 'void' }], F1, now);
     expect(r).toMatchObject({ ok: true, skipped: [{ serial: S4, status: 'void' }] });
+  });
+
+  it('a box missing from a multi-box order is listed for admin and the brand', () => {
+    const order: BoxState[] = [
+      { ...box, serial: 'B1', status: 'received' }, { ...box, serial: 'B2', status: 'opened' }, { ...box, serial: 'B3' },
+    ];
+    expect(boxesNotReceived(order)).toEqual(['B3']);
   });
 
   it('spot check flags a piece from another box', () => {
@@ -180,6 +194,7 @@ describe('return boxing', () => {
       { serial: BOX, reason: 'Unknown piece' },
     ]);
     expect(r.duplicates).toEqual([S2]);
+    expect(r.flagToAdmin).toEqual([S4]); // another retailer's piece is flagged to admin
   });
 
   it('an empty box cannot be sealed', () => {

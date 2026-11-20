@@ -4,6 +4,9 @@
  * the same rule as a single return (canReturnToBrand): his own piece, in stock, QR intact, fewer
  * than 30 full days since he received it — measured at the moment he scans it into the box.
  * The box can be sealed only when every scanned piece is accepted; refused pieces must be taken out.
+ * The piece QR is the truth, the box is a container (PRD 16.5): pieces from several original boxes, and
+ * several brands, may share one return box (docs/OPEN-QUESTIONS.md #2, default yes). The return box gets a
+ * new serial; the original box record is closed (status `emptied`, the PRD's "Unpacked").
  * When the box reaches the other end it is inspected against what was packed.
  */
 import { canReturnToBrand, type PieceState } from './returns';
@@ -19,6 +22,7 @@ export interface ReturnBoxResult {
   rejected: Array<{ serial: string; reason: string }>;
   duplicates: string[];
   perBrand: Record<string, number>; // brand org id → accepted pieces
+  flagToAdmin: string[]; // another retailer's pieces: logged and flagged to admin (PRD 16.7)
 }
 
 export function packReturnBox(
@@ -28,14 +32,18 @@ export function packReturnBox(
   lookup: (serial: string) => ReturnCandidate | undefined,
 ): ReturnBoxResult {
   const seen = new Set<string>();
-  const res: ReturnBoxResult = { ok: false, accepted: [], rejected: [], duplicates: [], perBrand: {} };
+  const res: ReturnBoxResult = { ok: false, accepted: [], rejected: [], duplicates: [], perBrand: {}, flagToAdmin: [] };
   for (const s of scans) {
     if (seen.has(s.serial)) { res.duplicates.push(s.serial); continue; }
     seen.add(s.serial);
     const piece = lookup(s.serial);
     if (!piece) { res.rejected.push({ serial: s.serial, reason: 'Unknown piece' }); continue; }
     const check = canReturnToBrand(piece, retailerOrgId, now, s.qrIntact);
-    if (!check.ok) { res.rejected.push({ serial: s.serial, reason: check.reason }); continue; }
+    if (!check.ok) {
+      res.rejected.push({ serial: s.serial, reason: check.reason });
+      if (piece.holderOrgId !== retailerOrgId) res.flagToAdmin.push(s.serial);
+      continue;
+    }
     res.accepted.push({ serial: s.serial, brandOrgId: piece.brandOrgId, skuCode: piece.skuCode });
     res.perBrand[piece.brandOrgId] = (res.perBrand[piece.brandOrgId] ?? 0) + 1;
   }

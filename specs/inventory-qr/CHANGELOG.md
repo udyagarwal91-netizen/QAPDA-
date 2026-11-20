@@ -1,5 +1,11 @@
 # Changelog — inventory-qr
 
+## 0.2.1 — 2026-11-20
+- Checked against PRD v2 Section 16 now in `docs/`: box label lists every piece serial (continues on extra pages);
+  default sticker is 50 × 25 mm thermal (OPEN-QUESTIONS #1); wrong-retailer box alerts brand and admin; missing or
+  voided pieces at receipt are raised to admin and brand; `boxesNotReceived` for multi-box orders; another retailer's
+  piece in a return box is flagged to admin.
+
 ## 0.2.0 — 2026-11-20
 - B2B core slice: piece sticker and box label PDFs, offline scan queue, receive by box, return boxing.
 - Migration 0007: boxes addressed to a receiver, one copy per offline scan, feature switches (all off).

@@ -2,7 +2,9 @@
  * Piece stickers and box labels (PRD 16.1, 16.2; inventory-qr SPEC "B2B core slice").
  * A piece sticker carries the QR (piece link), the MRP, the SKU and the serial printed in two
  * groups of five so it can be typed in by hand if the QR is damaged. A box label carries the box
- * QR, "Box n of N", the order reference and the addresses.
+ * QR, "Box n of N", the order reference, brand, retailer and the list of piece serials inside
+ * (PRD 16.2); a long list continues on extra pages for the same box.
+ * Default sticker: 50 × 25 mm thermal label (docs/OPEN-QUESTIONS.md #1, until Param fixes the standard).
  *
  * QR codes are drawn as vector squares, so they stay sharp on any printer.
  * The standard PDF fonts have no ₹ sign, so the MRP is printed as "Rs.".
@@ -70,7 +72,7 @@ export interface BoxLabel {
   fromName: string;
   toName: string;
   toAddress?: string;
-  pieces: number;
+  pieceSerials: string[];
 }
 
 /** "ABCDEFGHJK" → "ABCDE FGHJK": easier to read and type; the space is ignored when typed back. */
@@ -172,7 +174,7 @@ async function newDoc(title: string) {
 }
 
 /** Piece stickers for a print run, laid out on the chosen sheet. */
-export async function stickerSheetPdf(items: StickerItem[], layout: SheetLayout = A4_24): Promise<Uint8Array> {
+export async function stickerSheetPdf(items: StickerItem[], layout: SheetLayout = ROLL_50x25): Promise<Uint8Array> {
   const problems = checkPrintRun(items);
   if (problems.length) throw new Error(`Cannot print: ${problems.join('; ')}`);
   const { doc, regular, bold, mono } = await newDoc('QAPDA piece stickers');
@@ -210,7 +212,7 @@ export async function stickerSheetPdf(items: StickerItem[], layout: SheetLayout 
   return doc.save();
 }
 
-/** One shipping label per box: box QR, "Box n of N", order, from / to. */
+/** One shipping label per box: box QR, "Box n of N", order, from / to, and every piece serial inside. */
 export async function boxLabelPdf(labels: BoxLabel[], layout: SheetLayout = BOX_100x150): Promise<Uint8Array> {
   if (!labels.length) throw new Error('Cannot print: no boxes');
   for (const b of labels) {
@@ -218,31 +220,60 @@ export async function boxLabelPdf(labels: BoxLabel[], layout: SheetLayout = BOX_
     if (!Number.isInteger(b.boxNo) || !Number.isInteger(b.boxCount) || b.boxNo < 1 || b.boxNo > b.boxCount) {
       throw new Error(`Cannot print: box ${b.boxNo} of ${b.boxCount} is not a valid box number`);
     }
+    if (!b.pieceSerials.length) throw new Error(`Cannot print: box ${b.boxNo} has no pieces`);
+    const bad = b.pieceSerials.filter((s) => !isValidSerial(s));
+    if (bad.length) throw new Error(`Cannot print: not valid piece serials: ${bad.join(', ')}`);
+    if (new Set(b.pieceSerials).size !== b.pieceSerials.length) throw new Error(`Cannot print: a piece is listed twice in box ${b.boxNo}`);
   }
   const { doc, regular, bold, mono } = await newDoc('QAPDA box labels');
+  const W = mm(layout.pageWidthMm);
+  const H = mm(layout.pageHeightMm);
+  const pad = mm(5);
+  const textW = W - 2 * pad;
+  const cols = 5;
+  const rowH = mm(3.4);
+  const listSize = fit(mono, 'XXXXXXXXXX', 7.5, textW / cols - mm(1));
+
+  /** Writes serials in columns from y down to the bottom margin; returns how many fitted. */
+  const writeList = (page: PDFPage, serials: string[], yTop: number): number => {
+    const rows = Math.max(1, Math.floor((yTop - pad) / rowH));
+    const n = Math.min(serials.length, rows * cols);
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / cols);
+      page.drawText(serials[i]!, { x: pad + (i % cols) * (textW / cols), y: yTop - (r + 1) * rowH, size: listSize, font: mono });
+    }
+    return n;
+  };
+
   for (const b of labels) {
-    const page = doc.addPage([mm(layout.pageWidthMm), mm(layout.pageHeightMm)]);
-    const W = mm(layout.pageWidthMm);
-    const H = mm(layout.pageHeightMm);
-    const pad = mm(5);
-    const textW = W - 2 * pad;
-    const qrSide = Math.min(W - 2 * pad, H * 0.5);
+    const page = doc.addPage([W, H]);
+    const qrSide = Math.min(W - 2 * pad, H * 0.36);
     drawQr(page, boxUrl(b.serial), (W - qrSide) / 2, H - pad, qrSide);
-    let y = H - pad - qrSide - mm(10);
+    let y = H - pad - qrSide - mm(8);
     const big = `BOX ${b.boxNo} OF ${b.boxCount}`;
-    page.drawText(big, { x: pad, y, size: fit(bold, big, 28, textW), font: bold });
-    y -= mm(8);
+    page.drawText(big, { x: pad, y, size: fit(bold, big, 26, textW), font: bold });
+    y -= mm(7);
     const ser = printedSerial(b.serial);
-    page.drawText(ser, { x: pad, y, size: fit(mono, ser, 16, textW), font: mono });
+    page.drawText(ser, { x: pad, y, size: fit(mono, ser, 15, textW), font: mono });
     const lines: Array<[string, PDFFont, number]> = [
-      [`Order ${b.orderRef}  ·  ${b.pieces} pieces`, bold, 11],
-      [`From: ${b.fromName}`, regular, 11],
-      [`To: ${b.toName}`, bold, 12],
-      ...(b.toAddress ? [[b.toAddress, regular, 10] as [string, PDFFont, number]] : []),
+      [`Order ${b.orderRef}  ·  ${b.pieceSerials.length} pieces`, bold, 11],
+      [`From: ${b.fromName}`, regular, 10],
+      [`To: ${b.toName}`, bold, 11],
+      ...(b.toAddress ? [[b.toAddress, regular, 9] as [string, PDFFont, number]] : []),
     ];
     for (const [text, font, size] of lines) {
-      y -= mm(7);
+      y -= mm(5.5);
       page.drawText(text, { x: pad, y, size: fit(font, text, size, textW), font });
+    }
+    y -= mm(5);
+    page.drawText('Pieces in this box:', { x: pad, y, size: 8, font: bold });
+    let done = writeList(page, b.pieceSerials, y - mm(1));
+    let cont = 1;
+    while (done < b.pieceSerials.length) {
+      const more = doc.addPage([W, H]);
+      const head = `Box ${printedSerial(b.serial)} (${b.boxNo} of ${b.boxCount}), order ${b.orderRef} — pieces, continued (${++cont})`;
+      more.drawText(head, { x: pad, y: H - pad - mm(4), size: fit(bold, head, 9, textW), font: bold });
+      done += writeList(more, b.pieceSerials.slice(done), H - pad - mm(6));
     }
   }
   return doc.save();

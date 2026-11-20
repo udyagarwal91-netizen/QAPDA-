@@ -18,7 +18,7 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Stickers and box labels (PDF), offline scans, receive by box, return boxing — behind switches | Done, tested | `core/inventory-qr`, `db/migrations/0007_b2b_inventory.sql` |
 | Apps (Brand Panel, Store OS, Customer, Fleet, Admin, WhatsApp) | Next phases | `apps/` |
 
-Test results: 60 unit tests and 17 database checks, all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 61 unit tests and 17 database checks, all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Folder map
 

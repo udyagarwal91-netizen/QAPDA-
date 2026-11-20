@@ -3,8 +3,11 @@
  * The retailer scans the box QR once and every piece in it is received: the piece now sits with him
  * and its 30-day return clock starts at that moment. He may scan a few pieces as a spot check, and
  * may report pieces that are missing from the box — those are not received (no clock, not his stock)
- * and go to QAPDA operations as a shortage on that order.
+ * and are raised as a discrepancy to admin and the brand (admin decides within 7 days, specs/admin).
+ * A box scanned at the wrong retailer is refused and the brand and admin are alerted (PRD 16.7).
+ * A box missing from a multi-box order is a discrepancy to admin and the brand (PRD 16.3).
  */
+export type AlertTo = 'admin' | 'brand';
 export type BoxStatus = 'created' | 'sealed' | 'dispatched' | 'received' | 'opened' | 'emptied' | 'inspected';
 
 export interface BoxState {
@@ -22,13 +25,14 @@ export interface BoxPiece {
 }
 
 export type ReceiveResult =
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; alert?: AlertTo[] }
   | {
       ok: true;
       receivedAt: string;
       received: string[]; // pieces now with the retailer, clock started
       missing: string[]; // reported missing by the retailer: not received
       skipped: Array<{ serial: string; status: string }>; // in the box record but not in transit (e.g. void)
+      alert: AlertTo[]; // who must be told (missing or skipped pieces → admin and brand)
     };
 
 export function receiveBox(
@@ -43,7 +47,9 @@ export function receiveBox(
     return { ok: false, reason: 'Box already received' };
   }
   if (box.status !== 'dispatched') return { ok: false, reason: `Box is ${box.status}, not yet dispatched` };
-  if (box.addressedTo !== retailerOrgId) return { ok: false, reason: 'Box is addressed to another retailer' };
+  if (box.addressedTo !== retailerOrgId) {
+    return { ok: false, reason: 'Box is addressed to another retailer', alert: ['brand', 'admin'] };
+  }
   const inBox = new Set(pieces.map((p) => p.serial));
   const notInBox = reportedMissing.filter((s) => !inBox.has(s));
   if (notInBox.length) return { ok: false, reason: `Not in this box: ${notInBox.join(', ')}` };
@@ -55,7 +61,15 @@ export function receiveBox(
     if (p.status !== 'dispatched') skipped.push({ serial: p.serial, status: p.status });
     else received.push(p.serial);
   }
-  return { ok: true, receivedAt: now, received, missing: [...missing], skipped };
+  const alert: AlertTo[] = missing.size || skipped.length ? ['admin', 'brand'] : [];
+  return { ok: true, receivedAt: now, received, missing: [...missing], skipped, alert };
+}
+
+/** Boxes of a multi-box order not yet received — each is a discrepancy to admin and the brand. */
+export function boxesNotReceived(orderBoxes: BoxState[]): string[] {
+  return orderBoxes
+    .filter((b) => b.kind === 'dispatch' && b.status !== 'received' && b.status !== 'opened' && b.status !== 'emptied')
+    .map((b) => b.serial);
 }
 
 export interface SpotCheck {

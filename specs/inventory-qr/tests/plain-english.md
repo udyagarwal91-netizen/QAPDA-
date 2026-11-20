@@ -14,19 +14,22 @@
 
 ## B2B core slice (stickers, offline scans, receive by box, return boxing)
 
-11. Print 30 stickers on A4. Two sheets come out. Each sticker shows the QR, "MRP Rs. 499", "(Incl. of all taxes)",
+11. Print 3 stickers: by default three 50 × 25 mm roll stickers come out. Print 30 on A4: two sheets come out. Each sticker shows the QR, "MRP Rs. 499", "(Incl. of all taxes)",
     the SKU, colour and size, and the serial as "ABCDE FGHJK". Scan any sticker with a phone camera: it opens that piece.
 12. Type a sticker's serial by hand with the space. It is accepted as the same piece.
 13. Try to print a run with the same serial twice, or with no SKU. Printing is refused and the problem is listed.
-14. Print a box label for box 2 of 5. It shows "BOX 2 OF 5", the order, the piece count, from and to. Ask for box 6 of 5 → refused.
+14. Print a box label for box 2 of 5 with 24 pieces. It shows "BOX 2 OF 5", the order, 24 pieces, brand, retailer,
+    and all 24 piece serials. With 300 pieces the list continues on a second page. Ask for box 6 of 5 → refused.
 15. Turn the phone's internet off. Scan 5 pieces at the counter. Close and reopen the app: 5 scans still waiting.
     Scan the same piece twice in a row → "was just scanned". Turn internet on: all 5 are sent; none counted twice.
 16. One of those pieces was already sold. It comes back as rejected with the reason, and stays visible on the phone.
 17. Retailer F1 scans a box addressed to him: every piece is received and its 30-day clock starts now.
-    Scan it again → "Box already received". Retailer F2 scans F1's box → "addressed to another retailer".
-18. F1 says one piece is missing from the box. That piece is not added to his stock and is flagged for QAPDA.
+    Scan it again → "Box already received". Retailer F2 scans F1's box → "addressed to another retailer"; brand and admin alerted.
+18. F1 says one piece is missing from the box. That piece is not added to his stock; admin and the brand are told.
+    An order of 3 boxes where only 2 were received → the third box is shown to admin and the brand as missing.
 19. Spot check: scan a piece from a different box → flagged as not in this box.
 20. F1 packs a return box with: a good piece, a piece with a torn QR, a piece received 50 days ago, F2's piece,
-    and the same piece twice. Box cannot be sealed; each refused piece shows its reason. Remove them → box seals.
+    and the same piece twice. Box cannot be sealed; each refused piece shows its reason; F2's piece is flagged to admin.
+    Remove them → box seals. Pieces from two brands in one box are accepted.
 21. The brand opens the return box and one packed piece is missing → shown as missing.
 22. All of the above are off until QAPDA turns the switch on, for everyone or for one pilot retailer.
