@@ -1,41 +1,41 @@
 # core/ledger — specification
 
-Source of truth for money. Implements PRD Sections 17 (price structure), 18 (franchisee fee),
-20 (settlement engine) and Architecture Section 7.
+Source of truth for money. Implements the franchisee model as Param clarified it on 20 Nov 2026,
+PRD Sections 17, 18, 20 and Architecture Section 7.
+
+## The franchisee model
+1. **Join** — fee F unlocks 2F of goods at MRP (₹10,000 → ₹20,000). Brands are paid their rate
+   (≤ 50% of MRP) out of the fee at day 30, so QAPDA is covered from day one.
+2. **Refill** — the retailer restocks up to his limit and pays MRP minus his refill margin
+   (configurable, default 40%, never below 20%). QAPDA keeps refill price minus brand rate.
+   His margin is earned only on refill. Paid by UPI, or from his online-sales balance.
+3. **Replace** — slow for fast within the limit, within 30 days. No money.
+4. **Refund** — goods returned within 30 days → half their MRP back; all 2F returned → full fee.
+- **Tiers** — fee ₹20K / ₹50K / ₹1L → limit ₹40K / ₹1L / ₹2L.
+- **Online sales** — QAPDA collects, keeps a cut agreed with the retailer (configurable, to allow
+  low prices and offers) or a service charge on his own goods, plus the gateway fee, and pays him the balance weekly.
+- **Shop cash sales** post nothing; the scan only moves stock. Shop UPI sales on the QAPDA QR are passed to him less gateway.
 
 ## Rules
 - All amounts are whole paise; percentages are basis points (1% = 100).
-- Price layers per brand piece: brand rate (≤ 50% of MRP) + QAPDA margin (10% of MRP default)
-  = refill rate; retailer margin = selling price − refill rate.
-- Discounts never reduce the brand rate. A QAPDA campaign may not take the retailer below 20% of MRP.
-  The retailer may give more away by choice.
-- Every entry balances (debits = credits). Entries are never edited or deleted; mistakes are reversed.
-- Every entry carries an idempotency key; the same event can never be posted twice.
+- Brand rate ≤ 50% of MRP; refill price can never fall below the brand rate.
+- Every entry balances; entries are never edited or deleted (reversals only); one idempotency key per event.
 
-## Events (one function each in `src/postings.ts`)
-| Event | Function | Effect |
-|---|---|---|
-| Franchisee fee paid | `franchiseeFeePaid` | Cash into escrow; fee held for the franchisee |
-| Piece passes day 30 | `pieceDay30Close` | Brand owed its full rate |
-| Customer pays (online / rider QR) | `customerPayment` | Held as pending until the return window closes |
-| Online sale, brand piece | `onlineSaleBrand` | Brand cost recovered, QAPDA margin earned, retailer credited margin less gateway fee |
-| POS sale by QAPDA UPI / card | `posDigitalSaleBrand` | Same split, money already in escrow |
-| POS cash sale | `posCashSaleBrand` | Retailer owes brand rate + QAPDA margin |
-| Stock audit — piece missing | `stockAuditMissing` | Charged like a cash sale |
-| Online sale, own product | `onlineSaleOwn` | Retailer credited price less service charge and gateway fee |
-| Delivery fee | `deliveryFee` | To retailer (own boy) or rider + QAPDA (QAPDA fleet) |
-| Reverse freight / reverse pickup | `reverseFreight` | Charged to franchisee |
-| Territory referral | `referralShare` | % of selling price from fulfilling to home franchisee |
-| Refund on exit (within 30 days) | `feeRefund` | Half the MRP of goods returned, capped at fee held |
-| Wallet recharge / usage | `walletRecharge`, `walletUsage` | Credits for AI, WhatsApp, ads |
+## Events (`src/postings.ts`)
+| Event | Function |
+|---|---|
+| Fee paid | `franchiseeFeePaid` |
+| Piece passes day 30 → brand owed its rate | `pieceDay30Close` |
+| Refill order paid | `refillPaid` |
+| Customer pays online / rider QR | `customerPayment` |
+| Online sale (brand cut or own-goods service charge) | `onlineSale` |
+| Shop sale on QAPDA UPI QR | `posDigitalPayment` |
+| Delivery fee | `deliveryFee` |
+| Reverse freight / pickup | `reverseFreight` |
+| Territory referral | `referralShare` |
+| Refund | `feeRefund` |
+| Wallet recharge / usage | `walletRecharge`, `walletUsage` |
 
 ## Weekly settlement (`src/settlement.ts`)
-1. Take all entries up to the cutoff (sales are posted only after their return window).
-2. Positive brand / franchisee / rider balances → payouts; above the threshold → second approval.
-3. Negative franchisee balance → due in 3 days.
-4. Unpaid after 3 days → recovered from the franchisee fee; Refill blocked.
-
-## Open points for Param
-- Refill stays blocked after a due is recovered from the fee, until the retailer is back in credit.
-  Confirm whether it should also require the fee to be topped back up to the tier amount.
-- Exit after day 30 (fee adjusted against stock kept, no cash refund) is built in the Shop slice.
+Positive balances paid out (second approval above threshold); a negative franchisee balance
+(e.g. reverse freight) is due in 3 days, then recovered from the fee. Refill needs a non-negative balance.

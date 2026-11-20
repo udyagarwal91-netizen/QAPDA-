@@ -32,15 +32,17 @@ Architecture Proposal (both approved 20 Nov 2026). Module specs live in `specs/`
 8. **Money code (`core/ledger`, `core/payments`) needs a separate fresh review session before merge.**
 9. **Business rules come from the PRD.** If the PRD is unclear, stop and ask Param — do not invent a rule.
 
-## Key business rules (from the PRD — do not change without Param)
-- Brand rate ≤ 50% of MRP. QAPDA margin = 10% of MRP (default, overridable). Refill rate = brand rate + QAPDA margin.
-- Retailer margin on brand goods never below 20% of MRP after QAPDA discounts; the retailer may give more away by choice.
-- Brand rate is never reduced by any discount.
-- Franchisee fee gives 2× MRP purchase power. Returns, Replace and Refund only within 30 days of receipt (piece QR age), QR intact.
-- Brand is paid its full rate for every piece not returned by day 30.
-- Refund = half the MRP of goods returned.
-- B2B forward freight: QAPDA. B2B and B2C reverse: franchisee. B2C forward: customer delivery fee by price slab.
-- Weekly settlement; negative franchisee balance → pay in 3 days, else recover from fee and block Refill.
+## Key business rules (from the PRD and Param's 20 Nov 2026 clarification — do not change without Param)
+- Franchisee fee F → goods worth 2F at MRP. Tiers double the limit (₹20K→₹40K, ₹50K→₹1L, ₹1L→₹2L).
+- Brand rate ≤ 50% of MRP, paid to the brand at day 30 for pieces not returned — first stock out of the fee.
+- Refill: retailer pays MRP minus his refill margin (configurable, default 40%, min 20%). QAPDA keeps refill price − brand rate.
+  The retailer's margin is earned only on refill.
+- Replace: slow for fast within the limit, within 30 days. Refund: half the MRP of goods returned within 30 days (all → full fee).
+- Online sales: QAPDA collects, keeps an agreed configurable cut (service charge on own goods) + gateway fee, pays the balance weekly.
+- QAPDA sets prices and offers on brand goods; the retailer prices only his own goods.
+- Shop cash sales post no money; every brand piece sold must still be scanned (stock).
+- Only QR-intact pieces within 30 days of receipt can be returned.
+- Freight: B2B forward QAPDA; B2B and B2C reverse franchisee; B2C forward customer delivery fee by price slab.
 
 ## Commands
 - `pnpm install` — install

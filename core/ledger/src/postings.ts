@@ -1,11 +1,13 @@
 /**
- * One function per money event in the PRD (Section 20.2). Each returns a balanced
- * journal entry. Nothing here touches the database: the ledger service stores the
- * result, and the database refuses unbalanced or edited entries.
+ * One function per money event (PRD Section 20.2, franchisee model as clarified 20 Nov 2026).
+ * Each returns a balanced journal entry. Nothing here touches the database: the ledger
+ * service stores the result, and the database refuses unbalanced or edited entries.
+ *
+ * Shop (POS) cash sales post nothing: the retailer keeps his cash, and the scan only moves stock.
  */
-import { Paise, assertPaise, pctOf } from './money';
+import { Paise, Bps, assertPaise, pctOf } from './money';
 import { AccountRef, JournalEntry, entry } from './journal';
-import { PieceTerms, DiscountSplit, splitBrandSale } from './pricing';
+import { refillPrice, splitOnlineSale, DEFAULT_REFILL_MARGIN_BPS } from './pricing';
 
 const Q = (kind: AccountRef['kind']): AccountRef => ({ kind });
 const O = (kind: AccountRef['kind'], orgId: string): AccountRef => ({ kind, orgId });
@@ -17,7 +19,7 @@ interface Base {
   pieceSerial?: string;
 }
 
-/** Franchisee pays his fee into the QAPDA escrow. */
+/** Step 1 — franchisee pays his fee; it unlocks goods worth twice the fee at MRP. */
 export function franchiseeFeePaid(b: Base & { franchiseeId: string; amount: Paise }): JournalEntry {
   return entry({ ...b, kind: 'franchisee_fee_paid' }, [
     [Q('escrow_cash'), 'debit', b.amount],
@@ -25,12 +27,45 @@ export function franchiseeFeePaid(b: Base & { franchiseeId: string; amount: Pais
   ]);
 }
 
-/** Day 30 at the retailer without a return: the brand is owed its full rate (PRD 18.1, 20.2). */
+/**
+ * A piece passes day 30 at the retailer without being returned: the brand is owed its full rate.
+ * For first-stock pieces this is paid out of the fee; for refilled pieces, out of the refill payment.
+ */
 export function pieceDay30Close(b: Base & { brandId: string; franchiseeId: string; brandRate: Paise }): JournalEntry {
   return entry({ ...b, kind: 'piece_day30_close' }, [
     [O('stock_clearing', b.franchiseeId), 'debit', b.brandRate],
     [O('brand_payable', b.brandId), 'credit', b.brandRate],
   ]);
+}
+
+export interface RefillLine {
+  mrp: Paise;
+  brandRate: Paise;
+  qty: number;
+}
+
+/**
+ * Step 2 — refill order. The retailer pays MRP minus his refill margin; QAPDA keeps
+ * refill price minus brand rate. Paid by UPI, or from his online-sales balance with QAPDA.
+ */
+export function refillPaid(
+  b: Base & { franchiseeId: string; lines: RefillLine[]; marginBps?: Bps; paidFrom: 'payment' | 'balance' },
+): JournalEntry & { totals: { mrp: Paise; pay: Paise; brand: Paise; qapda: Paise } } {
+  let mrp = 0, pay = 0, brand = 0, qapda = 0;
+  for (const l of b.lines) {
+    if (!Number.isInteger(l.qty) || l.qty <= 0) throw new Error('refill quantity must be a whole number above zero');
+    const r = refillPrice(l.mrp, l.brandRate, b.marginBps ?? DEFAULT_REFILL_MARGIN_BPS);
+    mrp += l.mrp * l.qty;
+    pay += r.refillPrice * l.qty;
+    brand += r.brandRate * l.qty;
+    qapda += r.qapdaShare * l.qty;
+  }
+  const e = entry({ ...b, kind: 'refill_paid' }, [
+    [b.paidFrom === 'payment' ? Q('escrow_cash') : O('franchisee_payable', b.franchiseeId), 'debit', pay],
+    [O('stock_clearing', b.franchiseeId), 'credit', brand],
+    [Q('qapda_b2b_margin'), 'credit', qapda],
+  ]);
+  return { ...e, totals: { mrp, pay, brand, qapda } };
 }
 
 /** Customer pays online or to the rider's QAPDA UPI QR; held until the return window closes. */
@@ -42,58 +77,27 @@ export function customerPayment(b: Base & { gross: Paise; gatewayFee: Paise }): 
   ]);
 }
 
-/** Online sale of a brand piece, posted when the customer's return window closes. Gateway fee borne by retailer. */
-export function onlineSaleBrand(
-  b: Base & { franchiseeId: string; terms: PieceTerms; discount?: DiscountSplit; gatewayFee: Paise },
+/**
+ * Online sale, posted when the customer's return window closes. QAPDA keeps its agreed cut
+ * (brand goods) or service charge (retailer's own goods) and the gateway fee; the retailer gets the balance.
+ */
+export function onlineSale(
+  b: Base & { franchiseeId: string; goods: 'brand' | 'own'; sellingPrice: Paise; cutBps: Bps; gatewayFee: Paise },
 ): JournalEntry {
-  const s = splitBrandSale(b.terms, b.discount);
-  return entry({ ...b, kind: 'online_sale_brand' }, [
+  const s = splitOnlineSale(b.sellingPrice, b.cutBps, b.gatewayFee);
+  return entry({ ...b, kind: 'online_sale' }, [
     [Q('collections_pending'), 'debit', s.sellingPrice],
-    [O('stock_clearing', b.franchiseeId), 'credit', s.brandRate],
-    [Q('qapda_b2b_margin'), 'credit', s.qapdaMargin],
-    [Q('gateway_fees'), 'credit', b.gatewayFee],
-    [O('franchisee_payable', b.franchiseeId), 'credit', s.retailerMargin - b.gatewayFee],
+    [Q(b.goods === 'brand' ? 'qapda_online_cut' : 'qapda_service_charge'), 'credit', s.qapdaCut],
+    [Q('gateway_fees'), 'credit', s.gatewayFee],
+    [O('franchisee_payable', b.franchiseeId), 'credit', s.toRetailer],
   ]);
 }
 
-/** POS sale of a brand piece paid by QAPDA UPI QR or card: money is already in escrow. */
-export function posDigitalSaleBrand(
-  b: Base & { franchiseeId: string; terms: PieceTerms; discount?: DiscountSplit; gatewayFee: Paise },
-): JournalEntry {
-  const s = splitBrandSale(b.terms, b.discount);
-  return entry({ ...b, kind: 'pos_digital_sale_brand' }, [
-    [Q('escrow_cash'), 'debit', s.sellingPrice - b.gatewayFee],
-    [O('stock_clearing', b.franchiseeId), 'credit', s.brandRate],
-    [Q('qapda_b2b_margin'), 'credit', s.qapdaMargin],
-    [O('franchisee_payable', b.franchiseeId), 'credit', s.retailerMargin - b.gatewayFee],
-  ]);
-}
-
-/** POS cash sale of a brand piece: retailer kept the cash and now owes brand rate + QAPDA margin. */
-export function posCashSaleBrand(b: Base & { franchiseeId: string; terms: PieceTerms }): JournalEntry {
-  const s = splitBrandSale(b.terms);
-  return entry({ ...b, kind: 'pos_cash_sale_brand' }, [
-    [O('franchisee_payable', b.franchiseeId), 'debit', s.brandRate + s.qapdaMargin],
-    [O('stock_clearing', b.franchiseeId), 'credit', s.brandRate],
-    [Q('qapda_b2b_margin'), 'credit', s.qapdaMargin],
-  ]);
-}
-
-/** Stock audit: a piece not found, not sold through POS/online and not returned is treated as sold. */
-export function stockAuditMissing(b: Base & { franchiseeId: string; terms: PieceTerms }): JournalEntry {
-  const e = posCashSaleBrand(b);
-  return { ...e, kind: 'stock_audit_missing' };
-}
-
-/** Online sale of the retailer's own product, after the return window. */
-export function onlineSaleOwn(
-  b: Base & { franchiseeId: string; price: Paise; serviceCharge: Paise; gatewayFee: Paise },
-): JournalEntry {
-  return entry({ ...b, kind: 'online_sale_own' }, [
-    [Q('collections_pending'), 'debit', b.price],
-    [Q('qapda_service_charge'), 'credit', b.serviceCharge],
-    [Q('gateway_fees'), 'credit', b.gatewayFee],
-    [O('franchisee_payable', b.franchiseeId), 'credit', b.price - b.serviceCharge - b.gatewayFee],
+/** Shop sale paid on the QAPDA UPI QR or card: the money is passed to the retailer, less the gateway fee. */
+export function posDigitalPayment(b: Base & { franchiseeId: string; amount: Paise; gatewayFee: Paise }): JournalEntry {
+  return entry({ ...b, kind: 'pos_digital_payment' }, [
+    [Q('escrow_cash'), 'debit', b.amount - b.gatewayFee],
+    [O('franchisee_payable', b.franchiseeId), 'credit', b.amount - b.gatewayFee],
   ]);
 }
 
@@ -111,7 +115,7 @@ export function deliveryFee(
   const diff = b.fee - b.riderEarning;
   return entry({ ...b, kind: 'delivery_fee' }, [
     [Q('collections_pending'), 'debit', b.fee],
-    [Q('qapda_delivery'), diff >= 0 ? 'credit' : 'debit', Math.abs(diff)],
+    [Q('qapda_delivery'), 'credit', diff],
     [O('rider_payable', b.riderId), 'credit', b.riderEarning],
   ]);
 }
@@ -126,7 +130,7 @@ export function reverseFreight(b: Base & { franchiseeId: string; amount: Paise }
 
 /** Territory referral share: from the franchisee who fulfilled to the home franchisee (PRD 19.6). */
 export function referralShare(
-  b: Base & { fulfillingId: string; homeId: string; sellingPrice: Paise; shareBps: number },
+  b: Base & { fulfillingId: string; homeId: string; sellingPrice: Paise; shareBps: Bps },
 ): JournalEntry {
   const amount = pctOf(b.sellingPrice, b.shareBps);
   return entry({ ...b, kind: 'referral_share' }, [
@@ -135,7 +139,7 @@ export function referralShare(
   ]);
 }
 
-/** Refund: half the MRP of goods returned inside the 30-day window, never more than the fee held. */
+/** Step 4 — refund: half the MRP of goods returned (all goods returned → full fee), never more than the fee held. */
 export function feeRefund(b: Base & { franchiseeId: string; returnedMrp: Paise; feeHeld: Paise }): JournalEntry {
   assertPaise(b.returnedMrp, 'returnedMrp');
   const refund = Math.min(Math.floor(b.returnedMrp / 2), b.feeHeld);

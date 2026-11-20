@@ -12,9 +12,10 @@ export type AccountKind =
   | 'wallet' // prepaid credits of a brand or franchisee
   | 'escrow_cash' // money in the Razorpay Route escrow
   | 'collections_pending' // customer money held until the return window closes
-  | 'stock_clearing' // brand cost of SOR stock at a franchisee: debited at day 30, credited on sale
+  | 'stock_clearing' // brand cost of stock at a franchisee: debited at day 30, credited by refill payments
   | 'gateway_fees'
-  | 'qapda_b2b_margin'
+  | 'qapda_b2b_margin' // refill price minus brand rate
+  | 'qapda_online_cut' // agreed cut on online sales of brand goods
   | 'qapda_service_charge'
   | 'qapda_delivery'
   | 'qapda_logistics_recovery'
@@ -37,13 +38,11 @@ export interface Line {
 export type EntryKind =
   | 'franchisee_fee_paid'
   | 'piece_day30_close'
-  | 'online_sale_brand'
-  | 'pos_digital_sale_brand'
-  | 'pos_cash_sale_brand'
-  | 'online_sale_own'
+  | 'refill_paid'
   | 'customer_payment'
+  | 'online_sale'
+  | 'pos_digital_payment'
   | 'delivery_fee'
-  | 'stock_audit_missing'
   | 'reverse_freight'
   | 'referral_share'
   | 'fee_refund'

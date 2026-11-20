@@ -1,22 +1,18 @@
 # Ledger — plain-English test script (Stage 2, for Param)
 
-Each line is a situation and the result you should see. Every one of these is also an automated test.
+Each line is a situation and the result you should see. Every one is also an automated test.
 
-1. A ₹200 MRP piece, brand at ₹100. Refill rate shows ₹120; retailer margin ₹80.
-2. A brand tries to list that piece at ₹101. Refused: "Brand rate cannot exceed 50% of MRP".
-3. Customer buys it online at MRP, pays ₹200; gateway takes ₹4. After the return window:
-   retailer ₹76, brand ₹100 (at day 30), QAPDA ₹20.
-4. QAPDA runs a ₹40 campaign from the retailer's margin. Retailer gets ₹40 — the 20% floor. A ₹40.01 campaign is refused.
-5. Retailer chooses to give another ₹15 off. Allowed: his margin falls below 20% by his choice.
-6. Same piece sold for cash in the shop. Retailer owes ₹120 that week.
-7. Same piece sold in the shop on the QAPDA UPI QR. Retailer is owed ₹76.
-8. Stock audit: a piece is missing. Retailer is charged ₹120, as if sold for cash.
-9. Retailer's own ₹500 product sold online, ₹25 service charge, ₹10 gateway. Retailer gets ₹465.
-10. Own delivery boy delivers; customer paid ₹30 delivery. Retailer gets ₹30.
-11. QAPDA fleet delivers; customer paid ₹30, rider earns ₹25. Rider ₹25, QAPDA ₹5.
-12. Another franchisee fulfils an order in F1's territory for ₹200 at 3% referral. F1 gets ₹6, the other loses ₹6.
-13. Franchisee with a ₹10,000 fee returns ₹20,000 MRP of goods within 30 days. Gets ₹10,000 back. Returns ₹5,000 → ₹2,500.
-14. Weekly run: brand owed ₹10,000 with a ₹5,000 approval threshold → payout waits for a second approver.
-15. Franchisee owes ₹284 → due in 3 days. Not paid by day 4 → ₹284 taken from his fee; Refill blocked.
-16. Try to edit or delete any ledger line. Refused by the database.
-17. The same payment notification arrives twice. Posted once only.
+1. Franchisee pays ₹10,000 fee → can pick ₹20,000 of goods at MRP. Fee ₹20K → ₹40K; ₹50K → ₹1 lakh; ₹1 lakh → ₹2 lakh.
+2. Brands of his first ₹20,000 stock are paid ₹10,000 at day 30, out of his fee. QAPDA's cash never goes below zero.
+3. He sells ₹8,000 MRP and refills it at a 40% margin → pays ₹4,800. Brands get ₹4,000, QAPDA keeps ₹800.
+4. Same refill at a 30% margin → pays ₹5,600; QAPDA keeps ₹1,600.
+5. A 55% margin on a brand at 50% → refused (refill price below brand cost). A 15% margin → refused (below 20%).
+6. Online sale ₹200 with a 15% agreed cut → QAPDA ₹30, gateway ₹4, retailer ₹166.
+7. Aggressive offer at ₹150 with a 10% cut → QAPDA ₹15, retailer the balance.
+8. He uses his ₹166 online balance to refill that piece at ₹120 → ₹46 left to be paid out.
+9. His own ₹500 product online, 5% service charge, ₹10 gateway → he gets ₹465.
+10. Shop cash sale → nothing posted. Shop UPI sale ₹200 on the QAPDA QR → he gets ₹196.
+11. He returns all ₹20,000 of goods within 30 days → gets ₹10,000 back. Returns ₹5,000 → ₹2,500.
+12. Weekly run: brand owed ₹10,000 with a ₹5,000 approval threshold → waits for a second approver.
+13. He owes ₹80 reverse freight → due in 3 days; unpaid by day 4 → taken from his fee.
+14. Try to edit or delete any ledger line → refused by the database. Same payment notice twice → posted once.

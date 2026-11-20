@@ -16,5 +16,10 @@ Approved by Param (QAPDA Architecture Proposal, Section 15):
 - QR serials use a check character (Luhn mod 32) so hand-typed serials from damaged stickers are verified.
 - The database, not app code, enforces: balanced entries, no ledger edits, the 50% brand-rate cap, and
   per-organisation visibility. Brands cannot see other brands' products or rates; franchisees see live brand catalogue only.
-- `stock_clearing` per franchisee carries the brand cost of SOR stock: debited when a piece passes day 30,
-  credited when it sells, so it nets to zero per piece whatever the order of the two events.
+- `stock_clearing` per franchisee carries the brand cost of stock at the franchisee: debited when a piece passes
+  day 30, credited by refill payments. First stock is backed by the franchisee fee, which stays held for a refund.
+
+# 0003 Franchisee model clarified by Param — 20 Nov 2026
+
+The retailer pays when he refills (MRP minus his configurable margin), not when a piece sells. QAPDA keeps
+refill price minus brand rate, plus an agreed cut on online sales it collects. Shop cash sales post no money.

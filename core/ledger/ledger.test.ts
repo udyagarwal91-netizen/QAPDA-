@@ -1,55 +1,116 @@
 import { describe, it, expect } from 'vitest';
 import {
-  rupees, pctOf, formatINR, priceBreakdown, validateBrandRate, splitBrandSale,
-  franchiseeFeePaid, pieceDay30Close, customerPayment, onlineSaleBrand, posDigitalSaleBrand,
-  posCashSaleBrand, stockAuditMissing, onlineSaleOwn, deliveryFee, reverseFreight, referralShare,
-  feeRefund, walletRecharge, walletUsage, balances, reverse, assertBalanced, entry,
-  planWeeklySettlement, recoverOverdueDue, JournalEntry,
+  rupees, pctOf, formatINR, validateBrandRate, goodsLimit, refillPrice, splitOnlineSale,
+  franchiseeFeePaid, pieceDay30Close, refillPaid, customerPayment, onlineSale, posDigitalPayment,
+  deliveryFee, reverseFreight, referralShare, feeRefund, walletRecharge, walletUsage,
+  balances, reverse, assertBalanced, entry, planWeeklySettlement, recoverOverdueDue, JournalEntry,
 } from './src';
 
 const T = '2026-11-20T10:00:00Z';
 let n = 0;
 const base = () => ({ occurredAt: T, idempotencyKey: `k${++n}` });
-const terms = { mrp: rupees(200), brandRate: rupees(100) }; // PRD worked example: brand at the 50% cap
+// A ₹200 MRP piece with the brand at the 50% cap.
+const PIECE = { mrp: rupees(200), brandRate: rupees(100) };
 
 describe('money', () => {
   it('works in whole paise', () => {
     expect(rupees(200)).toBe(20000);
     expect(pctOf(20000, 1000)).toBe(2000);
     expect(pctOf(333, 5000)).toBe(167); // half-up
-    expect(formatINR(7600)).toBe('₹76');
-    expect(() => rupees(0.001)).not.toThrow();
+    expect(formatINR(480000)).toBe('₹4,800');
   });
 });
 
-describe('price structure (PRD 17)', () => {
-  it('matches the PRD table: ₹100 brand, ₹20 QAPDA, ₹120 refill, ₹80 retailer', () => {
-    expect(priceBreakdown(terms)).toEqual({
-      mrp: 20000, brandRate: 10000, qapdaMargin: 2000, refillRate: 12000, retailerMarginAtMrp: 8000,
-    });
+describe("Param's franchisee model — the four steps", () => {
+  it('Step 1: a ₹10,000 fee unlocks ₹20,000 of goods at MRP; tiers double the same way', () => {
+    expect(goodsLimit(rupees(10000))).toBe(rupees(20000));
+    expect(goodsLimit(rupees(20000))).toBe(rupees(40000));
+    expect(goodsLimit(rupees(50000))).toBe(rupees(100000));
+    expect(goodsLimit(rupees(100000))).toBe(rupees(200000));
   });
+
+  it('Step 1: QAPDA is covered — brands are paid at most ₹10,000 for the ₹20,000 first stock, out of the ₹10,000 fee', () => {
+    const entries: JournalEntry[] = [franchiseeFeePaid({ ...base(), franchiseeId: 'F1', amount: rupees(10000) })];
+    // 100 pieces of ₹200 MRP = ₹20,000; each passes day 30, brand owed ₹100 each
+    for (let i = 0; i < 100; i++) entries.push(pieceDay30Close({ ...base(), brandId: 'B1', franchiseeId: 'F1', brandRate: PIECE.brandRate }));
+    const plan = planWeeklySettlement(entries, { runId: 'W1', cutoff: '2026-12-31T00:00:00Z', approvalThreshold: rupees(50000) });
+    const b = balances([...entries, ...plan.payoutEntries]);
+    expect(b.get('brand_payable:B1')).toBe(0); // brand paid ₹10,000
+    expect(b.get('escrow_cash:qapda') ?? 0).toBe(0); // fee in, brand out: QAPDA never out of pocket
+    expect(b.get('franchisee_fee_held:F1')).toBe(rupees(10000)); // fee still held for a refund
+  });
+
+  it('Step 2: refilling ₹8,000 MRP at a 40% margin costs ₹4,800; QAPDA keeps ₹800 above the ₹4,000 brand cost', () => {
+    const r = refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 40 }], marginBps: 4000, paidFrom: 'payment' });
+    expect(r.totals).toEqual({ mrp: rupees(8000), pay: rupees(4800), brand: rupees(4000), qapda: rupees(800) });
+  });
+
+  it('Step 2: the margin is configurable — at 30% the same refill costs ₹5,600 and QAPDA keeps ₹1,600', () => {
+    const r = refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 40 }], marginBps: 3000, paidFrom: 'payment' });
+    expect(r.totals.pay).toBe(rupees(5600));
+    expect(r.totals.qapda).toBe(rupees(1600));
+  });
+
+  it('Step 2: refill can be paid from his online-sales balance with QAPDA', () => {
+    const b = balances([
+      customerPayment({ ...base(), gross: rupees(200), gatewayFee: 400 }),
+      onlineSale({ ...base(), franchiseeId: 'F1', goods: 'brand', sellingPrice: rupees(200), cutBps: 1500, gatewayFee: 400 }),
+      refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 1 }], paidFrom: 'balance' }),
+    ]);
+    expect(b.get('franchisee_payable:F1')).toBe(rupees(166) - rupees(120)); // ₹46 left to pay out
+  });
+
+  it('Step 2: the refill price can never fall below the brand rate, and the margin never below 20%', () => {
+    expect(() => refillPrice(PIECE.mrp, PIECE.brandRate, 5500)).toThrow(/below the brand rate/);
+    expect(() => refillPrice(PIECE.mrp, PIECE.brandRate, 1500)).toThrow(/below 20%/);
+  });
+
+  it('Step 4: returning all ₹20,000 of goods returns the full ₹10,000 fee; ₹5,000 returns ₹2,500', () => {
+    expect(balances([feeRefund({ ...base(), franchiseeId: 'F1', returnedMrp: rupees(20000), feeHeld: rupees(10000) })]).get('franchisee_payable:F1')).toBe(rupees(10000));
+    expect(balances([feeRefund({ ...base(), franchiseeId: 'F1', returnedMrp: rupees(5000), feeHeld: rupees(10000) })]).get('franchisee_payable:F1')).toBe(rupees(2500));
+  });
+
+  it('a refilled piece nets the brand cost to zero once it passes day 30', () => {
+    const b = balances([
+      refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 1 }], paidFrom: 'payment' }),
+      pieceDay30Close({ ...base(), brandId: 'B1', franchiseeId: 'F1', brandRate: PIECE.brandRate }),
+    ]);
+    expect(b.get('stock_clearing:F1')).toBe(0);
+    expect(b.get('brand_payable:B1')).toBe(rupees(100));
+    expect(b.get('qapda_b2b_margin:qapda')).toBe(rupees(20));
+  });
+});
+
+describe('brand rate cap', () => {
   it('blocks a brand rate above 50% of MRP', () => {
     expect(validateBrandRate(20000, 10001)).toBe('Brand rate cannot exceed 50% of MRP');
     expect(validateBrandRate(20000, 10000)).toBeNull();
   });
-  it('a brand below the cap leaves more for the retailer', () => {
-    expect(priceBreakdown({ mrp: 20000, brandRate: 8000 }).retailerMarginAtMrp).toBe(10000);
+});
+
+describe('online sales — QAPDA holds a configurable cut', () => {
+  it('₹200 sale with a 15% agreed cut: QAPDA ₹30, gateway ₹4, retailer ₹166', () => {
+    expect(splitOnlineSale(rupees(200), 1500, 400)).toEqual({ sellingPrice: 20000, qapdaCut: 3000, gatewayFee: 400, toRetailer: 16600 });
   });
-  it('never takes a discount from the brand rate', () => {
-    const s = splitBrandSale(terms, { fromQapda: 1000, fromRetailer: 2000 });
-    expect(s.brandRate).toBe(10000);
-    expect(s.sellingPrice).toBe(17000);
-    expect(s.qapdaMargin).toBe(1000);
-    expect(s.retailerMargin).toBe(6000);
+  it('an aggressive offer at ₹150 with a 10% cut still pays the retailer the balance', () => {
+    const b = balances([
+      customerPayment({ ...base(), gross: rupees(150), gatewayFee: 300 }),
+      onlineSale({ ...base(), franchiseeId: 'F1', goods: 'brand', sellingPrice: rupees(150), cutBps: 1000, gatewayFee: 300 }),
+    ]);
+    expect(b.get('franchisee_payable:F1')).toBe(rupees(150) - rupees(15) - 300);
+    expect(b.get('qapda_online_cut:qapda')).toBe(rupees(15));
+    expect(b.get('collections_pending:qapda')).toBe(0);
   });
-  it('refuses a QAPDA campaign that takes the retailer below 20% of MRP', () => {
-    expect(() => splitBrandSale(terms, { fromQapda: 0, fromRetailer: 4001 })).toThrow(/below 20%/);
-    expect(splitBrandSale(terms, { fromQapda: 0, fromRetailer: 4000 }).retailerMargin).toBe(4000);
+  it("the retailer's own goods carry a service charge instead of a cut", () => {
+    const b = balances([
+      customerPayment({ ...base(), gross: rupees(500), gatewayFee: 1000 }),
+      onlineSale({ ...base(), franchiseeId: 'F1', goods: 'own', sellingPrice: rupees(500), cutBps: 500, gatewayFee: 1000 }),
+    ]);
+    expect(b.get('franchisee_payable:F1')).toBe(rupees(465));
+    expect(b.get('qapda_service_charge:qapda')).toBe(rupees(25));
   });
-  it('lets the retailer go below 20% by his own choice', () => {
-    const s = splitBrandSale(terms, { fromQapda: 0, fromRetailer: 4000, retailerVoluntary: 1500 });
-    expect(s.retailerMargin).toBe(2500);
-    expect(s.sellingPrice).toBe(14500);
+  it('shop sales on the QAPDA UPI QR pass to the retailer less the gateway fee; cash sales post nothing', () => {
+    expect(balances([posDigitalPayment({ ...base(), franchiseeId: 'F1', amount: rupees(200), gatewayFee: 400 })]).get('franchisee_payable:F1')).toBe(19600);
   });
 });
 
@@ -66,82 +127,26 @@ describe('postings always balance', () => {
     expect(() => entry({ ...base(), kind: 'payout' }, [[{ kind: 'escrow_cash' }, 'debit', 1.5], [{ kind: 'qapda_ads' }, 'credit', 1.5]])).toThrow();
   });
   it('a reversal cancels the original exactly', () => {
-    const e = posCashSaleBrand({ ...base(), franchiseeId: 'F1', terms });
-    const r = reverse(e, T, 'rev1', 'scanned by mistake');
+    const e = refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 3 }], paidFrom: 'payment' });
+    const r = reverse(e, T, 'rev1', 'refill cancelled');
     for (const v of balances([e, r]).values()) expect(v).toBe(0);
   });
-});
-
-describe('PRD 20.3 worked example — one ₹200 piece sold online', () => {
-  it('retailer receives ₹76, brand ₹100, QAPDA ₹20, gateway ₹4', () => {
-    const gatewayFee = pctOf(20000, 200); // 2%
-    const entries: JournalEntry[] = [
-      customerPayment({ ...base(), gross: 20000, gatewayFee }),
-      onlineSaleBrand({ ...base(), franchiseeId: 'F1', terms, gatewayFee }),
-      pieceDay30Close({ ...base(), brandId: 'B1', franchiseeId: 'F1', brandRate: 10000 }),
-    ];
-    const b = balances(entries);
-    expect(b.get('franchisee_payable:F1')).toBe(7600);
-    expect(b.get('brand_payable:B1')).toBe(10000);
-    expect(b.get('qapda_b2b_margin:qapda')).toBe(2000);
-    expect(b.get('collections_pending:qapda')).toBe(0);
-    expect(b.get('stock_clearing:F1')).toBe(0); // brand cost recovered from the sale
-    expect(b.get('gateway_fees:qapda')).toBe(0); // gateway cost passed to the retailer
-    expect(-(b.get('escrow_cash:qapda') ?? 0)).toBe(19600); // cash in escrow = what is owed out + QAPDA's margin
-  });
-  it('the customer-paid delivery fee goes to the retailer when his own boy delivers', () => {
+  it('a QAPDA-subsidised delivery debits QAPDA instead of failing', () => {
     const b = balances([
-      customerPayment({ ...base(), gross: 3000, gatewayFee: 0 }),
-      deliveryFee({ ...base(), by: 'own_boy', franchiseeId: 'F1', fee: 3000 }),
-    ]);
-    expect(b.get('franchisee_payable:F1')).toBe(3000);
-  });
-  it('the delivery fee pays the rider when the QAPDA fleet delivers', () => {
-    const b = balances([
-      customerPayment({ ...base(), gross: 3000, gatewayFee: 0 }),
-      deliveryFee({ ...base(), by: 'qapda_fleet', riderId: 'R1', fee: 3000, riderEarning: 2500 }),
+      customerPayment({ ...base(), gross: 2000, gatewayFee: 0 }),
+      deliveryFee({ ...base(), by: 'qapda_fleet', riderId: 'R1', fee: 2000, riderEarning: 2500 }),
     ]);
     expect(b.get('rider_payable:R1')).toBe(2500);
-    expect(b.get('qapda_delivery:qapda')).toBe(500);
-  });
-});
-
-describe('edge cases', () => {
-  it('a retailer whose own discount leaves less than the gateway fee is debited, not refused', () => {
-    const e = onlineSaleBrand({
-      ...base(), franchiseeId: 'F1', terms, gatewayFee: 400,
-      discount: { fromQapda: 0, fromRetailer: 0, retailerVoluntary: 7800 }, // margin left ₹2, gateway ₹4
-    });
-    const b = balances([e]);
-    expect(b.get('franchisee_payable:F1')).toBe(-200);
-    expect(b.get('stock_clearing:F1')).toBe(10000); // brand rate still fully covered
-  });
-});
-
-describe('shop (POS) sales', () => {
-  it('cash sale: retailer owes ₹120 (brand rate + QAPDA margin)', () => {
-    const b = balances([posCashSaleBrand({ ...base(), franchiseeId: 'F1', terms })]);
-    expect(b.get('franchisee_payable:F1')).toBe(-12000);
-  });
-  it('UPI sale through the QAPDA QR: retailer is owed his margin less the gateway fee', () => {
-    const b = balances([posDigitalSaleBrand({ ...base(), franchiseeId: 'F1', terms, gatewayFee: 400 })]);
-    expect(b.get('franchisee_payable:F1')).toBe(7600);
-  });
-  it('a missing piece at stock audit is charged like a cash sale', () => {
-    const e = stockAuditMissing({ ...base(), franchiseeId: 'F1', terms });
-    expect(e.kind).toBe('stock_audit_missing');
-    expect(balances([e]).get('franchisee_payable:F1')).toBe(-12000);
+    expect(b.get('qapda_delivery:qapda')).toBe(-500);
   });
 });
 
 describe('other events', () => {
-  it("own product online: retailer gets price less service charge and gateway", () => {
-    const b = balances([
-      customerPayment({ ...base(), gross: 50000, gatewayFee: 1000 }),
-      onlineSaleOwn({ ...base(), franchiseeId: 'F1', price: 50000, serviceCharge: 2500, gatewayFee: 1000 }),
-    ]);
-    expect(b.get('franchisee_payable:F1')).toBe(46500);
-    expect(b.get('qapda_service_charge:qapda')).toBe(2500);
+  it('delivery fee: to the retailer if his own boy delivers, to rider + QAPDA if the fleet does', () => {
+    expect(balances([deliveryFee({ ...base(), by: 'own_boy', franchiseeId: 'F1', fee: 3000 })]).get('franchisee_payable:F1')).toBe(3000);
+    const b = balances([deliveryFee({ ...base(), by: 'qapda_fleet', riderId: 'R1', fee: 3000, riderEarning: 2500 })]);
+    expect(b.get('rider_payable:R1')).toBe(2500);
+    expect(b.get('qapda_delivery:qapda')).toBe(500);
   });
   it('reverse freight is charged to the franchisee', () => {
     expect(balances([reverseFreight({ ...base(), franchiseeId: 'F1', amount: 8000 })]).get('franchisee_payable:F1')).toBe(-8000);
@@ -150,10 +155,6 @@ describe('other events', () => {
     const b = balances([referralShare({ ...base(), fulfillingId: 'F2', homeId: 'F1', sellingPrice: 20000, shareBps: 300 })]);
     expect(b.get('franchisee_payable:F1')).toBe(600);
     expect(b.get('franchisee_payable:F2')).toBe(-600);
-  });
-  it('refund: returning ₹20,000 MRP returns the full ₹10,000 fee; ₹5,000 returns ₹2,500', () => {
-    expect(balances([feeRefund({ ...base(), franchiseeId: 'F1', returnedMrp: rupees(20000), feeHeld: rupees(10000) })]).get('franchisee_payable:F1')).toBe(rupees(10000));
-    expect(balances([feeRefund({ ...base(), franchiseeId: 'F1', returnedMrp: rupees(5000), feeHeld: rupees(10000) })]).get('franchisee_payable:F1')).toBe(rupees(2500));
   });
   it('wallet: recharge then AI usage', () => {
     const b = balances([
@@ -168,15 +169,12 @@ describe('other events', () => {
 describe('weekly settlement', () => {
   const week: JournalEntry[] = [
     franchiseeFeePaid({ ...base(), franchiseeId: 'F1', amount: rupees(10000) }),
-    // F1: one online sale (+₹76) and three cash sales (−₹360) → owes ₹284
-    customerPayment({ ...base(), gross: 20000, gatewayFee: 400 }),
-    onlineSaleBrand({ ...base(), franchiseeId: 'F1', terms, gatewayFee: 400 }),
-    posCashSaleBrand({ ...base(), franchiseeId: 'F1', terms }),
-    posCashSaleBrand({ ...base(), franchiseeId: 'F1', terms }),
-    posCashSaleBrand({ ...base(), franchiseeId: 'F1', terms }),
-    // F2: two UPI sales → owed ₹152
-    posDigitalSaleBrand({ ...base(), franchiseeId: 'F2', terms, gatewayFee: 400 }),
-    posDigitalSaleBrand({ ...base(), franchiseeId: 'F2', terms, gatewayFee: 400 }),
+    // F2 sold two pieces online at ₹200 with a 15% cut → owed ₹332
+    customerPayment({ ...base(), gross: 40000, gatewayFee: 800 }),
+    onlineSale({ ...base(), franchiseeId: 'F2', goods: 'brand', sellingPrice: 20000, cutBps: 1500, gatewayFee: 400 }),
+    onlineSale({ ...base(), franchiseeId: 'F2', goods: 'brand', sellingPrice: 20000, cutBps: 1500, gatewayFee: 400 }),
+    // F1 owes ₹80 reverse freight
+    reverseFreight({ ...base(), franchiseeId: 'F1', amount: 8000 }),
     // Brand B1: 100 pieces passed day 30 → owed ₹10,000
     ...Array.from({ length: 100 }, () => pieceDay30Close({ ...base(), brandId: 'B1', franchiseeId: 'F1', brandRate: 10000 })),
     { ...pieceDay30Close({ ...base(), brandId: 'B2', franchiseeId: 'F1', brandRate: 10000 }), occurredAt: '2026-11-30T00:00:00Z' },
@@ -186,11 +184,11 @@ describe('weekly settlement', () => {
   it('pays positive balances, with second approval above the threshold', () => {
     expect(plan.payouts).toEqual([
       { party: 'brand', orgId: 'B1', amount: rupees(10000), needsSecondApproval: true },
-      { party: 'franchisee', orgId: 'F2', amount: 15200, needsSecondApproval: false },
+      { party: 'franchisee', orgId: 'F2', amount: 33200, needsSecondApproval: false },
     ]);
   });
   it('raises a due for a negative franchisee, payable in 3 days', () => {
-    expect(plan.dues).toEqual([{ franchiseeId: 'F1', amount: 28400, dueBy: '2026-11-26T00:00:00.000Z' }]);
+    expect(plan.dues).toEqual([{ franchiseeId: 'F1', amount: 8000, dueBy: '2026-11-26T00:00:00.000Z' }]);
   });
   it('leaves entries after the cutoff for next week', () => {
     expect(plan.payouts.find((p) => p.orgId === 'B2')).toBeUndefined();
@@ -200,14 +198,12 @@ describe('weekly settlement', () => {
     expect(b.get('brand_payable:B1')).toBe(0);
     expect(b.get('franchisee_payable:F2')).toBe(0);
   });
-  it('an unpaid due is recovered from the fee after 3 days and Refill is blocked', () => {
+  it('an unpaid due is recovered from the fee after 3 days and Refill waits until he is back in credit', () => {
     const due = plan.dues[0]!;
     expect(recoverOverdueDue(due, rupees(10000), '2026-11-25T00:00:00Z', 'W47').entry).toBeNull();
     const r = recoverOverdueDue(due, rupees(10000), '2026-11-27T00:00:00Z', 'W47');
     expect(r.uncovered).toBe(0);
-    expect(r.refillBlocked).toBe(true);
     const b = balances([...week, r.entry!]);
     expect(b.get('franchisee_payable:F1')).toBe(0);
-    expect(b.get('franchisee_fee_held:F1')).toBe(rupees(10000) - 28400);
   });
 });
