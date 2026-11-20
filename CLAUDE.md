@@ -39,7 +39,9 @@ Architecture Proposal (both approved 20 Nov 2026). Module specs live in `specs/`
   The retailer's margin is earned only on refill.
 - Replace: slow for fast within the limit, within 30 days. Refund: half the MRP of goods returned within 30 days (all → full fee).
 - Online sales: QAPDA collects, keeps an agreed configurable cut (service charge on own goods) + gateway fee, pays the balance weekly.
-- QAPDA sets prices and offers on brand goods; the retailer prices only his own goods.
+- On goods bought from QAPDA, QAPDA fixes MRP, selling price, discounts and the retailer's margin — online and in the shop.
+  The POS must show QAPDA's price and must not allow the retailer to change or discount it.
+- The retailer controls price only on his own products (online and in his shop).
 - Shop cash sales post no money; every brand piece sold must still be scanned (stock).
 - Only QR-intact pieces within 30 days of receipt can be returned.
 - Freight: B2B forward QAPDA; B2B and B2C reverse franchisee; B2C forward customer delivery fee by price slab.
