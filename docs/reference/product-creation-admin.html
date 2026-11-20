@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Product creation — B2B admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#16202b; --ink-2:#4a5866; --ink-3:#7b8895;
+  --paper:#ffffff; --rail:#eef1f3; --wash:#f7f9fa;
+  --line:#d9e0e6; --line-2:#b9c4cd;
+  --sea:#0e6b63; --sea-wash:#e2f0ee;
+  --clay:#a4571a; --clay-wash:#f7ecdf;
+  --stop:#9d2f2f; --stop-wash:#f8e8e8;
+  --r:6px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--ink);background:var(--wash);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;letter-spacing:-0.01em}
+h1{font-size:20px;font-weight:600;margin:0;letter-spacing:-0.01em}
+p{margin:0}
+input,select,button,textarea{font:inherit;color:inherit}
+input[type=text],input[type=number],select{width:100%;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper)}
+input[type=number]{text-align:right}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--sea);outline-offset:1px}
+button{cursor:pointer;background:var(--paper);border:1px solid var(--line-2);border-radius:var(--r);padding:8px 14px;font-weight:500}
+button:hover{background:var(--rail)}
+button.go{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.go:hover{background:#000}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px 64px}
+header{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.hbar{max-width:1180px;margin:0 auto;padding:14px 18px 0;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.hbar .grow{flex:1;min-width:200px}
+.title-in{border:none!important;height:auto!important;padding:0!important;font-size:20px;font-weight:600;letter-spacing:-0.01em;background:transparent!important}
+.tabs{max-width:1180px;margin:0 auto;padding:10px 18px 0;display:flex;gap:2px;overflow-x:auto}
+.tabs button{border:none;background:none;padding:10px 14px;border-bottom:2px solid transparent;border-radius:0;color:var(--ink-2);font-weight:500;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--sea)}
+.cols{display:grid;grid-template-columns:1fr;gap:20px;padding-top:22px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}
+ .rail{position:sticky;top:96px}}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.pad{padding:18px}
+.sec{border-top:1px solid var(--line)}
+.lab{display:block;font-size:12.5px;color:var(--ink-3);margin:0 0 5px}
+.hint{font-size:13px;color:var(--ink-2);line-height:1.55}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 12px;font-size:13.5px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{border-color:var(--sea);background:var(--sea-wash);color:#0a4a44}
+.dot{width:11px;height:11px;border-radius:50%;border:1px solid var(--line-2);display:inline-block}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.seg button{flex:1;border:none;border-radius:0;padding:9px 6px;font-size:13px;color:var(--ink-2);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--ink-3);font-weight:500;text-align:left;padding:0 8px 8px}
+th.n,td.n{text-align:right}
+td{padding:5px 8px;border-top:1px solid var(--line)}
+td input{height:34px}
+.sz{font-weight:600;font-size:13.5px;width:46px}
+.drop{border:1.5px dashed var(--line-2);border-radius:10px;padding:26px 16px;text-align:center;background:var(--wash);cursor:pointer}
+.drop.hot{border-color:var(--sea);background:var(--sea-wash)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:14px}
+.thumb{border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative;background:var(--wash)}
+.thumb img{width:100%;height:110px;object-fit:cover;display:block}
+.thumb .x{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;border-radius:50%;line-height:1}
+.thumb .tg{padding:7px}
+.unit{border:1px solid var(--line);border-radius:8px;padding:13px;margin-bottom:10px;cursor:pointer;background:var(--paper);display:flex;gap:12px;align-items:flex-start}
+.unit[aria-current=true]{border-color:var(--sea);box-shadow:inset 3px 0 0 var(--sea)}
+.unit img{width:52px;height:52px;object-fit:cover;border-radius:5px;flex:none}
+.tag{font-size:11.5px;padding:3px 8px;border-radius:4px;background:var(--rail);color:var(--ink-2);white-space:nowrap}
+.tag.set{background:var(--clay-wash);color:var(--clay)}
+.tag.ok{background:var(--sea-wash);color:#0a4a44}
+.tag.no{background:var(--stop-wash);color:var(--stop)}
+.step{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:none}
+.step .pm{display:flex;align-items:center;gap:8px}
+.step button{width:30px;height:30px;padding:0;line-height:1}
+.kpi{background:var(--wash);border-radius:8px;padding:13px}
+.kpi p:first-child{font-size:12.5px;color:var(--ink-3)}
+.kpi p:last-child{font-size:22px;font-weight:600;margin-top:3px}
+.err{color:var(--stop);font-size:13px}
+.ok{color:var(--sea);font-size:13px}
+.warnbox{background:var(--clay-wash);border:1px solid #e4c9a6;border-radius:8px;padding:12px;font-size:13px;color:var(--clay)}
+.hero{width:100%;height:190px;object-fit:cover;border-radius:8px;background:var(--rail)}
+.blank{width:100%;height:130px;border-radius:8px;background:var(--rail);display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-size:13px}
+.mini{font-size:12.5px;color:var(--ink-3)}
+@media(prefers-reduced-motion:no-preference){.unit,.chip{transition:border-color .12s ease,background .12s ease}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hbar">
+    <div class="grow">
+      <input class="title-in" id="pname" value="Colin Classic Trunk" aria-label="Product name"/>
+      <p class="mono" id="hcode" style="color:var(--ink-3);margin-top:2px"></p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="tag" id="hsku"></span>
+      <span class="tag set" id="hunit"></span>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-t="0" aria-selected="true">Setup</button>
+    <button role="tab" data-t="1" aria-selected="false">Images</button>
+    <button role="tab" data-t="2" aria-selected="false">SKUs</button>
+    <button role="tab" data-t="3" aria-selected="false">Selling units</button>
+    <button role="tab" data-t="4" aria-selected="false">Buyer view</button>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="cols">
+    <main id="main"></main>
+    <aside class="rail" id="rail"></aside>
+  </div>
+</div>
+
+<script>
+const SZ=["S","M","L","XL","2XL","3XL","4XL","5XL"];
+const CL=[["White","#f2f2ef","WHT"],["Black","#2c2c2a","BLK"],["Skin","#e8c4a0","SKN"],["Neon","#c6ff00","NEO"],["Beige","#d9c7a7","BEI"],["Green","#2e7d32","GRN"],["Red","#c62828","RED"],["Navy","#1a237e","NVY"],["Grey Melange","#9e9e93","GRM"]];
+const CN={pick1:"Colour-wise",fixed:"Colour set fixed",open:"Colour set customisable",none:"No colour"};
+const SN={ratio:"Size ratio fixed",open:"Size set customisable",free:"Size-wise free"};
+const TRADE={"pick1|ratio":["Solid pack","SP"],"pick1|open":["Solid pack, open sizes","SO"],"pick1|free":["Solid loose","SL"],
+"fixed|ratio":["Assorted pack","AP"],"fixed|open":["Assorted, open sizes","AO"],"fixed|free":["Assorted loose","AL"],
+"open|ratio":["Buyer-assorted pack","BP"],"open|open":["Buyer-assorted, open sizes","BO"],"open|free":["Fully loose","BL"],
+"none|ratio":["Size set","SS"],"none|open":["Open size set","SZ"],"none|free":["Loose (MOQ)","LS"]};
+
+const S={tab:0,pname:"Colin Classic Trunk",fmt:"initials",base:"CLN-TRK",hsn:"6107",gst:5,
+ brands:["Skipper","Colin","Loria","Just Joey"],brand:"Colin",brandPfx:false,
+ collections:["Core basics","Summer 26","Festive","Athleisure"],collection:"Core basics",
+ tagList:["Innerwear","Mens","Cotton","Fast moving","New launch"],tags:["Innerwear","Mens"],
+ adding:null,
+ hasCol:true,sizes:["S","M","L","XL","2XL"],cols:["White","Black","Skin","Green"],
+ imgs:[],sku:{},gcol:"White",sel:0,order:{},bandFrom:"2XL",bandAdd:12,
+ packs:[
+  {n:"",code:"",img:null,cr:"pick1",sr:"ratio",cols:[],min:2,ratio:{S:1,M:1,L:1,XL:1,"2XL":1},per:12,moq:24,disc:0},
+  {n:"",code:"",img:null,cr:"fixed",sr:"ratio",cols:["White","Black","Skin","Green"],min:2,ratio:{S:1,M:1,L:1,XL:1,"2XL":1},per:12,moq:24,disc:5},
+  {n:"",code:"",img:null,cr:"open",sr:"open",cols:[],min:3,ratio:{},per:12,moq:24,disc:0}]};
+
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hex=n=>(CL.find(c=>c[0]===n)||[0,"#ccc"])[1];
+const ccode=n=>(CL.find(c=>c[0]===n)||[0,0,"STD"])[2];
+const words=()=>(S.pname||"Product").trim().split(/\s+/).filter(Boolean);
+const initials=()=>words().map(w=>w[0]).join("").toUpperCase().slice(0,6)||"PRD";
+const shortw=()=>words().map(w=>w.slice(0,3).toUpperCase()).join("-")||"PRD";
+const bcode=()=>(S.brand||"").trim().slice(0,3).toUpperCase();
+const baseCode=()=>{const core=S.fmt==="custom"?(S.base||"STYLE"):S.fmt==="initials"?initials():shortw();
+ return S.brandPfx&&bcode()?bcode()+"-"+core:core;};
+const key=(c,s)=>(S.hasCol?c:"-")+"|"+s;
+const inr=n=>"\u20b9"+Math.round(n).toLocaleString("en-IN");
+const autoCode=(c,s)=>[baseCode(),S.hasCol?ccode(c):null,s].filter(Boolean).join("-");
+const skuCode=(c,s)=>(S.sku[key(c,s)]||{}).code||autoCode(c,s);
+const px=(c,s)=>(S.sku[key(c,s)]||{p:0}).p;
+const qx=(c,s)=>(S.sku[key(c,s)]||{q:0}).q;
+const imgFor=c=>{const a=S.imgs.find(i=>i.tag===c)||S.imgs.find(i=>i.tag==="All")||S.imgs[0];return a?a.src:null;};
+const crOf=p=>S.hasCol?p.cr:"none";
+const tinfo=p=>TRADE[crOf(p)+"|"+p.sr];
+const nameOf=p=>p.n||tinfo(p)[0];
+const codeOf=p=>p.code||[baseCode(),tinfo(p)[1]].join("-");
+
+function seed(){const b={S:88,M:92,L:96,XL:102,"2XL":112,"3XL":124,"4XL":136,"5XL":148};
+ (S.hasCol?S.cols:["-"]).forEach(c=>S.sizes.forEach(s=>{const k=key(c,s);if(!S.sku[k])S.sku[k]={p:b[s]||95,q:120,code:""};}));}
+function nCols(p){const cr=crOf(p);return cr==="none"||cr==="pick1"?1:cr==="fixed"?Math.max(p.cols.length,1):p.min;}
+function pcs(p){const c=nCols(p);
+ if(p.sr==="ratio")return c*S.sizes.reduce((a,s)=>a+(p.ratio[s]||0),0);
+ if(p.sr==="open")return c*p.per;return p.moq;}
+function scope(p,ch){const cr=crOf(p);if(cr==="none")return["-"];
+ if(cr==="fixed")return p.cols.length?p.cols:S.cols;return ch&&ch.length?ch:S.cols;}
+function gross(p,ch){const cs=scope(p,ch),n=nCols(p);
+ const per=c=>{if(p.sr==="ratio")return S.sizes.reduce((a,s)=>a+(p.ratio[s]||0)*px(c,s),0);
+  if(p.sr==="open")return p.per*(S.sizes.reduce((a,s)=>a+px(c,s),0)/S.sizes.length);return 0;};
+ if(p.sr==="free"){const all=cs.flatMap(c=>S.sizes.map(s=>px(c,s)));return p.moq*(all.reduce((a,b)=>a+b,0)/(all.length||1));}
+ return crOf(p)==="fixed"?cs.reduce((a,c)=>a+per(c),0):(cs.reduce((a,c)=>a+per(c),0)/(cs.length||1))*n;}
+const net=(p,ch)=>gross(p,ch)*(1-(p.disc||0)/100);
+function avail(p){const cs=scope(p);let m=Infinity;
+ if(p.sr==="ratio")cs.forEach(c=>S.sizes.forEach(s=>{const r=p.ratio[s]||0;if(r>0)m=Math.min(m,Math.floor(qx(c,s)/r));}));
+ else if(p.sr==="open")cs.forEach(c=>{m=Math.min(m,Math.floor(S.sizes.reduce((a,s)=>a+qx(c,s),0)/p.per));});
+ else m=Math.floor(cs.reduce((a,c)=>a+S.sizes.reduce((b,s)=>b+qx(c,s),0),0)/p.moq);
+ return m===Infinity?0:Math.max(0,m);}
+function dupes(){const seen={},bad={};(S.hasCol?S.cols:["-"]).forEach(c=>S.sizes.forEach(s=>{const k=skuCode(c,s);if(seen[k])bad[k]=1;seen[k]=1;}));return bad;}
+const ruleTxt=p=>CN[crOf(p)]+", "+SN[p.sr].toLowerCase();
+
+/* ---------- panels ---------- */
+function newRow(kind,ph){if(S.adding!==kind)return "";
+ return `<div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;align-items:center">
+  <input type="text" id="newin" placeholder="${esc(ph)}" style="flex:1;min-width:130px"/>
+  ${kind==="colour"?`<input type="color" id="newhex" value="#c9ccc7" style="width:46px;height:38px;padding:3px;border:1px solid var(--line);border-radius:var(--r)" aria-label="Swatch"/>
+  <input type="text" id="newcode" class="mono" placeholder="Code" style="width:84px" aria-label="Colour code"/>`:""}
+  <button class="go" data-act="save-${kind}">Add</button>
+  <button data-act="cancel">Cancel</button></div>`;}
+const plus=(act,label)=>`<button class="chip" data-act="${act}" style="font-weight:600;padding:6px 13px" aria-label="${esc(label)}">+</button>`;
+const pbtn=(act,label)=>`<button data-act="${act}" style="width:38px;padding:0;flex:none;font-weight:600" aria-label="${esc(label)}">+</button>`;
+
+function setup(){seed();return `
+<div class="panel pad">
+  <div class="row2">
+    <div>
+      <label class="lab" for="brand">Brand</label>
+      <div style="display:flex;gap:6px">
+        <select id="brand">${S.brands.map(b=>`<option ${S.brand===b?"selected":""}>${esc(b)}</option>`).join("")}</select>
+        ${pbtn("new-brand","Add a brand")}
+      </div>
+      ${newRow("brand","New brand name")}
+    </div>
+    <div>
+      <label class="lab" for="collection">Collection</label>
+      <div style="display:flex;gap:6px">
+        <select id="collection">${S.collections.map(b=>`<option ${S.collection===b?"selected":""}>${esc(b)}</option>`).join("")}</select>
+        ${pbtn("new-collection","Add a collection")}
+      </div>
+      ${newRow("collection","New collection name")}
+    </div>
+  </div>
+  <div class="sec pad" style="margin:16px -18px 0">
+    <label class="lab">Tags</label>
+    <div class="chips">${S.tagList.map(t=>`<button class="chip" data-tg="${esc(t)}" aria-pressed="${S.tags.includes(t)}">${esc(t)}</button>`).join("")}${plus("new-tag","Add a tag")}</div>
+    ${newRow("tag","New tag")}
+  </div>
+  <div class="sec pad" style="margin:16px -18px -18px">
+    <label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer">
+      <input type="checkbox" id="bpfx" ${S.brandPfx?"checked":""} style="width:auto;height:auto;margin-top:4px"/>
+      <span><span style="font-weight:500">Start every code with the brand</span>
+      <span class="hint" style="display:block">${S.brandPfx&&bcode()?"Codes read "+esc(baseCode()):"Codes read "+esc(baseCode())+" today. Turn this on if Colin and Loria share a warehouse."}</span></span>
+    </label>
+  </div>
+</div>
+`+`
+<div class="panel pad" style="margin-top:16px">
+  <label class="lab" for="fmt">SKU codes are built from the product name</label>
+  <div class="seg" id="fmt" style="margin-bottom:10px">
+    <button data-fm="initials" aria-pressed="${S.fmt==="initials"}">Initials</button>
+    <button data-fm="short" aria-pressed="${S.fmt==="short"}">Short words</button>
+    <button data-fm="custom" aria-pressed="${S.fmt==="custom"}">Custom code</button>
+  </div>
+  ${S.fmt==="custom"?`<input type="text" id="base" value="${esc(S.base)}" placeholder="CLN-TRK" style="margin-bottom:10px"/>`:""}
+  <div style="background:var(--wash);border-radius:8px;padding:12px">
+    <p class="mini">Every SKU will look like this</p>
+    <p class="mono" style="margin-top:4px">${esc(autoCode(S.cols[0]||"White",S.sizes[0]||"M"))}</p>
+    <p class="mono" style="color:var(--ink-3)">${esc(autoCode(S.cols[0]||"White",S.sizes[S.sizes.length-1]||"XL"))}</p>
+  </div>
+</div>
+
+<div class="panel pad" style="margin-top:16px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="flex:1;min-width:190px">
+      <p style="font-weight:600">Does this style come in colours?</p>
+      <p class="hint">${S.hasCol?"SKU is name, colour and size. Colour rules stay available on every pack.":"SKU is name and size only. Colour drops out of codes and out of every pack rule."}</p>
+    </div>
+    <div class="seg" style="width:150px">
+      <button data-hc="1" aria-pressed="${S.hasCol}">Yes</button>
+      <button data-hc="0" aria-pressed="${!S.hasCol}">No</button>
+    </div>
+  </div>
+  <div class="sec pad" style="margin:16px -18px 0">
+    <label class="lab">Sizes carried</label>
+    <div class="chips">${SZ.map(s=>`<button class="chip" data-sz="${esc(s)}" aria-pressed="${S.sizes.includes(s)}">${esc(s)}</button>`).join("")}${plus("new-size","Add a size")}</div>
+    ${newRow("size","Free Size, 6XL, 85 cm")}
+  </div>
+  ${S.hasCol?`<div class="sec pad" style="margin:0 -18px -18px">
+    <label class="lab">Colours carried</label>
+    <div class="chips">${CL.map(c=>`<button class="chip" data-cl="${esc(c[0])}" aria-pressed="${S.cols.includes(c[0])}"><span class="dot" style="background:${c[1]}"></span>${esc(c[0])} <span class="mono" style="color:var(--ink-3)">${c[2]}</span></button>`).join("")}${plus("new-colour","Add a colour")}</div>
+    ${newRow("colour","Colour name")}
+  </div>`:""}
+</div>
+
+<div class="panel pad" style="margin-top:16px">
+  <div class="row2">
+    <div><label class="lab" for="hsn">HSN code</label><input type="text" id="hsn" value="${esc(S.hsn)}"/></div>
+    <div><label class="lab" for="gst">GST %</label><input type="number" id="gst" value="${S.gst}"/></div>
+  </div>
+  <p class="hint" style="margin-top:10px">Both sit on the product, not the SKU. Every invoice line pulls them from here.</p>
+</div>`;}
+
+function images(){const tags=["All"].concat(S.hasCol?S.cols:[]);
+ const missing=S.hasCol?S.cols.filter(c=>!S.imgs.some(i=>i.tag===c)):[];
+ return `<div class="panel pad">
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Add product images">
+    <p style="font-weight:500">Drop product images here</p>
+    <p class="hint">or click to choose files &middot; JPG or PNG, square, 1000px and above</p>
+    <input type="file" id="file" accept="image/*" multiple hidden/>
+  </div>
+  <p class="hint" style="margin-top:12px">Tag each image to a colour so a buyer sees the shade they picked. The first image is the primary and covers anything untagged.</p>
+  ${S.imgs.length?`<div class="thumbs">${S.imgs.map((im,i)=>`<div class="thumb">
+    <img src="${im.src}" alt="Product image ${i+1}"/>
+    <button class="x" data-del="${i}" aria-label="Remove image ${i+1}">&times;</button>
+    <div class="tg"><select data-tag="${i}" aria-label="Colour for image ${i+1}">${tags.map(t=>`<option ${im.tag===t?"selected":""}>${esc(t)}</option>`).join("")}</select>
+    ${i===0?`<p class="mini" style="margin-top:5px;color:var(--sea)">Primary image</p>`:""}</div></div>`).join("")}</div>`:
+  `<p class="hint" style="margin-top:14px;color:var(--ink-3)">No images yet. A pack without a photograph does not sell on a phone.</p>`}
+  ${missing.length?`<div class="warnbox" style="margin-top:14px">No image tagged for ${esc(missing.join(", "))}. Those colours fall back to the primary image.</div>`:""}
+</div>`;}
+
+function skus(){seed();const cs=S.hasCol?S.cols:["-"];
+ if(S.hasCol&&!cs.includes(S.gcol))S.gcol=cs[0];
+ const c=S.hasCol?S.gcol:"-",bad=dupes();
+ const stock=cs.reduce((a,x)=>a+S.sizes.reduce((b,s)=>b+qx(x,s),0),0);
+ const val=cs.reduce((a,x)=>a+S.sizes.reduce((b,s)=>b+qx(x,s)*px(x,s),0),0);
+ return `<div class="panel pad">
+  ${S.hasCol?`<label class="lab">Editing colour</label>
+  <div class="chips" style="margin-bottom:14px">${cs.map(x=>`<button class="chip" data-gc="${x}" aria-pressed="${x===S.gcol}"><span class="dot" style="background:${hex(x)}"></span>${x}</button>`).join("")}</div>`:""}
+  <table>
+    <thead><tr><th>Size</th><th>SKU code</th><th class="n">Rate</th><th class="n">Stock</th></tr></thead>
+    <tbody>${S.sizes.map(s=>{const k=key(c,s),o=S.sku[k],d=bad[skuCode(c,s)];return `<tr>
+      <td class="sz">${s}</td>
+      <td><input type="text" class="mono" data-k="${k}" data-f="code" value="${esc(o.code)}" placeholder="${esc(autoCode(c,s))}" aria-label="SKU code ${s}" style="${d?"border-color:var(--stop)":""}"/>
+      ${d?`<p class="err" style="margin-top:3px">Duplicate code</p>`:""}</td>
+      <td class="n" style="width:92px"><input type="number" data-k="${k}" data-f="p" value="${o.p}" aria-label="Rate ${s}"/></td>
+      <td class="n" style="width:92px"><input type="number" data-k="${k}" data-f="q" value="${o.q}" aria-label="Stock ${s}"/></td></tr>`;}).join("")}</tbody>
+  </table>
+  <div class="sec pad" style="margin:16px -18px -18px">
+    <label class="lab">Size band uplift &mdash; charge more from a size onward</label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <select id="bf" style="width:auto">${S.sizes.map(s=>`<option ${S.bandFrom===s?"selected":""}>${s}</option>`).join("")}</select>
+      <span class="hint">and above, add</span>
+      <input type="number" id="ba" value="${S.bandAdd}" style="width:80px"/>
+      <button data-act="band">Apply uplift</button>
+      ${S.hasCol?`<button data-act="copy">Copy ${esc(S.gcol)} rates to all colours</button>`:""}
+    </div>
+  </div>
+</div>
+<div class="row2" style="margin-top:16px">
+  <div class="kpi"><p>Stock on hand</p><p>${stock.toLocaleString("en-IN")} pcs</p></div>
+  <div class="kpi"><p>Stock value</p><p>${inr(val)}</p></div>
+</div>
+<p class="hint" style="margin-top:12px">Rate and stock are entered here and nowhere else. Pack prices and pack availability are calculated from these numbers.</p>`;}
+
+function units(){const p=S.packs[S.sel],t=p?tinfo(p):null;
+ return `<div class="panel pad">
+  ${S.packs.map((x,i)=>{const a=avail(x);return `<div class="unit" data-open="${i}" aria-current="${i===S.sel}" tabindex="0">
+    ${x.img?`<img src="${x.img}" alt=""/>`:`<div style="width:52px;height:52px;border-radius:5px;background:var(--rail);flex:none"></div>`}
+    <div style="flex:1;min-width:0">
+      <p style="font-weight:600">${esc(nameOf(x))}</p>
+      <p class="mono" style="color:var(--ink-3)">${esc(codeOf(x))}</p>
+      <p class="hint" style="margin-top:3px">${esc(ruleTxt(x))}</p>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <span class="tag set">${pcs(x)} pcs</span>
+        <span class="tag">${inr(net(x))}</span>
+        <span class="tag ${a>0?"ok":"no"}">${a} available</span>
+      </div>
+    </div></div>`;}).join("")}
+  <button data-act="add" style="width:100%;margin-top:4px">Add a selling unit</button>
+</div>
+${p?`<div class="panel pad" style="margin-top:16px">
+  <div class="row2">
+    <div><label class="lab" for="pn">Name</label><input type="text" id="pn" value="${esc(p.n)}" placeholder="${esc(t[0])}"/></div>
+    <div><label class="lab" for="pcode">Pack code</label><input type="text" id="pcode" class="mono" value="${esc(p.code)}" placeholder="${esc([baseCode(),t[1]].join("-"))}"/></div>
+  </div>
+
+  ${S.hasCol?`<div class="sec pad" style="margin:16px -18px 0">
+    <label class="lab">Colour rule &mdash; who decides the colours</label>
+    <div class="seg">
+      <button data-cr="pick1" aria-pressed="${p.cr==="pick1"}">Buyer picks one</button>
+      <button data-cr="fixed" aria-pressed="${p.cr==="fixed"}">You lock the set</button>
+      <button data-cr="open" aria-pressed="${p.cr==="open"}">Buyer picks several</button>
+    </div>
+    ${p.cr==="fixed"?`<div class="chips" style="margin-top:12px">${S.cols.map(c=>`<button class="chip" data-pc="${c}" aria-pressed="${p.cols.includes(c)}"><span class="dot" style="background:${hex(c)}"></span>${c}</button>`).join("")}</div>`:""}
+    ${p.cr==="open"?`<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="hint">Buyer must take at least</span><input type="number" id="min" value="${p.min}" style="width:74px"/><span class="hint">colours</span></div>`:""}
+  </div>`:""}
+
+  <div class="sec pad" style="margin:16px -18px 0">
+    <label class="lab">Size rule &mdash; who decides the sizes</label>
+    <div class="seg">
+      <button data-sr="ratio" aria-pressed="${p.sr==="ratio"}">You lock the ratio</button>
+      <button data-sr="open" aria-pressed="${p.sr==="open"}">Buyer splits a total</button>
+      <button data-sr="free" aria-pressed="${p.sr==="free"}">Any size, MOQ only</button>
+    </div>
+    ${p.sr==="ratio"?`<div style="margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:4px 12px">${S.sizes.map(s=>`<div class="step"><span>${s}</span><span class="pm"><button data-d="-1" data-s="${s}" aria-label="Fewer ${s}">&minus;</button><b style="min-width:16px;text-align:center">${p.ratio[s]||0}</b><button data-d="1" data-s="${s}" aria-label="More ${s}">+</button></span></div>`).join("")}</div>`:""}
+    ${p.sr==="open"?`<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="hint">Buyer allocates</span><input type="number" id="per" value="${p.per}" style="width:74px"/><span class="hint">pcs in each colour</span></div>`:""}
+    ${p.sr==="free"?`<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="hint">Minimum order</span><input type="number" id="moq" value="${p.moq}" style="width:74px"/><span class="hint">pcs</span></div>`:""}
+  </div>
+
+  <div class="sec pad" style="margin:16px -18px 0">
+    <div class="row2">
+      <div><label class="lab" for="disc">Pack discount %</label><input type="number" id="disc" value="${p.disc}"/></div>
+      <div><label class="lab">Pack image</label>
+        <div class="drop" id="pdrop" tabindex="0" role="button" style="padding:9px" aria-label="Add pack image">
+          ${p.img?`<img src="${p.img}" alt="" style="width:100%;height:52px;object-fit:cover;border-radius:4px"/>`:`<span class="hint">Drop or click</span>`}
+          <input type="file" id="pfile" accept="image/*" hidden/></div></div>
+    </div>
+    <p class="hint" style="margin-top:10px">A set sells on a photograph of the assortment, not of one colour. Without a pack image this falls back to the colour image.</p>
+  </div>
+
+  <div style="background:var(--wash);border-radius:8px;padding:14px;margin-top:16px">
+    <p style="font-weight:600">${esc(t[0])}</p>
+    <p class="mono" style="color:var(--ink-3)">${esc(codeOf(p))}</p>
+    <p class="hint" style="margin-top:6px">${esc(ruleTxt(p))}</p>
+    <p style="font-size:20px;font-weight:600;margin-top:10px">${pcs(p)} pcs &middot; ${inr(net(p))}</p>
+    ${p.disc?`<p class="mini">Before discount ${inr(gross(p))}</p>`:""}
+    <p class="hint" style="margin-top:4px">${avail(p)} packs can ship from current stock</p>
+  </div>
+</div>`:""}`;}
+
+function buyer(compact){const p=S.packs[S.sel],o=S.order;if(!p)return `<div class="panel pad"><p class="hint">Add a selling unit first.</p></div>`;
+ const cr=crOf(p);let body="";
+ if(cr==="pick1")body=`<label class="lab">Choose your colour</label><div class="chips">${S.cols.map(c=>`<button class="chip" data-bc="${c}" aria-pressed="${o.c===c}"><span class="dot" style="background:${hex(c)}"></span>${c}</button>`).join("")}</div>`;
+ else if(cr==="fixed")body=`<label class="lab">Colours in this pack</label><div class="chips">${scope(p).map(c=>`<span class="chip" aria-pressed="true"><span class="dot" style="background:${hex(c)}"></span>${c}</span>`).join("")}</div>`;
+ else if(cr==="open")body=`<label class="lab">Choose at least ${p.min} colours</label><div class="chips">${S.cols.map(c=>`<button class="chip" data-bm="${c}" aria-pressed="${(o.multi||[]).includes(c)}"><span class="dot" style="background:${hex(c)}"></span>${c}</button>`).join("")}</div>`;
+ let sizes="";
+ if(p.sr==="ratio")sizes=`<label class="lab" style="margin-top:16px">Sizes in each colour</label><div class="chips">${S.sizes.filter(s=>p.ratio[s]).map(s=>`<span class="chip" aria-pressed="true">${s} &times; ${p.ratio[s]}</span>`).join("")}</div>`;
+ else if(p.sr==="open"){const t=S.sizes.reduce((a,s)=>a+(o[s]||0),0);
+  sizes=`<label class="lab" style="margin-top:16px">Split ${p.per} pcs across sizes</label>
+  <div style="border:1px solid var(--line);border-radius:8px;padding:4px 12px">${S.sizes.map(s=>`<div class="step"><span>${s}</span><span class="pm"><button data-bd="-1" data-bs="${s}" aria-label="Fewer ${s}">&minus;</button><b style="min-width:16px;text-align:center">${o[s]||0}</b><button data-bd="1" data-bs="${s}" aria-label="More ${s}">+</button></span></div>`).join("")}</div>
+  <p class="${t===p.per?"ok":"hint"}" style="margin-top:7px">${t} of ${p.per} allocated</p>`;}
+ else sizes=`<label class="lab" style="margin-top:16px">Any sizes, minimum ${p.moq} pcs</label>`;
+ const ch=cr==="pick1"?(o.c?[o.c]:null):cr==="open"?(o.multi&&o.multi.length?o.multi:null):null;
+ const im=p.img||imgFor(cr==="pick1"&&o.c?o.c:(scope(p)[0]||"All"));
+ return `<div class="panel pad">
+  ${compact?"":`<div class="seg" style="margin-bottom:16px">${S.packs.map((x,i)=>`<button data-bp="${i}" aria-pressed="${i===S.sel}">${esc(tinfo(x)[0].split(",")[0])}</button>`).join("")}</div>`}
+  ${im?`<img class="hero" src="${im}" alt=""/>`:`<div class="blank">No image uploaded yet</div>`}
+  <p style="font-weight:600;margin-top:13px">${esc(S.pname||"Untitled product")}</p>
+  <p class="mono" style="color:var(--ink-3);margin-bottom:14px">${esc(codeOf(p))} &middot; ${esc(nameOf(p))}</p>
+  ${body}${sizes}
+  <div class="sec" style="margin-top:16px;padding-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><p class="hint">${pcs(p)} pcs per pack &middot; ${avail(p)} in stock</p>
+    <p style="font-size:22px;font-weight:600">${inr(net(p,ch))}</p>
+    <p class="mini">plus ${S.gst}% GST &middot; HSN ${esc(S.hsn)}</p></div>
+    <button class="go" data-act="cart">Add to order</button>
+  </div>
+  <p id="msg" style="margin-top:9px"></p>
+</div>`;}
+
+function rail(){seed();const cs=S.hasCol?S.cols:["-"];
+ const stock=cs.reduce((a,x)=>a+S.sizes.reduce((b,s)=>b+qx(x,s),0),0);
+ return `<div class="panel pad">
+  <p style="font-weight:600">${esc(S.pname||"Untitled product")}</p>
+  <p class="mono" style="color:var(--ink-3)">${esc(baseCode())}</p>
+  <p class="hint" style="margin-top:6px">${esc(S.brand||"No brand")} &middot; ${esc(S.collection||"No collection")}</p>
+  ${S.tags.length?`<div class="chips" style="margin-top:9px">${S.tags.map(t=>`<span class="chip" style="font-size:12px;padding:3px 10px">${esc(t)}</span>`).join("")}</div>`:""}
+  <div class="row3" style="margin-top:14px">
+    <div class="kpi"><p>SKUs</p><p>${(S.hasCol?S.cols.length:1)*S.sizes.length}</p></div>
+    <div class="kpi"><p>Packs</p><p>${S.packs.length}</p></div>
+    <div class="kpi"><p>Stock</p><p>${stock>999?Math.round(stock/1000)+"k":stock}</p></div>
+  </div>
+  <div class="sec pad" style="margin:14px -18px 0">
+    <label class="lab">Selling units on this style</label>
+    ${S.packs.map(x=>{const a=avail(x);return `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)">
+      <div style="min-width:0"><p style="font-size:14px;font-weight:500">${esc(nameOf(x))}</p><p class="mono" style="color:var(--ink-3)">${esc(codeOf(x))}</p></div>
+      <div style="text-align:right;flex:none"><p style="font-size:14px">${inr(net(x))}</p><p class="mini" style="color:${a>0?"var(--sea)":"var(--stop)"}">${a} avail</p></div></div>`;}).join("")}
+  </div>
+  <p class="hint" style="margin-top:14px">Pack price and availability are derived from the SKU grid. Nothing here is typed twice.</p>
+</div>`;}
+
+/* ---------- wiring ---------- */
+function addFiles(list,cb){const fs=[...list].filter(f=>f.type.startsWith("image/"));let left=fs.length;if(!left)return;
+ fs.forEach(f=>{const r=new FileReader();
+  r.onload=()=>{cb(r.result);if(!--left)draw();};
+  r.onerror=()=>{if(!--left)draw();};
+  r.readAsDataURL(f);});}
+
+function dropzone(zone,input,cb){if(!zone)return;
+ zone.onclick=()=>input.click();
+ zone.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();input.click();}};
+ zone.ondragover=e=>{e.preventDefault();zone.classList.add("hot");};
+ zone.ondragleave=()=>zone.classList.remove("hot");
+ zone.ondrop=e=>{e.preventDefault();zone.classList.remove("hot");addFiles(e.dataTransfer.files,cb);};
+ input.onchange=e=>addFiles(e.target.files,cb);}
+
+function draw(){
+ document.getElementById("main").innerHTML=[setup,images,skus,units,buyer][S.tab]();
+ document.getElementById("rail").innerHTML=S.tab===3
+  ?`<p class="lab" style="margin:0 0 8px">What the buyer sees &mdash; updates as you edit</p>`+buyer(true)
+  :rail();
+ document.getElementById("hcode").textContent=baseCode();
+ document.getElementById("hsku").textContent=((S.hasCol?S.cols.length:1)*S.sizes.length)+" SKUs";
+ document.getElementById("hunit").textContent=S.packs.length+" selling units";
+ bind();}
+
+function paintRail(){const r=document.getElementById("rail");if(!r)return;
+ r.innerHTML=S.tab===3?`<p class="lab" style="margin:0 0 8px">What the buyer sees &mdash; updates as you edit</p>`+buyer(true):rail();
+ bind();}
+
+function bind(){
+ const main=document.getElementById("main");
+ dropzone(document.getElementById("drop"),document.getElementById("file"),src=>S.imgs.push({src,tag:"All"}));
+ dropzone(document.getElementById("pdrop"),document.getElementById("pfile"),src=>{S.packs[S.sel].img=src;});
+
+ const hClick=e=>{
+  const t=e.target.closest("[data-fm],[data-hc],[data-sz],[data-cl],[data-gc],[data-tg],[data-cr],[data-sr],[data-pc],[data-s],[data-open],[data-del],[data-bc],[data-bm],[data-bs],[data-bp],[data-act]");
+  if(!t||t.id==="drop"||t.id==="pdrop")return;
+  const d=t.dataset,p=S.packs[S.sel];
+  const val=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
+  if(d.act&&d.act.indexOf("new-")===0){S.adding=d.act.slice(4);draw();return;}
+  if(d.act==="cancel"){S.adding=null;draw();return;}
+  if(d.act&&d.act.indexOf("save-")===0){
+   const kind=d.act.slice(5),v=val("newin");
+   if(!v){S.adding=null;draw();return;}
+   if(kind==="brand"){if(!S.brands.includes(v))S.brands.push(v);S.brand=v;}
+   else if(kind==="collection"){if(!S.collections.includes(v))S.collections.push(v);S.collection=v;}
+   else if(kind==="tag"){if(!S.tagList.includes(v))S.tagList.push(v);if(!S.tags.includes(v))S.tags.push(v);}
+   else if(kind==="size"){const u=v.toUpperCase();if(!SZ.includes(u))SZ.push(u);if(!S.sizes.includes(u))S.sizes.push(u);}
+   else if(kind==="colour"){
+    if(!CL.some(c=>c[0].toLowerCase()===v.toLowerCase())){
+     let code=(val("newcode")||v.replace(/[^a-z]/gi,"").slice(0,3)).toUpperCase();
+     while(CL.some(c=>c[2]===code))code=code.slice(0,2)+String((+code[2]||1)+1);
+     CL.push([v,val("newhex")||"#c9ccc7",code]);}
+    if(!S.cols.includes(v))S.cols.push(v);}
+   S.adding=null;draw();return;}
+  if(d.tg){S.tags=S.tags.includes(d.tg)?S.tags.filter(x=>x!==d.tg):S.tags.concat(d.tg);draw();return;}
+  if(d.fm)S.fmt=d.fm;
+  else if(d.hc!==undefined)S.hasCol=d.hc==="1";
+  else if(d.sz)S.sizes=S.sizes.includes(d.sz)?S.sizes.filter(x=>x!==d.sz):SZ.filter(x=>S.sizes.includes(x)||x===d.sz);
+  else if(d.cl){S.cols=S.cols.includes(d.cl)?S.cols.filter(x=>x!==d.cl):S.cols.concat(d.cl);S.packs.forEach(q=>q.cols=q.cols.filter(x=>S.cols.includes(x)));}
+  else if(d.gc)S.gcol=d.gc;
+  else if(d.del!==undefined)S.imgs.splice(+d.del,1);
+  else if(d.cr)p.cr=d.cr;
+  else if(d.sr)p.sr=d.sr;
+  else if(d.pc)p.cols=p.cols.includes(d.pc)?p.cols.filter(x=>x!==d.pc):p.cols.concat(d.pc);
+  else if(d.s)p.ratio[d.s]=Math.max(0,(p.ratio[d.s]||0)+ +d.d);
+  else if(d.open!==undefined)S.sel=+d.open;
+  else if(d.bc)S.order.c=d.bc;
+  else if(d.bm){const m=S.order.multi||[];S.order.multi=m.includes(d.bm)?m.filter(x=>x!==d.bm):m.concat(d.bm);}
+  else if(d.bs)S.order[d.bs]=Math.max(0,(S.order[d.bs]||0)+ +d.bd);
+  else if(d.bp!==undefined){S.sel=+d.bp;S.order={};}
+  else if(d.act==="add"){S.packs.push({n:"",code:"",img:null,cr:"pick1",sr:"ratio",cols:[],min:2,ratio:{},per:12,moq:24,disc:0});S.sel=S.packs.length-1;}
+  else if(d.act==="copy"){S.cols.forEach(c=>S.sizes.forEach(s=>{S.sku[key(c,s)].p=px(S.gcol,s);}));}
+  else if(d.act==="band"){const i=S.sizes.indexOf(S.bandFrom);
+   (S.hasCol?S.cols:["-"]).forEach(c=>S.sizes.forEach((s,j)=>{if(j>=i&&i>-1)S.sku[key(c,s)].p=px(c,S.sizes[Math.max(i-1,0)])+S.bandAdd*(j-i+1);}));}
+  else if(d.act==="cart"){const cr=crOf(p);let m="";
+   if(!S.pname.trim())m="Enter a product name first";
+   else if(cr==="pick1"&&!S.order.c)m="Choose a colour";
+   else if(cr==="open"&&(S.order.multi||[]).length<p.min)m="Choose at least "+p.min+" colours";
+   else if(p.sr==="open"&&S.sizes.reduce((a,s)=>a+(S.order[s]||0),0)!==p.per)m="Allocate exactly "+p.per+" pcs";
+   else if(avail(p)<1)m="This pack is out of stock";
+   const el=document.getElementById("msg");
+   el.textContent=m||"Added to order.";el.className=m?"err":"ok";return;}
+  draw();};
+
+ const hInput=e=>{const el=e.target,d=el.dataset,p=S.packs[S.sel];
+  if(d.k){S.sku[d.k][d.f]=d.f==="code"?el.value.toUpperCase():Math.max(0,+el.value||0);
+   if(d.f==="code")el.value=S.sku[d.k].code;paintRail();return;}
+  const id=el.id;
+  if(id==="base"){S.base=el.value.toUpperCase();el.value=S.base;paintRail();return;}
+  if(id==="hsn"){S.hsn=el.value;paintRail();return;}
+  if(id==="gst"){S.gst=Math.max(0,+el.value||0);paintRail();return;}
+  if(id==="pn"){p.n=el.value;paintRail();return;}
+  if(id==="pcode"){p.code=el.value.toUpperCase();el.value=p.code;paintRail();return;}
+  if(id==="ba"){S.bandAdd=+el.value||0;return;}
+  if(id==="disc"){p.disc=Math.min(100,Math.max(0,+el.value||0));paintRail();return;}
+  if(id==="min")p.min=Math.max(1,+el.value||1);
+  else if(id==="per")p.per=Math.max(1,+el.value||1);
+  else if(id==="moq")p.moq=Math.max(1,+el.value||1);
+  else return;
+  draw();};
+
+ const hChange=e=>{const el=e.target,d=el.dataset;
+  if(d.tag!==undefined){S.imgs[+d.tag].tag=el.value;draw();}
+  else if(el.id==="bf"){S.bandFrom=el.value;}
+  else if(el.id==="brand"){S.brand=el.value;draw();}
+  else if(el.id==="collection"){S.collection=el.value;draw();}
+  else if(el.id==="bpfx"){S.brandPfx=el.checked;draw();}
+  else if(d.k)draw();};
+
+ [main,document.getElementById("rail")].forEach(r=>{if(!r)return;r.onclick=hClick;r.oninput=hInput;r.onchange=hChange;});
+
+ const ni=document.getElementById("newin");
+ if(ni){ni.focus();
+  ni.onkeydown=ev=>{
+   if(ev.key==="Enter"){ev.preventDefault();const b=document.querySelector("[data-act^=save-]");if(b)b.click();}
+   if(ev.key==="Escape"){S.adding=null;draw();}};}
+}
+
+document.getElementById("pname").oninput=e=>{S.pname=e.target.value;draw();};
+document.getElementById("tabs").onclick=e=>{const b=e.target.closest("button[data-t]");if(!b)return;
+ [...document.querySelectorAll("#tabs button")].forEach(x=>x.setAttribute("aria-selected",x===b));
+ S.tab=+b.dataset.t;S.order={};draw();};
+draw();
+</script>
+</body>
+</html>

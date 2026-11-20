@@ -10,6 +10,10 @@
 | AI and scale | 24–30 | |
 | Full launch | 30 | |
 
+## Specs ready for the next slice
+`specs/auth`, `specs/catalog`, `specs/orders`, `specs/brand-panel`, `specs/store-os`, `specs/admin`.
+First prompt for Claude Code: `specs/platform/NEXT-SLICE-PROMPT.md`.
+
 ## Accounts Param must open (in his / the LLP's name)
 Start the slow ones in week 1: Razorpay Route and the WhatsApp BSP take weeks to approve.
 

@@ -1,0 +1,36 @@
+# core/orders — specification (B2B core slice)
+
+Sources: PRD 16 (box and piece QR), 18 (franchisee fee model), 13.1 (B2B returns), 20.6 (freight). Money postings: `specs/ledger/SPEC.md`.
+
+## Franchisee purchase limit
+- Limit = 2 × fee paid (₹10,000 → ₹20,000 at MRP). Tiers double the same way.
+- Stock on hand (at MRP) + open orders (at MRP) may never exceed the limit.
+- **First order** must fill the full limit (compulsory first buy). Valued at MRP; no payment beyond the fee.
+- **Refill order:** only for value already sold; the franchisee pays MRP − refill margin before dispatch
+  (UPI or from his balance — `refillPaid`). Refill needs a non-negative balance.
+- **Tier upgrade:** pays the difference; compulsory upgrade order of 2× the top-up; Replace / Refill / Refund paused until placed.
+
+## B2B order lifecycle
+`cart → placed → paid (refill only) → allocated to brands → packing → dispatched → received (box-wise) → closed`
+- One multi-brand cart and one checkout; split into one sub-order per brand.
+- Buyer-decided boxes (SO, BP, BO…) store the exact colour/size contents chosen; that is the packing instruction.
+
+## Packing and dispatch (brand)
+- Packer opens the sub-order, starts a box, scans each piece; `checkBox` (core/inventory-qr) must pass to seal.
+- On seal: box serial issued, label printed (box QR, order ID, box n of N, brand, franchisee, piece list).
+- Dispatch marks every box and piece `dispatched`. Forward freight is QAPDA's cost.
+
+## Receiving (franchisee)
+- Scan a box QR → every piece in it becomes `received`, holder = franchisee, `received_at` = now (starts the 30-day clock).
+- Box not on this franchisee's order → refused. Missing box on a multi-box order → discrepancy to admin and brand.
+- Optional spot-check scans of pieces inside.
+
+## Replace and Refund (within 30 days, QR intact — `canReturnToBrand`)
+- **Replace:** pieces scanned into a return box; equal MRP value of fast sellers ordered; no money; reverse freight charged.
+- **Refund (exit):** pieces returned; franchisee credited half their MRP from the fee (`feeRefund`); all goods → full fee.
+- Return box may differ from the original box (re-boxing); a new return-box serial is issued.
+- After day 30 nothing can be returned; the daily clock posts `pieceDay30Close` for the brand.
+
+## Needs a new migration
+`orders.b2b_orders`, `orders.b2b_sub_orders`, `orders.order_lines`, `orders.box_plans`, `orders.returns`, `orders.return_lines`,
+and `franchise.fees` (tier, fee paid, limit) — all with `org_id` and row-level security like 0006.
