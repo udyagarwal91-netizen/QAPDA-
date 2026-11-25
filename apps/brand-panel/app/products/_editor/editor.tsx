@@ -96,7 +96,7 @@ export function ProductEditor({ initial, options }: { initial: EditorState; opti
         const known = palette.find((c) => c.name.toLowerCase() === v.toLowerCase());
         const c = known ?? { name: v, hex: newHex, code: colourCodeFor(v, palette.map((x) => x.code)) };
         set({ colours: [...s.colours, c] });
-        setColour(c.name);
+        if (!colour) setColour(c.name);
       }
     }
     setAdding(null);
@@ -278,7 +278,7 @@ export function ProductEditor({ initial, options }: { initial: EditorState; opti
                 const on = s.colours.some((x) => x.name === c.name);
                 return (
                   <button type="button" key={c.name} aria-pressed={on} className={chip(on)}
-                    onClick={() => { set({ colours: on ? s.colours.filter((x) => x.name !== c.name) : [...s.colours, c] }); if (!on) setColour(c.name); }}>
+                    onClick={() => { set({ colours: on ? s.colours.filter((x) => x.name !== c.name) : [...s.colours, c] }); if (!on && !colour) setColour(c.name); }}>
                     <span className="size-3.5 rounded-full border border-border" style={{ background: c.hex }} />{c.name} <span className="font-mono text-xs text-muted-foreground">{c.code}</span>
                   </button>
                 );
@@ -353,7 +353,7 @@ export function ProductEditor({ initial, options }: { initial: EditorState; opti
         )}
         {s.sizes.length === 0 ? <p className="text-sm text-muted-foreground">Choose sizes on the Setup tab.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[40rem] text-sm">
+            <table className="w-full min-w-[52rem] text-sm">
               <thead className="text-left text-muted-foreground">
                 <tr><th className="py-1 pr-2 font-medium">Size</th><th className="py-1 pr-2 font-medium">SKU code</th><th className="py-1 pr-2 font-medium">MRP ₹</th><th className="py-1 pr-2 font-medium">Your rate ₹</th><th className="py-1 pr-2 font-medium">Stock</th><th className="py-1 font-medium">MRP status</th></tr>
               </thead>
@@ -365,7 +365,7 @@ export function ProductEditor({ initial, options }: { initial: EditorState; opti
                   return (
                     <tr key={k.size} className="border-t border-border align-top">
                       <td className="py-2 pr-2 font-medium">{k.size}</td>
-                      <td className="py-2 pr-2">
+                      <td className="min-w-56 py-2 pr-2">
                         <Input className={cn('h-9 font-mono text-sm', dup && 'border-danger')} value={cell.code} placeholder={skuCode(base, s.colours.find((c) => c.name === k.colour)?.code ?? null, k.size)}
                           aria-label={`SKU code ${k.size}`} onChange={(e) => setCell(k.colour, k.size, { code: e.target.value.toUpperCase() })} />
                         {dup && <span className="text-xs text-danger">Duplicate code</span>}
