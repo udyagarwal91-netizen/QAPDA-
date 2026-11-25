@@ -1,0 +1,61 @@
+/** Home: where the shop owner is in joining QAPDA (register → KYC check → fee → ready) and his purchase limit. */
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator } from 'react-native';
+import { ROLE_LABEL } from '@qapda/auth';
+import { formatINR } from '@qapda/ledger';
+import { joinStep } from '@qapda/orders';
+import { loadSession, type ShopSession } from '../src/session';
+import { configured, supabase } from '../src/supabase';
+import { Brand, Button, Card, Notice, P, Screen } from '../src/ui';
+
+const STEPS = ['Register your shop', 'QAPDA checks your KYC', 'Pay the franchisee fee', 'QAPDA confirms the payment', 'Start buying'];
+
+export default function Home() {
+  const [s, setS] = useState<ShopSession | null | undefined>(undefined);
+  const [err, setErr] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => { loadSession().then(setS).catch((e: Error) => setErr(e.message)); }, []));
+
+  if (!configured) return <Screen><Brand /><Notice tone="warning">The app is not connected to QAPDA yet.</Notice></Screen>;
+  if (s === null) return <Redirect href="/login" />;
+  if (s === undefined) return <Screen><Brand />{err ? <Notice tone="danger">{err}</Notice> : <ActivityIndicator />}</Screen>;
+  if (s.state.needs_mfa && !s.state.has_mfa) return <Redirect href="/login?step=mfa" />;
+  if (!s.appOn) return <Screen><Brand /><Card title="Not open yet"><P muted>The QAPDA shop app is not switched on for you yet.</P></Card></Screen>;
+
+  const step = joinStep(s.shop, s.fee);
+  const index = ['register', 'kyc_review', 'pay_fee', 'fee_check', 'ready'].indexOf(step);
+  const logout = async () => { await supabase.auth.signOut({ scope: 'local' }); router.replace('/login'); };
+
+  return (
+    <Screen>
+      <Brand subtitle={s.shop?.org_name ?? 'Store'} />
+      <P muted>+{s.phone.slice(0, 2)} {s.phone.slice(2)}{s.shop ? ` · ${ROLE_LABEL[s.shop.role]}` : ''}</P>
+      {s.shop && s.shop.role !== 'franchisee_owner' ? (
+        <Card title="Welcome"><P>You are part of {s.shop.org_name}. Billing and stock screens come in the next steps.</P></Card>
+      ) : step === 'ready' && s.fee ? (
+        <Card title="Your purchase limit" tone="accent">
+          <P size={32} bold>{formatINR(s.fee.limit_paise)}</P>
+          <P muted>Goods at MRP you can hold, from all brands — twice your fee of {formatINR(s.fee.fee_paid_paise)}.</P>
+          <P muted>Buying from brands opens in the next step of the app.</P>
+          <Button title="Upgrade my tier" variant="outline" onPress={() => router.push('/fee')} />
+        </Card>
+      ) : (
+        <Card title="Joining QAPDA">
+          {STEPS.map((label, i) => <P key={label} bold={i === index} muted={i > index}>{i < index ? '✓ ' : i === index ? '→ ' : '   '}{label}</P>)}
+        </Card>
+      )}
+      {step === 'register' && <Button title="Register my shop" onPress={() => router.push('/register')} />}
+      {step === 'kyc_review' && <Notice>QAPDA is checking your GST, PAN and documents. You will be able to pay the fee once approved.</Notice>}
+      {step === 'pay_fee' && (
+        <>
+          {s.fee?.last_rejection ? <Notice tone="danger">Your last payment was not confirmed: {s.fee.last_rejection.note}</Notice> : null}
+          {s.feeOn ? <Button title="Pay the franchisee fee" onPress={() => router.push('/fee')} /> : <Notice>Fee payment opens soon.</Notice>}
+        </>
+      )}
+      {step === 'fee_check' && s.fee?.open_claim && (
+        <Notice>QAPDA is checking your payment of {formatINR(s.fee.open_claim.amount_paise)} (UTR {s.fee.open_claim.utr}). This usually takes one working day.</Notice>
+      )}
+      <Button title="Log out" variant="ghost" onPress={() => void logout()} />
+    </Screen>
+  );
+}

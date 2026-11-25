@@ -13,6 +13,7 @@ const NAV: NavItem[] = [
   { label: 'MRP approvals', href: '/mrp' },
   { label: 'Rate settings', href: '/rates' },
   { label: 'Fee tiers', href: '/tiers' },
+  { label: 'Fee payments', href: '/fees' },
   { label: 'Orders & discrepancies', href: '/orders', comingIn: 'Later' },
   { label: 'Stock age', href: '/stock-age', comingIn: 'Later' },
   { label: 'Settlement runs', href: '/settlements', comingIn: 'Later' },
