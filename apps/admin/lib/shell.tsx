@@ -2,15 +2,17 @@ import type { ReactNode } from 'react';
 import { ROLE_LABEL } from '@qapda/auth';
 import { IdleLogout, LogoutButton } from '@qapda/auth-ui';
 import { requireSession, type Session } from '@qapda/auth-ui/server';
+import { switchOn } from '@qapda/supabase';
+import { serverSupabase } from '@qapda/supabase/server';
 import { AppShell, Card, CardDescription, CardHeader, CardTitle, type NavItem } from '@qapda/ui';
 
 // Screens from specs/admin/SPEC.md, in build order.
 const NAV: NavItem[] = [
   { label: 'Home', href: '/' },
-  { label: 'Approvals', href: '/approvals', comingIn: 'Step 3' },
-  { label: 'MRP approvals', href: '/mrp', comingIn: 'Step 3' },
-  { label: 'Rate settings', href: '/rates', comingIn: 'Step 3' },
-  { label: 'Tiers', href: '/tiers', comingIn: 'Step 3' },
+  { label: 'Approvals', href: '/approvals' },
+  { label: 'MRP approvals', href: '/mrp' },
+  { label: 'Rate settings', href: '/rates' },
+  { label: 'Fee tiers', href: '/tiers' },
   { label: 'Orders & discrepancies', href: '/orders', comingIn: 'Later' },
   { label: 'Stock age', href: '/stock-age', comingIn: 'Later' },
   { label: 'Settlement runs', href: '/settlements', comingIn: 'Later' },
@@ -40,3 +42,22 @@ export function AdminShell({ s, active, children }: { s: Session & { staff: bool
     </AppShell>
   );
 }
+
+/** Feature switch check for a screen (CLAUDE.md rule 7). */
+export async function screenOn(key: string): Promise<boolean> {
+  return switchOn(await serverSupabase(), key);
+}
+
+export function SwitchedOff({ name }: { name: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{name} is switched off</CardTitle>
+        <CardDescription>This screen is ready but not turned on yet. QAPDA turns it on in the feature switches.</CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
+export const when = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '—';

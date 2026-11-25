@@ -16,14 +16,12 @@ export default async function Home() {
         </div>
         <Card>
           <CardHeader>
-            <CardTitle>What comes next</CardTitle>
-            <CardDescription>Step 3 adds the screens; the rules behind them are already in the database.</CardDescription>
+            <CardTitle>Today’s work</CardTitle>
+            <CardDescription>Use the menu: approve brands and franchisees, approve MRPs, set refill margins and fee tiers.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
-              <li>Approvals queue: brands and franchisees waiting for KYC approval (QAPDA Admin or Ops approve).</li>
-              <li>MRP approvals, rate settings and tiers.</li>
-            </ol>
+          <CardContent className="flex flex-wrap gap-2 text-sm">
+            <a className="underline" href="/approvals">Approvals</a> · <a className="underline" href="/mrp">MRP approvals</a> ·
+            <a className="underline" href="/rates">Rate settings</a> · <a className="underline" href="/tiers">Fee tiers</a>
           </CardContent>
         </Card>
       </div>
