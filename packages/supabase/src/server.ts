@@ -17,7 +17,7 @@ export async function serverSupabase(): Promise<SupabaseClient> {
         try {
           for (const { name, value, options } of list) store.set(name, value, options);
         } catch {
-          // Called from a server component, where cookies are read-only. Session refresh comes with login (step 2).
+          // Called from a server component, where cookies are read-only; the proxy refreshes the session instead.
         }
       },
     },

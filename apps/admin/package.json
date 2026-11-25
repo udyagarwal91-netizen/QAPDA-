@@ -13,7 +13,9 @@
     "@qapda/ui": "workspace:*",
     "next": "16.4.5",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@qapda/auth": "workspace:*",
+    "@qapda/auth-ui": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.4",

@@ -13,17 +13,20 @@ export interface AppShellProps {
   appName: string;
   nav: NavItem[];
   activeHref?: string;
+  /** Right side of the top bar, e.g. who is logged in and a log-out button. */
+  headerRight?: ReactNode;
   children: ReactNode;
 }
 
 /** Page frame shared by the web apps: top bar with the app name, side navigation, content. */
-export function AppShell({ appName, nav, activeHref = '/', children }: AppShellProps) {
+export function AppShell({ appName, nav, activeHref = '/', headerRight, children }: AppShellProps) {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4">
           <span className="rounded-md bg-primary px-2 py-1 text-sm font-bold tracking-wide text-primary-foreground">QAPDA</span>
           <span className="font-semibold">{appName}</span>
+          {headerRight && <div className="ml-auto flex items-center gap-2 text-sm">{headerRight}</div>}
         </div>
       </header>
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:flex-row">

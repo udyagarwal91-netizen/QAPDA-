@@ -20,6 +20,12 @@ importers:
 
   apps/admin:
     dependencies:
+      '@qapda/auth':
+        specifier: workspace:*
+        version: link:../../core/auth
+      '@qapda/auth-ui':
+        specifier: workspace:*
+        version: link:../../packages/auth-ui
       '@qapda/supabase':
         specifier: workspace:*
         version: link:../../packages/supabase
@@ -57,6 +63,12 @@ importers:
 
   apps/brand-panel:
     dependencies:
+      '@qapda/auth':
+        specifier: workspace:*
+        version: link:../../core/auth
+      '@qapda/auth-ui':
+        specifier: workspace:*
+        version: link:../../packages/auth-ui
       '@qapda/supabase':
         specifier: workspace:*
         version: link:../../packages/supabase
@@ -92,6 +104,8 @@ importers:
         specifier: 5.6.3
         version: 5.6.3
 
+  core/auth: {}
+
   core/inventory-qr:
     dependencies:
       pdf-lib:
@@ -106,6 +120,43 @@ importers:
         version: 1.5.5
 
   core/ledger: {}
+
+  packages/auth-ui:
+    dependencies:
+      '@qapda/auth':
+        specifier: workspace:*
+        version: link:../../core/auth
+      '@qapda/supabase':
+        specifier: workspace:*
+        version: link:../supabase
+      '@qapda/ui':
+        specifier: workspace:*
+        version: link:../ui
+      server-only:
+        specifier: 0.0.1
+        version: 0.0.1
+    devDependencies:
+      '@supabase/supabase-js':
+        specifier: 2.119.0
+        version: 2.119.0
+      '@types/node':
+        specifier: 22.10.2
+        version: 22.10.2
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      next:
+        specifier: 16.4.5
+        version: 16.4.5(@types/node@22.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 5.6.3
+        version: 5.6.3
 
   packages/supabase:
     dependencies:
@@ -1174,6 +1225,9 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  server-only@0.0.1:
+    resolution: {integrity: sha512-qepMx2JxAa5jjfzxG79yPPq+8BuFToHd1hm7kI+Z4zAq1ftQiP7HcxMhDDItrbtwVeLg/cY2JnKnrcFkmiswNA==}
+
   set-blocking@2.0.0:
     resolution: {integrity: sha512-KiKBS8AnWGEyLzofFfmvKwpdPzqiy16LvQfK3yv/fVH7Bj13/wl3JSR1J+rfgRE9q7xUJK4qvgS8raSOeLUehw==}
 
@@ -2154,6 +2208,8 @@ snapshots:
 
   semver@7.8.6:
     optional: true
+
+  server-only@0.0.1: {}
 
   set-blocking@2.0.0: {}
 

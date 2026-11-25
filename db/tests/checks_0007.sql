@@ -23,6 +23,8 @@ do $$ begin
   raise notice 'ok: different phones do not collide';
 end $$;
 
+-- These users passed the authenticator app (second factor), required for their roles since migration 0008.
+select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
 set role authenticated;
 
 -- Franchisee F: sees the box addressed to him before any piece in it is his; switch on only for him.

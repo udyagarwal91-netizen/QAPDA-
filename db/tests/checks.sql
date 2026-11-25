@@ -107,6 +107,8 @@ end $$;
 
 -- ---------- isolation: brand A ----------
 grant usage on schema catalog to authenticated;
+-- These users passed the authenticator app (second factor), required for their roles since migration 0008.
+select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 do $$ begin

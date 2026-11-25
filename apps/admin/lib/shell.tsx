@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+import { ROLE_LABEL } from '@qapda/auth';
+import { IdleLogout, LogoutButton } from '@qapda/auth-ui';
+import { requireSession, type Session } from '@qapda/auth-ui/server';
+import { AppShell, Card, CardDescription, CardHeader, CardTitle, type NavItem } from '@qapda/ui';
+
+// Screens from specs/admin/SPEC.md, in build order.
+const NAV: NavItem[] = [
+  { label: 'Home', href: '/' },
+  { label: 'Approvals', href: '/approvals', comingIn: 'Step 3' },
+  { label: 'MRP approvals', href: '/mrp', comingIn: 'Step 3' },
+  { label: 'Rate settings', href: '/rates', comingIn: 'Step 3' },
+  { label: 'Tiers', href: '/tiers', comingIn: 'Step 3' },
+  { label: 'Orders & discrepancies', href: '/orders', comingIn: 'Later' },
+  { label: 'Stock age', href: '/stock-age', comingIn: 'Later' },
+  { label: 'Settlement runs', href: '/settlements', comingIn: 'Later' },
+  { label: 'Audit log', href: '/audit', comingIn: 'Later' },
+  { label: 'My account', href: '/account' },
+];
+
+export async function staffSession(path: string): Promise<Session & { staff: boolean }> {
+  const s = await requireSession(path);
+  return { ...s, staff: s.roles.some((r) => r === 'qapda_admin' || r === 'qapda_ops') };
+}
+
+export function AdminShell({ s, active, children }: { s: Session & { staff: boolean }; active: string; children: ReactNode }) {
+  const role = s.state.memberships.find((m) => m.kind === 'qapda')?.role;
+  return (
+    <AppShell appName="Admin" nav={s.staff ? NAV : [{ label: 'My account', href: '/account' }]} activeHref={active}
+      headerRight={<><span className="hidden text-muted-foreground sm:inline">+{s.phone.slice(0, 2)} {s.phone.slice(2)}{role ? ` · ${ROLE_LABEL[role]}` : ''}</span><LogoutButton /></>}>
+      <IdleLogout />
+      {s.staff ? children : (
+        <Card>
+          <CardHeader>
+            <CardTitle>This app is for QAPDA staff</CardTitle>
+            <CardDescription>Your number is not a QAPDA staff login. Brands use the Brand Panel.</CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+    </AppShell>
+  );
+}
