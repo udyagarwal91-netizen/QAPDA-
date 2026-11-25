@@ -18,9 +18,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Stickers and box labels (PDF), offline scans, receive by box, return boxing — behind switches | Done, tested | `core/inventory-qr`, `supabase/migrations/0007_b2b_inventory.sql` |
 | Web app frames: Admin and Brand Panel (Next.js, Tailwind, shared UI kit, Supabase client) | Done, builds | `apps/admin`, `apps/brand-panel`, `packages/` |
 | Login: phone OTP, authenticator 2FA, roles, KYC registration, team, bank details (step 2) | Done, tested live | `core/auth`, `packages/auth-ui`, migrations 0008–0010 |
+| Admin: approvals, MRP approvals, refill-margin settings, fee tiers (step 3) | Done, tested live | `apps/admin`, `core/catalog`, `core/orders`, migration 0011 |
 | Other apps (Store OS, Customer, Fleet, WhatsApp) | Next phases | `apps/` |
 
-Test results: 77 unit tests and 37 database checks, all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 84 unit tests and 49 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app

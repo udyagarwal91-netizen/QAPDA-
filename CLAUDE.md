@@ -42,10 +42,11 @@ Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
 9. **Business rules come from the PRD.** If the PRD is unclear, stop and ask Param — do not invent a rule.
 
 ## Key business rules (from the PRD and Param's 20 Nov 2026 clarification — do not change without Param)
-- Franchisee fee F → goods worth 2F at MRP. Tiers double the limit (₹20K→₹40K, ₹50K→₹1L, ₹1L→₹2L).
+- Franchisee fee F → goods worth 2F at MRP. Tiers double the limit (₹20K→₹40K, ₹50K→₹1L, ₹1L→₹2L); always exactly 2×.
 - Brand rate ≤ 50% of MRP, paid to the brand at day 30 for pieces not returned — first stock out of the fee.
-- Refill: retailer pays MRP minus his refill margin (configurable, default 40%, min 20%). QAPDA keeps refill price − brand rate.
-  The retailer's margin is earned only on refill.
+- Refill: retailer pays MRP minus his refill margin (configurable, default 40%, min 20%, no maximum — above the brand-rate
+  floor QAPDA pays the difference, decision 0007). QAPDA keeps refill price − brand rate (negative = QAPDA funds it).
+  The retailer's margin is earned only on refill. Most specific margin wins: retailer > fee tier > category > brand > global.
 - Replace: slow for fast within the limit, within 30 days. Refund: half the MRP of goods returned within 30 days (all → full fee).
 - Online sales: QAPDA collects, keeps an agreed configurable cut (service charge on own goods) + gateway fee, pays the balance weekly.
 - On goods bought from QAPDA, QAPDA fixes MRP, selling price, discounts and the retailer's margin — online and in the shop.
@@ -59,5 +60,6 @@ Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
 - `pnpm install` — install
 - `pnpm test` — all unit tests
 - `pnpm db:test` — apply migrations to a throwaway local Postgres and run the security checks
+- `bash db/tests/remote-qa.sh` — run the same checks on the qapda-qa database inside a rolled-back transaction
 - `pnpm build` — build every web app; `pnpm dev:admin` (port 3001), `pnpm dev:brand` (port 3002) — run one locally
 - `pnpm typecheck` — type-check core, packages and apps

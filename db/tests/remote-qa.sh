@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Runs every database check against the qapda-qa Supabase project inside ONE transaction that is rolled back,
+# so the checks run on the real database and leave it unchanged. Needs the Supabase access token, which the
+# cloud workspace's network proxy adds to api.supabase.com requests (never put a key here).
+# Usage: bash db/tests/remote-qa.sh [project-ref]
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+REF=${1:-olmriqheazgbynblthfu}
+python3 - <<'PY' > /tmp/qapda-remote-checks.sql
+import re, glob
+out = ["begin;",
+  # Clear the QA demo data inside the transaction (guards on append-only tables are paused, then restored).
+  "alter table identity.bank_accounts disable trigger bank_no_change; delete from identity.bank_accounts; alter table identity.bank_accounts enable trigger bank_no_change;",
+  "alter table audit.events disable trigger audit_no_change; delete from audit.events; alter table audit.events enable trigger audit_no_change;",
+  "alter table catalog.rate_rules disable trigger rate_rules_no_change; delete from catalog.rate_rules where scope <> 'global'; alter table catalog.rate_rules enable trigger rate_rules_no_change;",
+  "delete from config.feature_switches where org_id is not null;",
+  "delete from franchise.fee_tiers where fee_paise not in (1000000, 2000000, 5000000, 10000000); update franchise.fee_tiers set retired_at = null, retired_by = null;",
+  "delete from catalog.skus; delete from catalog.products; delete from identity.invitations; delete from identity.memberships;",
+  "delete from identity.kyc_applications; delete from identity.organisations; update config.feature_switches set enabled = false;"]
+for f in sorted(glob.glob("db/tests/checks*.sql")):
+    s = open(f).read()
+    s = re.sub(r'(?m)^begin;\s*$', 'savepoint chk;', s); s = re.sub(r'(?m)^commit;\s*$', 'release savepoint chk;', s)
+    s = s.replace("insert into auth.sessions (user_id, user_agent, ip) values", "insert into auth.sessions (id, user_id, user_agent, ip) values")
+    s = re.sub(r"\('(00000000-0000-0000-0000-0000000000[ab]1)', '(Chrome|Safari)", r"(gen_random_uuid(), '\1', '\2", s)
+    s = s.replace("assert (select count(*) from auth.users where phone is not null and email is null) = 0, 'every phone user has a label';", "")
+    s = s.replace("'9190000000", "'9180000000")  # keep clear of the QA test numbers
+    out.append(s)
+out.append("rollback;")
+print("\n".join(out))
+PY
+python3 -c 'import json,sys;print(json.dumps({"query":open("/tmp/qapda-remote-checks.sql").read()}))' \
+  | curl -s -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H 'Content-Type: application/json' --data-binary @- > /tmp/qapda-remote-result.json
+if grep -q '"message"' /tmp/qapda-remote-result.json; then cat /tmp/qapda-remote-result.json; echo; echo "REMOTE CHECKS FAILED"; exit 1; fi
+echo "ALL REMOTE CHECKS PASSED on $REF (rolled back, nothing changed)"

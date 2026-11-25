@@ -17,3 +17,16 @@ Next.js web app for QAPDA staff. Sources: PRD 8 (Admin Super Panel), 14.1 (brand
 ## Rules
 - QAPDA staff see all organisations; every view of KYC documents and every approval is written to the audit log.
 - No admin screen may edit or delete a ledger entry; corrections are reversing entries with a reason.
+
+## Built (25 Nov 2026)
+| Screen | Status | Rules in the database (migration) |
+|---|---|---|
+| Login with 2FA | Done (step 2) | 0008 |
+| Approvals queue | Done (step 3) | `identity.decide_kyc` — Admin or Ops; note required to reject (0008) |
+| MRP approvals | Done (step 3) | `catalog.decide_mrp` — brand rate ≤ 50% of the final MRP; brand change → pending again; not live / not visible to franchisees until approved (0011) |
+| Rate settings | Done (step 3), refill margin only (decision 0007) | `catalog.set_refill_margin`, `catalog.refill_margin` — retailer > tier > category > brand > global; 20%–100%; never edited, every change audited with the old value (0011) |
+| Tiers | Done (step 3) | `franchise.add_fee_tier`, `retire_fee_tier` — ₹10,000–₹10,00,000, limit 2 × fee (0011) |
+| Orders & discrepancies, Stock age, Settlement runs, Audit log | Later | |
+
+Switches: `admin.approvals`, `admin.mrp_approvals`, `admin.rate_settings`, `admin.tiers` (on in qapda-qa only).
+Plain-English tests: `specs/admin/tests/plain-english.md`.

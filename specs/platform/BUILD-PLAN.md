@@ -2,7 +2,7 @@
 
 | Phase | Weeks | Status |
 |---|---|---|
-| Foundation | 1–2 | In progress — database, security, ledger, QR done; app setup and login done (steps 1–2 of NEXT-SLICE-PROMPT); admin shell next (step 3) |
+| Foundation | 1–2 | In progress — database, security, ledger, QR done; app setup, login and admin shell done (steps 1–3 of NEXT-SLICE-PROMPT); catalog and Brand Panel product screens next (step 4) |
 | B2B core | 3–12 | Started — stickers, box labels, offline scans, receive by box, return boxing done (no accounts needed). Orders, catalog screens and Brand Panel next |
 | Shop: POS, settlement | 13–15 | |
 | Pilot gate: 3 brands, 10 franchisees, one pincode | 15 | |

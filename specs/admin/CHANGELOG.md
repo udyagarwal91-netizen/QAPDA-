@@ -1,0 +1,10 @@
+# Changelog — admin
+
+## 0.2.0 — 2026-11-25
+- Step 3: Approvals (list, application detail, documents through 5-minute links with every view logged, approve /
+  reject with note), MRP approvals (grouped by product, competitor references, approve as proposed or at QAPDA's
+  MRP, reject with note), Rate settings (refill margin by level, warning above 50%, remove override, change log),
+  Fee tiers (add, retire; limit 2 × fee). Each screen behind its own switch (`admin.*`).
+
+## 0.1.0 — 2026-11-25
+- Step 2: login with authenticator (staff only), My account.

@@ -35,3 +35,9 @@ Sources: PRD 15 (listing and master SKU), 17 (pricing), 14.1 (MRP audit). Screen
 
 ## Needs a new migration
 - `catalog.skus.mrp_status` (`pending`, `approved`) + approver and date; `catalog.images` (product, colour tag, order, storage path).
+
+## Built in step 3 (25 Nov 2026)
+- MRP approval as above (`catalog.decide_mrp`, migration 0011); `products.category`, `products.competitor_refs`.
+- Refill-margin rules live in the catalog schema (Architecture: "price rules"): retailer > fee tier > category > brand >
+  global; 20% minimum, up to 100% (decision 0007); never edited; resolved by `catalog.refill_margin(...)` and stored
+  on each order when placed.
