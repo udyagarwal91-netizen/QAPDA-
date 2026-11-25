@@ -20,13 +20,15 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Login: phone OTP, authenticator 2FA, roles, KYC registration, team, bank details (step 2) | Done, tested live | `core/auth`, `packages/auth-ui`, migrations 0008–0010 |
 | Admin: approvals, MRP approvals, refill-margin settings, fee tiers (step 3) | Done, tested live | `apps/admin`, `core/catalog`, `core/orders`, migration 0011 |
 | Brand Panel listing: products, five-tab editor, CSV bulk upload (step 4) | Done, tested live | `apps/brand-panel`, `core/catalog`, migration 0012 |
-| Other apps (Store OS, Customer, Fleet, WhatsApp) | Next phases | `apps/` |
+| Store OS (shop app, Expo — web version) and fee by bank transfer (step 5, part 1) | Done, tested live; money code awaits review | `apps/store-os`, `core/orders`, migration 0013 |
+| Other apps (Customer, Fleet, WhatsApp) | Next phases | `apps/` |
 
-Test results: 95 unit tests and 57 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 99 unit tests and 65 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app
 - Brand Panel: https://qapda-brand-panel.vercel.app
+- Store OS (shop app, web version): https://qapda-store-os.vercel.app
 - Database: Supabase project `qapda-qa` (Mumbai). See `decisions/0004-qa-environment.md`.
 
 ## Folder map

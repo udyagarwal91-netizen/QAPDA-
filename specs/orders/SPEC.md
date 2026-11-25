@@ -34,3 +34,8 @@ Sources: PRD 16 (box and piece QR), 18 (franchisee fee model), 13.1 (B2B returns
 ## Needs a new migration
 `orders.b2b_orders`, `orders.b2b_sub_orders`, `orders.order_lines`, `orders.box_plans`, `orders.returns`, `orders.return_lines`,
 and `franchise.fees` (tier, fee paid, limit) — all with `org_id` and row-level security like 0006.
+
+## Built (25 Nov 2026) — decision 0009
+- Franchisee fee by bank transfer: `franchise.claim_fee_payment`, `confirm_fee_claim` (posts `franchisee_fee_paid`),
+  `reject_fee_claim`, `fee_state` (fee paid, limit = 2 × fee, open claim, last rejection). QAPDA bank details in
+  `config.settings` (`config.set_setting`, staff only). Migration 0013 — money code, needs a fresh review before merge.

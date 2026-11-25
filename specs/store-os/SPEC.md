@@ -25,3 +25,8 @@ Expo mobile app for franchisees. Sources: PRD 18 (franchisee fee model), 19 (Sto
 - Franchisee sees only his own stock, orders and money (database-enforced).
 - Every brand piece leaving the shop must be scanned.
 - Large-text, Hindi / Tamil / Telugu / Kannada-ready labels; usable one-handed.
+
+## Built (25 Nov 2026) — decision 0009
+B2B core items 1 (Join: login, KYC, choose tier, pay the fee — by bank transfer until Razorpay) and the limit display.
+Web version: https://qapda-store-os.vercel.app. Next: Buy (multi-brand cart, first order fills the limit), Receive,
+Stock, Refill, Replace, Refund, Account. Test script: `specs/store-os/tests/plain-english.md`.

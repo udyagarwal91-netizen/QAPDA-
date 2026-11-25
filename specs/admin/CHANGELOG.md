@@ -8,3 +8,6 @@
 
 ## 0.1.0 — 2026-11-25
 - Step 2: login with authenticator (staff only), My account.
+
+## 0.3.0 — 2026-11-25
+- Fee payments screen: payments waiting (amount, UTR, date, tier), confirm / reject with reason, QAPDA bank details.
