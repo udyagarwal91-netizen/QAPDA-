@@ -22,3 +22,8 @@ Next.js web app for brands. Sources: PRD 14 (Brand Panel), 15 (listing), 16 (pac
 - Brand rate field refuses more than 50% of MRP; MRP shows "awaiting QAPDA approval" until approved.
 - Every screen works on a 1280-pixel laptop and is usable on a phone for packing.
 - Catalog manager cannot see settlements; packing role sees only Orders, Packing and Stickers.
+
+## Built (25 Nov 2026)
+Screens 1–5 of this slice are built: Register & KYC, Team (+ Bank details, My account) in step 2; Products,
+Create / edit product (five tabs), Bulk upload in step 4. Screens 6–10 (Orders, Packing station, Stickers screen,
+Consignment stock, Settlements) come with the order flow. Test scripts: `specs/auth/tests`, `specs/catalog/tests`.

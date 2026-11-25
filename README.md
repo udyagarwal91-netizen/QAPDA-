@@ -19,9 +19,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Web app frames: Admin and Brand Panel (Next.js, Tailwind, shared UI kit, Supabase client) | Done, builds | `apps/admin`, `apps/brand-panel`, `packages/` |
 | Login: phone OTP, authenticator 2FA, roles, KYC registration, team, bank details (step 2) | Done, tested live | `core/auth`, `packages/auth-ui`, migrations 0008–0010 |
 | Admin: approvals, MRP approvals, refill-margin settings, fee tiers (step 3) | Done, tested live | `apps/admin`, `core/catalog`, `core/orders`, migration 0011 |
+| Brand Panel listing: products, five-tab editor, CSV bulk upload (step 4) | Done, tested live | `apps/brand-panel`, `core/catalog`, migration 0012 |
 | Other apps (Store OS, Customer, Fleet, WhatsApp) | Next phases | `apps/` |
 
-Test results: 84 unit tests and 49 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 95 unit tests and 57 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app
