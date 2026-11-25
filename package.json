@@ -5,7 +5,10 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm -r --if-present typecheck",
+    "build": "pnpm -r --filter \"./apps/*\" --if-present build",
+    "dev:admin": "pnpm --filter @qapda/admin dev",
+    "dev:brand": "pnpm --filter @qapda/brand-panel dev",
     "db:test": "bash db/tests/run.sh"
   },
   "devDependencies": {

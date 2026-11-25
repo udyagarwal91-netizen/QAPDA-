@@ -24,9 +24,10 @@ insert into catalog.products (id, org_id, ownership, base_code, name, hsn, gst_b
   ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', 'brand', 'CLN-TRK', 'Colin Classic Trunk', '6107', 500, 'live'),
   ('20000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-00000000000b', 'brand', 'BB-VST', 'Brand B Vest', '6109', 500, 'draft');
 
-insert into catalog.skus (id, org_id, product_id, code, colour, size, mrp_paise, brand_rate_paise) values
-  ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 'CLN-TRK-WHT-M', 'White', 'M', 20000, 10000),
-  ('30000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-00000000000b', '20000000-0000-0000-0000-00000000000b', 'BB-VST-BLK-L', 'Black', 'L', 30000, 14000);
+-- MRPs already approved by QAPDA (since migration 0011 a SKU starts 'pending').
+insert into catalog.skus (id, org_id, product_id, code, colour, size, mrp_paise, brand_rate_paise, mrp_status) values
+  ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', '20000000-0000-0000-0000-00000000000a', 'CLN-TRK-WHT-M', 'White', 'M', 20000, 10000, 'approved'),
+  ('30000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-00000000000b', '20000000-0000-0000-0000-00000000000b', 'BB-VST-BLK-L', 'Black', 'L', 30000, 14000, 'approved');
 
 insert into inventory.pieces (serial, org_id, sku_id, holder_org_id, status, received_at) values
   ('AAAAAAAAA2', '10000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000f', 'received', now()),
@@ -107,6 +108,8 @@ end $$;
 
 -- ---------- isolation: brand A ----------
 grant usage on schema catalog to authenticated;
+-- These users passed the authenticator app (second factor), required for their roles since migration 0008.
+select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 do $$ begin

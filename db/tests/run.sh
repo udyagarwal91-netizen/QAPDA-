@@ -15,10 +15,13 @@ trap '"${AS[@]}" "$PGBIN/pg_ctl" -D "$DIR/data" -m fast stop >/dev/null; rm -rf 
 PSQL=(psql -h /tmp -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -X)
 "${PSQL[@]}" -c "create database qapda_test" postgres
 "${PSQL[@]}" -d qapda_test -f db/local/supabase_shim.sql
-for f in db/migrations/*.sql; do
+for f in supabase/migrations/*.sql; do
   echo "apply $f"
   "${PSQL[@]}" -d qapda_test -f "$f"
 done
 echo "run security and ledger checks"
-"${PSQL[@]}" -d qapda_test -f db/tests/checks.sql
+for f in db/tests/checks*.sql; do
+  echo "run $f"
+  "${PSQL[@]}" -d qapda_test -f "$f"
+done
 echo "ALL DATABASE CHECKS PASSED"

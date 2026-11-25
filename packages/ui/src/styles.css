@@ -1,0 +1,69 @@
+/*
+ * QAPDA design tokens (shadcn/ui convention). Each app's globals.css imports Tailwind, then this file,
+ * and adds `@source` for this package so its classes are generated.
+ * Light by default; dark follows the device setting.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: oklch(0.99 0.004 85);
+  --foreground: oklch(0.21 0.02 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.02 265);
+  --muted: oklch(0.96 0.006 85);
+  --muted-foreground: oklch(0.5 0.02 265);
+  --border: oklch(0.91 0.008 85);
+  --primary: oklch(0.42 0.14 265);
+  --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.94 0.03 265);
+  --accent-foreground: oklch(0.3 0.1 265);
+  --success: oklch(0.52 0.13 150);
+  --warning: oklch(0.62 0.14 70);
+  --danger: oklch(0.55 0.2 27);
+  --radius: 0.625rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.17 0.015 265);
+    --foreground: oklch(0.95 0.005 85);
+    --card: oklch(0.21 0.018 265);
+    --card-foreground: oklch(0.95 0.005 85);
+    --muted: oklch(0.25 0.018 265);
+    --muted-foreground: oklch(0.7 0.015 265);
+    --border: oklch(0.3 0.018 265);
+    --primary: oklch(0.72 0.12 265);
+    --primary-foreground: oklch(0.17 0.015 265);
+    --accent: oklch(0.28 0.04 265);
+    --accent-foreground: oklch(0.9 0.04 265);
+    --success: oklch(0.7 0.14 150);
+    --warning: oklch(0.78 0.13 75);
+    --danger: oklch(0.68 0.18 27);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}

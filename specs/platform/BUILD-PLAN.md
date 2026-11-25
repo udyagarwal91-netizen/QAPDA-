@@ -2,8 +2,8 @@
 
 | Phase | Weeks | Status |
 |---|---|---|
-| Foundation | 1–2 | In progress — database, security, ledger, QR done; needs accounts below for environments, login and admin shell |
-| B2B core | 3–12 | Next |
+| Foundation | 1–2 | Done — database, security, ledger, QR; app setup, login, admin shell (steps 1–3 of NEXT-SLICE-PROMPT) |
+| B2B core | 3–12 | In progress — stickers, box labels, offline scans, receive by box, return boxing; catalog and Brand Panel listing (step 4). Next: franchisee joining + fee, B2B cart and orders, packing and dispatch |
 | Shop: POS, settlement | 13–15 | |
 | Pilot gate: 3 brands, 10 franchisees, one pincode | 15 | |
 | B2C and delivery | 16–23 | |
@@ -13,6 +13,10 @@
 ## Specs ready for the next slice
 `specs/auth`, `specs/catalog`, `specs/orders`, `specs/brand-panel`, `specs/store-os`, `specs/admin`.
 First prompt for Claude Code: `specs/platform/NEXT-SLICE-PROMPT.md`.
+
+## QA environment (done 25 Nov 2026)
+Supabase `qapda-qa` (Mumbai, free plan) with all migrations; Admin at https://qapda-admin.vercel.app and Brand Panel at
+https://qapda-brand-panel.vercel.app. Details: `decisions/0004-qa-environment.md`.
 
 ## Accounts Param must open (in his / the LLP's name)
 Start the slow ones in week 1: Razorpay Route and the WhatsApp BSP take weeks to approve.

@@ -1,3 +1,4 @@
 # admin
 
-Built in a later phase — see specs/platform/BUILD-PLAN.md. Rules: CLAUDE.md.
+QAPDA staff web app (Next.js). Spec: `specs/admin/SPEC.md`. Run locally: `pnpm dev:admin` → http://localhost:3001.
+Rules: CLAUDE.md.

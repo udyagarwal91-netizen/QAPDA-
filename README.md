@@ -11,20 +11,32 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Part | Status | Where |
 |---|---|---|
 | Repository layout and AI rules | Done | `CLAUDE.md`, folders below |
-| Database: identity, catalog, inventory/QR, ledger, audit | Done, tested | `db/migrations` |
-| Security: each brand and franchisee sees only its own data | Done, tested | `db/migrations/0006_row_level_security.sql`, `db/tests/checks.sql` |
+| Database: identity, catalog, inventory/QR, ledger, audit | Done, tested | `supabase/migrations` |
+| Security: each brand and franchisee sees only its own data | Done, tested | `supabase/migrations/0006_row_level_security.sql`, `db/tests/checks.sql` |
 | Money rules: price structure, every PRD money event, weekly settlement | Done, tested | `core/ledger` |
 | QR serials, 30-day return clock, box packing check | Done, tested | `core/inventory-qr` |
-| Apps (Brand Panel, Store OS, Customer, Fleet, Admin, WhatsApp) | Next phases | `apps/` |
+| Stickers and box labels (PDF), offline scans, receive by box, return boxing — behind switches | Done, tested | `core/inventory-qr`, `supabase/migrations/0007_b2b_inventory.sql` |
+| Web app frames: Admin and Brand Panel (Next.js, Tailwind, shared UI kit, Supabase client) | Done, builds | `apps/admin`, `apps/brand-panel`, `packages/` |
+| Login: phone OTP, authenticator 2FA, roles, KYC registration, team, bank details (step 2) | Done, tested live | `core/auth`, `packages/auth-ui`, migrations 0008–0010 |
+| Admin: approvals, MRP approvals, refill-margin settings, fee tiers (step 3) | Done, tested live | `apps/admin`, `core/catalog`, `core/orders`, migration 0011 |
+| Brand Panel listing: products, five-tab editor, CSV bulk upload (step 4) | Done, tested live | `apps/brand-panel`, `core/catalog`, migration 0012 |
+| Other apps (Store OS, Customer, Fleet, WhatsApp) | Next phases | `apps/` |
 
-Test results: 41 unit tests and 11 database checks, all passing.
+Test results: 95 unit tests and 57 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+
+## Live test links
+- Admin: https://qapda-admin.vercel.app
+- Brand Panel: https://qapda-brand-panel.vercel.app
+- Database: Supabase project `qapda-qa` (Mumbai). See `decisions/0004-qa-environment.md`.
 
 ## Folder map
 
 ```
-apps/        one folder per app (built in the next phases)
+apps/        one folder per app: admin and brand-panel frames built; the rest in later phases
+packages/    shared app plumbing: ui (screens kit), supabase (database client, public key only), auth-ui (login screens)
+supabase/    Supabase CLI layout: config.toml and migrations
 core/        shared services: ledger and inventory-qr are built; others are next
-db/          migrations, local test setup, database checks
+db/          local test setup and database checks
 specs/       what each module does + plain-English test scripts + changelog
 decisions/   why each architecture choice was made
 docs/        PRD, architecture, design references
@@ -36,6 +48,8 @@ docs/        PRD, architecture, design references
 pnpm install
 pnpm test        # money and QR rules
 pnpm db:test     # database security and ledger rules (needs Postgres 16 installed)
+pnpm build       # build the web apps
+pnpm dev:admin   # run Admin on http://localhost:3001 (Brand Panel: pnpm dev:brand, port 3002)
 ```
 
 ## Next phase

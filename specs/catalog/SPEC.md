@@ -2,7 +2,7 @@
 
 Sources: PRD 15 (listing and master SKU), 17 (pricing), 14.1 (MRP audit). Screen model: `docs/reference/product-creation-admin.html`.
 
-## Hierarchy (tables exist in `db/migrations/0002_catalog.sql`)
+## Hierarchy (tables exist in `supabase/migrations/0002_catalog.sql`)
 - **Product (master SKU / style):** name, brand / sub-brand, collection, tags, HSN, GST %, images, description,
   returnable flag, Try and Buy flag, status draft → live → archived.
 - **SKU (child):** one colour × one size. Code, MRP, brand rate, stock. Every piece QR maps to exactly one child SKU.
@@ -35,3 +35,22 @@ Sources: PRD 15 (listing and master SKU), 17 (pricing), 14.1 (MRP audit). Screen
 
 ## Needs a new migration
 - `catalog.skus.mrp_status` (`pending`, `approved`) + approver and date; `catalog.images` (product, colour tag, order, storage path).
+
+## Built in step 3 (25 Nov 2026)
+- MRP approval as above (`catalog.decide_mrp`, migration 0011); `products.category`, `products.competitor_refs`.
+- Refill-margin rules live in the catalog schema (Architecture: "price rules"): retailer > fee tier > category > brand >
+  global; 20% minimum, up to 100% (decision 0007); never edited; resolved by `catalog.refill_margin(...)` and stored
+  on each order when placed.
+
+## Built in step 4 (25 Nov 2026) — decision 0008
+- **Save**: `catalog.save_product(prod, mode)` — Brand Owner or Catalog Manager of an approved brand. Checks name, codes
+  (unique in the brand), MRP and rate (rate ≤ 50% of MRP), category, stock; calculates pieces per box; new or changed MRP →
+  `pending` for QAPDA; a live product with a pending MRP returns to draft. `replace` (editor) or `merge` (bulk upload).
+- **Publish**: `catalog.publish_blockers(id)` lists, in plain words, what stops going live (brand approved, HSN, GST,
+  category, an image, SKUs, MRPs approved and none rejected, a selling unit, every unit can fill one box);
+  `catalog.set_product_live(id, true|false)`.
+- **Boxes available**: `catalog.unit_boxes_available(unit)` — same rules as `core/catalog` `boxesAvailable` (decision 0008).
+- **No pack discount** (decision 0008). **Categories** (PRD 13.2) set returnable / Try and Buy automatically.
+- **Bulk**: CSV template (one row per SKU), checked row by row in the browser, saved product by product (500-row progress
+  steps); rows with problems are listed with their spreadsheet row number and can be downloaded. Excel later.
+- Not yet: AI listing (AI phase), image zip upload, background jobs (Inngest account).

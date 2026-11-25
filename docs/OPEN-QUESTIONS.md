@@ -14,6 +14,8 @@ Do not build around these by guessing. Ask Param, then record the answer in `dec
 | 8 | Payout approval threshold for the weekly run | Settlement | ₹50,000 |
 | 9 | Default refill margin by category | Refill | 40% |
 | 10 | AI assistant launch languages | AI phase | English, Hindi, Tamil, Telugu, Kannada |
+| 12 | Session timeout: web apps 12 hours idle, Store OS 30 days? | Login | 12 h / 30 days |
+| 13 | KYC verification provider (Karza, SignDesk, Digilocker…) | Auto-fill of GST/PAN | Manual review by QAPDA |
 | 11 | Exit after day 30: confirm the fee is adjusted against stock kept with no cash refund | Exit flow | As PRD 18.2 |
 
 Source documents not in this repo (add them if they matter for a slice): Contribution Margin Analysis,
