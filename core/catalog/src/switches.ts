@@ -5,3 +5,9 @@ export const ADMIN_SWITCHES = {
   rateSettings: 'admin.rate_settings',
   tiers: 'admin.tiers',
 } as const;
+
+/** Brand Panel listing switches (migration 0012). */
+export const CATALOG_SWITCHES = {
+  listing: 'catalog.listing',
+  bulkUpload: 'catalog.bulk_upload',
+} as const;

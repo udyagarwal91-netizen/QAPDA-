@@ -2,14 +2,16 @@ import type { ReactNode } from 'react';
 import { canSeeBrandScreen, ROLE_LABEL, type BrandScreen, type Membership } from '@qapda/auth';
 import { IdleLogout, LogoutButton } from '@qapda/auth-ui';
 import { requireSession, type Session } from '@qapda/auth-ui/server';
-import { AppShell, type NavItem } from '@qapda/ui';
+import { switchOn } from '@qapda/supabase';
+import { serverSupabase } from '@qapda/supabase/server';
+import { AppShell, Card, CardDescription, CardHeader, CardTitle, type NavItem } from '@qapda/ui';
 
 const SCREENS: Array<{ screen: BrandScreen; label: string; href: string; comingIn?: string }> = [
   { screen: 'home', label: 'Home', href: '/' },
   { screen: 'team', label: 'Team', href: '/team' },
   { screen: 'bank', label: 'Bank details', href: '/bank' },
-  { screen: 'products', label: 'Products', href: '/products', comingIn: 'Step 4' },
-  { screen: 'bulk', label: 'Bulk upload', href: '/bulk', comingIn: 'Step 4' },
+  { screen: 'products', label: 'Products', href: '/products' },
+  { screen: 'bulk', label: 'Bulk upload', href: '/bulk' },
   { screen: 'stickers', label: 'Stickers', href: '/stickers', comingIn: 'Later' },
   { screen: 'orders', label: 'Orders', href: '/orders', comingIn: 'Later' },
   { screen: 'packing', label: 'Packing station', href: '/packing', comingIn: 'Later' },
@@ -43,4 +45,24 @@ export function BrandShell({ ctx, active, children }: { ctx: BrandContext; activ
       {children}
     </AppShell>
   );
+}
+
+export async function screenOn(key: string): Promise<boolean> {
+  return switchOn(await serverSupabase(), key);
+}
+
+export function SwitchedOff({ name }: { name: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{name} is not open yet</CardTitle>
+        <CardDescription>This screen is ready but QAPDA has not switched it on for your brand yet.</CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
+/** Public address of a product image in the 'product-images' bucket. */
+export function imageUrl(path: string): string {
+  return `${process.env.SUPABASE_URL}/storage/v1/object/public/product-images/${path}`;
 }

@@ -15,7 +15,10 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "@qapda/auth": "workspace:*",
-    "@qapda/auth-ui": "workspace:*"
+    "@qapda/auth-ui": "workspace:*",
+    "@qapda/catalog": "workspace:*",
+    "@qapda/ledger": "workspace:*",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.4",

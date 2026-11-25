@@ -15,7 +15,7 @@ out = ["begin;",
   "alter table catalog.rate_rules disable trigger rate_rules_no_change; delete from catalog.rate_rules where scope <> 'global'; alter table catalog.rate_rules enable trigger rate_rules_no_change;",
   "delete from config.feature_switches where org_id is not null;",
   "delete from franchise.fee_tiers where fee_paise not in (1000000, 2000000, 5000000, 10000000); update franchise.fee_tiers set retired_at = null, retired_by = null;",
-  "delete from catalog.skus; delete from catalog.products; delete from identity.invitations; delete from identity.memberships;",
+  "delete from catalog.images; delete from catalog.selling_units; delete from catalog.skus; delete from catalog.products; delete from identity.invitations; delete from identity.memberships;",
   "delete from identity.kyc_applications; delete from identity.organisations; update config.feature_switches set enabled = false;"]
 for f in sorted(glob.glob("db/tests/checks*.sql")):
     s = open(f).read()
