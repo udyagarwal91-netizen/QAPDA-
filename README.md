@@ -21,6 +21,11 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 
 Test results: 65 unit tests and 17 database checks, all passing. Every printed QR was decoded from a rendered sticker sheet.
 
+## Live test links
+- Admin: https://qapda-admin.vercel.app
+- Brand Panel: https://qapda-brand-panel.vercel.app
+- Database: Supabase project `qapda-qa` (Mumbai). See `decisions/0004-qa-environment.md`.
+
 ## Folder map
 
 ```

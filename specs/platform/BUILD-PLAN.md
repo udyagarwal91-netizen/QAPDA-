@@ -14,6 +14,10 @@
 `specs/auth`, `specs/catalog`, `specs/orders`, `specs/brand-panel`, `specs/store-os`, `specs/admin`.
 First prompt for Claude Code: `specs/platform/NEXT-SLICE-PROMPT.md`.
 
+## QA environment (done 25 Nov 2026)
+Supabase `qapda-qa` (Mumbai, free plan) with all migrations; Admin at https://qapda-admin.vercel.app and Brand Panel at
+https://qapda-brand-panel.vercel.app. Details: `decisions/0004-qa-environment.md`.
+
 ## Accounts Param must open (in his / the LLP's name)
 Start the slow ones in week 1: Razorpay Route and the WhatsApp BSP take weeks to approve.
 
