@@ -12,15 +12,17 @@ Sources: PRD 3.1 (KYC), 14.1–14.2 (brand onboarding and roles), 21 (security, 
 
 ## Login
 - Phone + OTP (MSG91) for everyone.
-- Authenticator-app 2FA **mandatory** for `brand_owner`, `accounts`, `qapda_admin`, `qapda_ops`.
+- Authenticator-app 2FA **mandatory** for `brand_owner`, `accounts`, `qapda_admin`, `qapda_ops` and `franchisee_owner`
+  (decision 0005). Enforced in the database: without the second factor these users see no data.
 - Lock after 5 failed attempts for 15 minutes; alert the user on WhatsApp.
 - Session list per user with "log out other devices".
 
 ## KYC
 - Brand and franchisee registration: GST, PAN, authorised person, bank account, address.
-- GST and PAN verified through a verification API; legal name and address auto-filled from GST.
+- Until a verification provider is chosen: formats checked on entry (GST check digit, PAN, IFSC) and QAPDA reviews by hand
+  (decision 0005). Later: GST and PAN verified through a verification API; legal name and address auto-filled from GST.
 - KYC documents stored in a private bucket; viewed only through links that expire within 5 minutes.
-- Admin approves or rejects with a note; only approved organisations can transact.
+- QAPDA Admin **or QAPDA Ops** approves or rejects with a note (decision 0005); only approved organisations can transact.
 
 ## Sensitive actions
 - Changing bank details: fresh 2FA + 24-hour hold before any payout goes to the new account.
