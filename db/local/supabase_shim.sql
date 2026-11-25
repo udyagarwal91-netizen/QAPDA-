@@ -9,7 +9,7 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
 end $$;
 
-create table if not exists auth.users (id uuid primary key, phone text);
+create table if not exists auth.users (id uuid primary key, phone text, email text);
 create table if not exists auth.sessions (
   id uuid primary key default gen_random_uuid(), user_id uuid not null, created_at timestamptz default now(),
   updated_at timestamptz, refreshed_at timestamp, user_agent text, ip inet);

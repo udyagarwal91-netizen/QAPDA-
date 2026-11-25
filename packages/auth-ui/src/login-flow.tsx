@@ -41,7 +41,7 @@ export function LoginFlow({ appName, next = '/', startAt }: { appName: string; n
     for (const f of data.all.filter((f) => f.factor_type === 'totp' && f.status !== 'verified')) {
       await sb.auth.mfa.unenroll({ factorId: f.id });
     }
-    const enrolled = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `QAPDA ${new Date().toISOString().slice(0, 16)}` });
+    const enrolled = await sb.auth.mfa.enroll({ factorType: 'totp', issuer: 'QAPDA', friendlyName: `QAPDA ${new Date().toISOString().slice(0, 16)}` });
     if (enrolled.error) throw enrolled.error;
     setFactorId(enrolled.data.id);
     setQr(enrolled.data.totp.qr_code);
