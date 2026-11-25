@@ -11,7 +11,11 @@ import { rpc } from './rpc';
 
 type Step = 'phone' | 'code' | 'mfa-setup' | 'mfa-code';
 
-export function LoginFlow({ appName, next = '/', startAt }: { appName: string; next?: string; startAt?: 'mfa' }) {
+/**
+ * `requireMfa`: ask for the authenticator even if the user's current roles do not need it — used before someone
+ * registers a brand or shop, because they become its owner (a money role) the moment it is created.
+ */
+export function LoginFlow({ appName, next = '/', startAt, requireMfa = false }: { appName: string; next?: string; startAt?: 'mfa'; requireMfa?: boolean }) {
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
   const [e164, setE164] = useState('');
@@ -28,7 +32,7 @@ export function LoginFlow({ appName, next = '/', startAt }: { appName: string; n
     const sb = browserSupabase();
     await acceptMyInvitations(rpc(sb));
     const state = await myLoginState(rpc(sb));
-    if (!state.needs_mfa || state.has_mfa) return go();
+    if (state.has_mfa || (!state.needs_mfa && !requireMfa)) return go();
     const { data, error: e } = await sb.auth.mfa.listFactors();
     if (e) throw e;
     const verified = data.totp.find((f) => f.status === 'verified');
@@ -143,8 +147,9 @@ export function LoginFlow({ appName, next = '/', startAt }: { appName: string; n
             <CardHeader>
               <CardTitle>Set up your authenticator app</CardTitle>
               <CardDescription>
-                Your role handles money, so every login also needs a code from an authenticator app (Google Authenticator,
-                Microsoft Authenticator or similar). This is a one-time set-up.
+                {requireMfa
+                  ? 'Owners handle money, so every login also needs a code from an authenticator app (Google Authenticator, Microsoft Authenticator or similar). Set it up now, then register.'
+                  : 'Your role handles money, so every login also needs a code from an authenticator app (Google Authenticator, Microsoft Authenticator or similar). This is a one-time set-up.'}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">

@@ -44,8 +44,7 @@ export function RegisterForm() {
       }
       const att = await sb.schema('identity').rpc('attach_kyc_documents', { target: orgId, paths });
       if (att.error) throw new Error(att.error.message);
-      // As Brand Owner you now need the authenticator app.
-      window.location.assign('/login?step=mfa&next=/');
+      window.location.assign('/');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
