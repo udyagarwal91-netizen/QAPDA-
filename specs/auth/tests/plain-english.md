@@ -3,7 +3,8 @@
 **How to test (qapda-qa):** open https://qapda-brand-panel.vercel.app or https://qapda-admin.vercel.app. Test numbers
 log in with code **246810** (no SMS is sent): 90000 00001 QAPDA Admin · 90000 00002 Demo Brand owner ·
 90000 00003 catalog manager · 90000 00004 packing · 90000 00005 Demo Shop owner · 90000 00006 cashier ·
-90000 00007 and 90000 00011–15 new users (try registering a brand). Owners and admin set up an authenticator app on first login.
+90000 00007, 00008, 00009 and 00012–15 are new users (try registering a brand). 90000 00010 and 00011 each already
+registered a "Test Registration Brand" that waits for approval (useful for step 3). Owners and admin set up an authenticator app on first login.
 
 Sources: `specs/auth/SPEC.md`, PRD 3.1 (KYC), 14.1–14.2 (brand onboarding and roles), 23 (security).
 Each line is one thing Param (or a tester) does and what must happen. Testing uses Supabase test phone numbers
