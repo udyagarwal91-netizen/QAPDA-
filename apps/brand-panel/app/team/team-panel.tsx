@@ -33,7 +33,7 @@ export function TeamPanel({ orgId, myId }: { orgId: string; myId: string }) {
 
   async function act(fn: () => Promise<unknown>, ok: string) {
     setBusy(true); setMsg(null);
-    try { await fn(); setMsg({ tone: 'success', text: ok }); await load(); }
+    try { await fn(); await load(); setMsg({ tone: 'success', text: ok }); }
     catch (e) { setMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Something went wrong.' }); }
     finally { setBusy(false); }
   }

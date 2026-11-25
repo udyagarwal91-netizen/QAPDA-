@@ -45,9 +45,9 @@ export function BankPanel({ orgId }: { orgId: string }) {
       const v = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code: f.code.trim() });
       if (v.error) throw new Error('Wrong authenticator code. Use the code your app shows now.');
       const starts = await setBankAccount(rpc(sb), orgId, f.holder, a.value, i.value);
-      setMsg({ tone: 'success', text: `Saved. Payouts go to this account from ${when(starts)}.` });
-      setF({ holder: '', account: '', confirm: '', ifsc: '', code: '' });
       await load();
+      setF({ holder: '', account: '', confirm: '', ifsc: '', code: '' });
+      setMsg({ tone: 'success', text: `Saved. Payouts go to this account from ${when(starts)}.` });
     } catch (e) {
       setMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Something went wrong.' });
     } finally {
