@@ -15,6 +15,15 @@ describe('public Supabase settings', () => {
   });
 });
 
+describe('browser build', () => {
+  it('reads each setting by its literal name, so Next.js can copy it into the browser bundle', () => {
+    const src = readFileSync(join(__dirname, 'src', 'env.ts'), 'utf8');
+    expect(src).toContain('process.env.SUPABASE_URL');
+    expect(src).toContain('process.env.SUPABASE_ANON_KEY');
+    expect(src).not.toMatch(/=\s*process\.env\)/);
+  });
+});
+
 describe('feature switches', () => {
   const client = (result: unknown) => ({ schema: () => ({ rpc: async () => result }) }) as never;
   it('on only when the database says yes; any error counts as off', async () => {

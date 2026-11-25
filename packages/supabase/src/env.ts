@@ -10,8 +10,16 @@ export interface PublicSupabaseEnv {
   anonKey: string;
 }
 
+/**
+ * The settings as built into the app. Each name is written out in full on purpose: Next.js copies a setting into
+ * the browser version of the app only where `process.env.NAME` appears literally.
+ */
+function builtInEnv(): Record<string, string | undefined> {
+  return { SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY };
+}
+
 /** Returns the settings, or null while they are not set up yet (the apps show a notice instead of failing). */
-export function publicSupabaseEnv(source: Record<string, string | undefined> = process.env): PublicSupabaseEnv | null {
+export function publicSupabaseEnv(source: Record<string, string | undefined> = builtInEnv()): PublicSupabaseEnv | null {
   const url = source.SUPABASE_URL?.trim();
   const anonKey = source.SUPABASE_ANON_KEY?.trim();
   if (!url || !anonKey) return null;
