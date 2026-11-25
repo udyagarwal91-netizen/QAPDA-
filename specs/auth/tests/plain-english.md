@@ -1,5 +1,10 @@
 # Login, roles and KYC — plain-English test script (step 2, for Param)
 
+**How to test (qapda-qa):** open https://qapda-brand-panel.vercel.app or https://qapda-admin.vercel.app. Test numbers
+log in with code **246810** (no SMS is sent): 90000 00001 QAPDA Admin · 90000 00002 Demo Brand owner ·
+90000 00003 catalog manager · 90000 00004 packing · 90000 00005 Demo Shop owner · 90000 00006 cashier ·
+90000 00007 and 90000 00011–15 new users (try registering a brand). Owners and admin set up an authenticator app on first login.
+
 Sources: `specs/auth/SPEC.md`, PRD 3.1 (KYC), 14.1–14.2 (brand onboarding and roles), 23 (security).
 Each line is one thing Param (or a tester) does and what must happen. Testing uses Supabase test phone numbers
 (fixed OTP, no SMS) until MSG91 is live. Lines marked **[later]** need an account that is not open yet.
@@ -7,8 +12,9 @@ Each line is one thing Param (or a tester) does and what must happen. Testing us
 ## A. Logging in with your phone
 1. Open the Brand Panel. Enter your mobile number. An OTP arrives by SMS **[later: MSG91]** — for testing, a test
    number gets a fixed OTP. Enter it → you are in.
-2. Enter a wrong OTP → "Wrong code, 4 tries left". Enter wrong codes 5 times → "Locked for 15 minutes" and the
-   account owner gets a WhatsApp alert **[later: WhatsApp]**. During the 15 minutes even the right code is refused.
+2. Enter a wrong OTP → "Wrong or expired code". The code expires after 60 seconds and only a limited number of codes
+   and checks are allowed per hour **[a per-number 5-strikes lock is not possible with Supabase's SMS login — see
+   SPEC "Limits today"; the WhatsApp alert comes later]**.
 3. Ask for a new OTP 10 times in a minute → slowed down ("Try again in a minute").
 4. A number that is not registered gets the same screens as a registered one — no one can find out who is a user.
 5. Leave the Admin open and untouched for 12 hours → you are logged out and must log in again (Store OS: 30 days).
@@ -16,7 +22,8 @@ Each line is one thing Param (or a tester) does and what must happen. Testing us
 ## B. Two-factor login (authenticator app)
 6. A Brand Owner logs in for the first time → must set up an authenticator app (scan a QR with Google Authenticator
    or similar, type the 6-digit code) before reaching any screen.
-7. Next login: phone OTP, then the 6-digit authenticator code. Wrong authenticator code 5 times → locked 15 minutes.
+7. Next login: phone OTP, then the 6-digit authenticator code. Wrong authenticator code 5 times → locked 15 minutes
+   **[built and tested in the database; switches on with Supabase Pro]**.
 8. Same for Accounts, QAPDA Admin, QAPDA Ops and the Franchisee Owner. Catalog Manager, Packing, Returns Desk,
    Cashier and Delivery Boy are not asked for it.
 9. Even with the right phone OTP, a Brand Owner who skips the authenticator step cannot see any brand data —

@@ -19,7 +19,7 @@ Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
 
 ## Layout
 - `apps/<app>`   — one folder per app (brand-panel, store-os, customer, fleet, admin, whatsapp-bot)
-- `packages/<name>` — shared app plumbing, not business logic: `ui` (shared screens kit), `supabase` (login-aware database client, public key only)
+- `packages/<name>` — shared app plumbing, not business logic: `ui` (shared screens kit), `supabase` (login-aware database client, public key only), `auth-ui` (login screens)
 - `core/<module>` — shared services (auth, catalog, inventory-qr, orders, routing, ledger, payments, notify, ai-gateway)
 - `supabase/migrations` — numbered SQL migrations; `db/tests` — database checks (row-level security etc.)
 - `specs/<module or app>/SPEC.md` — what it does; `tests/` plain-English test scripts; `CHANGELOG.md`

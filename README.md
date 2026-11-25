@@ -17,9 +17,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | QR serials, 30-day return clock, box packing check | Done, tested | `core/inventory-qr` |
 | Stickers and box labels (PDF), offline scans, receive by box, return boxing — behind switches | Done, tested | `core/inventory-qr`, `supabase/migrations/0007_b2b_inventory.sql` |
 | Web app frames: Admin and Brand Panel (Next.js, Tailwind, shared UI kit, Supabase client) | Done, builds | `apps/admin`, `apps/brand-panel`, `packages/` |
+| Login: phone OTP, authenticator 2FA, roles, KYC registration, team, bank details (step 2) | Done, tested live | `core/auth`, `packages/auth-ui`, migrations 0008–0010 |
 | Other apps (Store OS, Customer, Fleet, WhatsApp) | Next phases | `apps/` |
 
-Test results: 65 unit tests and 17 database checks, all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 77 unit tests and 37 database checks, all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app
@@ -30,7 +31,7 @@ Test results: 65 unit tests and 17 database checks, all passing. Every printed Q
 
 ```
 apps/        one folder per app: admin and brand-panel frames built; the rest in later phases
-packages/    shared app plumbing: ui (screens kit), supabase (database client, public key only)
+packages/    shared app plumbing: ui (screens kit), supabase (database client, public key only), auth-ui (login screens)
 supabase/    Supabase CLI layout: config.toml and migrations
 core/        shared services: ledger and inventory-qr are built; others are next
 db/          local test setup and database checks
