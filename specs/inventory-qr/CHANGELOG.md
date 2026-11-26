@@ -21,3 +21,6 @@
 ## 0.4.0 — 2026-11-26
 - Migration 0016: receive a box at the shop (`receive_box`), contents and status helpers, refused box scans logged.
 - PDF and QR libraries load only when a PDF is made (fixes the shop app failing to load them; smaller download).
+
+## 0.5.0 — 2026-11-26
+- `shopLabelPdf`: price labels for a shop's own products (QR of the product code, price, name, code), roll or A4.

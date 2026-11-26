@@ -11,3 +11,7 @@
   decision, note), product cannot go live with a pending MRP, franchisees see only approved MRPs; refill-margin rules
   (`rate_rules`, `refill_margin`, `set_refill_margin`). core/catalog: margin priority mirror, % entry without floats,
   margin and MRP checks. Decision 0007.
+
+## 0.4.0 — 2026-11-26
+- Migration 0018: the shop's own products (`own_items`, `own_stock_moves`, `save_own_item`, `adjust_own_stock`).
+  core/catalog: own-item checks, rupees → paise. Decision 0013. Switch `pos.own_products`.

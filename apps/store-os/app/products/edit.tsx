@@ -37,9 +37,13 @@ export default function EditProduct() {
       mrp_paise: mrp, code: f.code.trim().toUpperCase().replace(/\s/g, ''), stock: id ? undefined : Number(f.stock || 0), active: f.active };
     const problems = ownItemProblems(item);
     if (problems.length) return setErr(problems.join('. '));
-    if (!shop) return setErr('Only the shop owner can add or change products');
     setBusy(true);
-    try { await saveOwnItem(rpc(), shop, id ?? null, item); router.replace('/products'); }
+    try {
+      // The login details may still be loading if the form was filled quickly.
+      const owner = shop ?? (await loadSession().then((s) => (s?.shop?.role === 'franchisee_owner' ? s.shop.org_id : null)));
+      if (!owner) { setErr('Only the shop owner can add or change products'); return; }
+      await saveOwnItem(rpc(), owner, id ?? null, item); router.replace('/products');
+    }
     catch (e) { setErr(e instanceof Error ? e.message : 'Something went wrong'); } finally { setBusy(false); }
   }
 

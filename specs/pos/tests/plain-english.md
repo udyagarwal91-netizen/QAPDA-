@@ -16,3 +16,16 @@ Demo Shop owner 90000 00005 (authenticator) or cashier 90000 00006. Admin → Pa
 8. The cashier sells in cash too (invoice 4). Admin → Payments: one captured, one failed, both marked "test".
 9. Database: the UPI sale posted once — QAPDA holds ₹587.02, the shop is owed ₹587.02 (₹599 less 2%); cash posted nothing.
 10. Admin → Payments → set "Razorpay (live)": the test buttons are refused (checked in the database tests).
+
+## Own products (tested live 26 Nov 2026)
+11. Owner → "My products" → "Add a product": Cotton socks, Black, Free, ₹99, HSN 6115, GST 5%, 3 in stock, barcode empty →
+    listed with a QAPDA code (e.g. SK386NVD) and "3 in stock".
+12. Add "Leather belt" at ₹699 with MRP ₹599 → "Selling price cannot be more than the MRP". Change to ₹499, GST 18%,
+    barcode 8901234567890 → listed with 0 in stock.
+13. Belt → "Stock & labels" → 2 → "Add to stock" → "Leather belt: 2 in stock".
+14. Socks → 3 → "Print labels (roll)" → a PDF of 3 labels; each QR reads the socks code.
+15. Sell: type the socks code three times → one line "× 3"; a fourth → "only 3 in stock". Add the belt's barcode and a
+    brand piece → "Bill — 5 pieces", total ₹1,395. Cash → invoice: socks "Own product · Qty 3 × ₹99" at 5%, belt at 18%
+    (CGST 9% + SGST 9%), the brand piece at 5%.
+16. Return the socks line → credit note ₹297; socks back to 3 in stock.
+17. Cashier → "My products (stock)": can count stock and print labels; no "Add a product" or "Edit".

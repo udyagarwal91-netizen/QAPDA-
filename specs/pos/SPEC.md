@@ -16,11 +16,17 @@ Shop POS for franchisees (PRD 19.3, 17.1, 20.2). Database: migration 0017. Decis
   the shop refunds in cash.
 - **Today's sales**: bills, cash in the drawer, UPI / card (paid by QAPDA weekly less the gateway fee), after returns.
 
+## Built (26 Nov 2026) — own products (migration 0018, decision 0013)
+- A scanned code is a brand piece (10-character serial) or one of the shop's own items (its code or barcode).
+- Own items ring up at the shop's price; scanning the same item again adds to its quantity; never more than in stock.
+- Bills mix brand pieces and own items; own stock goes down when the bill completes. `pos.return_lines` returns whole
+  lines (a brand piece, or all of an own item) with a credit note; own stock goes back up.
+
 ## Rules
 - Every consignment piece sold must be scanned. A shop sees only its own bills, payments and customers.
 - Apps never write `pos.*`, `payments.*` or the ledger; only these functions do.
 
 ## Next
-Own products (unlimited, labels, own price), stock screen with days since receipt and day-25 alerts, monthly stock audit
+Stock screen with days since receipt and day-25 alerts, monthly stock audit
 (missing = treated as sold), offline billing with ordered sync, Bluetooth receipt printer (installable app), daily
 WhatsApp summary.
