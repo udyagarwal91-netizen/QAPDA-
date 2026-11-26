@@ -1,8 +1,8 @@
 /** Login: phone → SMS code → authenticator (franchisee owners must use it — decision 0005). */
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Image, Linking, Platform } from 'react-native';
+import { createElement, useEffect, useState } from 'react';
+import { Linking, Platform } from 'react-native';
 import { acceptMyInvitations, myLoginState, normaliseIndianMobile } from '@qapda/auth';
 import { rpc, supabase } from '../src/supabase';
 import { Brand, Button, Card, Field, Notice, P, Screen } from '../src/ui';
@@ -87,7 +87,9 @@ export default function Login() {
       {step === 'mfa-setup' && (
         <Card title="Set up your authenticator app">
           <P muted>The shop owner handles money, so every login also needs a code from an authenticator app (Google Authenticator or Microsoft Authenticator). One-time set-up.</P>
-          {Platform.OS === 'web' && qr ? <Image source={{ uri: qr }} accessibilityLabel="Authenticator set-up code" style={{ width: 180, height: 180, alignSelf: 'center', backgroundColor: '#fff' }} /> : null}
+          {Platform.OS === 'web' && qr
+            ? createElement('img', { src: qr, alt: 'Authenticator set-up code', style: { width: 180, height: 180, alignSelf: 'center', margin: '0 auto', background: '#fff', padding: 8, borderRadius: 8 } })
+            : null}
           {Platform.OS !== 'web' ? <Button title="Open my authenticator app" variant="outline" onPress={() => void Linking.openURL(uri)} /> : null}
           <P muted size={14}>Or enter this key in the app: {secret}</P>
           <Button title="Copy key" variant="ghost" onPress={() => void Clipboard.setStringAsync(secret)} />
