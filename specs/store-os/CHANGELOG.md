@@ -30,3 +30,7 @@
 - Refill: Home "Refill — buy more"; the cart shows the free limit, what the shop pays and earns per line and in total,
   and pays by UPI / card (test gateway) or from the QAPDA balance; My orders shows refills and lets an unpaid or
   not-yet-packed refill be cancelled. Decision 0015.
+
+## 0.8.0 — 2026-11-27
+- Send goods back: Replace or Refund (exit), scan pieces (30-day and ownership checks), one box per brand, box label,
+  mark sent, status and results; replace credit → "Order as replacement — no payment" in the cart. Decision 0016.

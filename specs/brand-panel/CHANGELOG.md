@@ -19,3 +19,6 @@
 
 ## 0.6.0 — 2026-11-26
 - Order page: number of boxes dispatched, "Received by the shop", and receiving problems raised by the shop.
+
+## 0.7.0 — 2026-11-27
+- Returns: boxes on the way, "Box arrived — check it" (scan each piece; confirm; missing reported), checked list.

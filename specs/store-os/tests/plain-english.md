@@ -59,3 +59,14 @@ QAPDA Admin: https://qapda-admin.vercel.app with **90000 00001**.
     "Waiting for the brand". The brand sees it to pack. The ledger has one refill_paid entry.
 28. A refill bigger than the free limit, two unpaid refills, a balance too small, paying a cancelled refill — all refused
     (database tests). Cancelling a paid refill returns the money to the shop's QAPDA balance.
+
+## Returns: replace and refund (tested live 27 Nov 2026)
+29. Owner → "Send goods back" → "Replace" → scan a piece received 31 days ago → "Past the 30-day return window".
+30. Scan 4 pieces received this week → "4 pieces · ₹2,396 at MRP · replace credit up to ₹2,396" → "Pack return boxes" →
+    "1 return box packed" → "Print box label" (PDF) → "Mark sent" → "On the way to the brand".
+31. Brand Panel → Returns → "1 box on the way" → "Box arrived — check it" → scan the 4 → "Confirm — all here" →
+    "4 of 4 back in stock".
+32. Shop → Send goods back: "Replace credit ₹2,396" → "Order replacements" → one box (₹2,396) → cart: "Order as replacement
+    — no payment" → My orders: "Replacement · ₹2,396", waiting for the brand.
+33. Refund (exit): the brand finds 1 of 2 pieces → the shop is credited half of that piece's MRP from its fee; the missing
+    piece is raised to QAPDA. Reverse freight set in Admin is debited per box (database tests).

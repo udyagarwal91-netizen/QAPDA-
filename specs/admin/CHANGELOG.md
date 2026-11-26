@@ -20,3 +20,6 @@
 
 ## 0.6.0 — 2026-11-26
 - Payments: payment gateway setting (off / test / Razorpay live, fee %) and the latest gateway payments.
+
+## 0.7.0 — 2026-11-27
+- Payments: reverse freight per return box. Orders: return-box problems listed with receiving problems.

@@ -24,3 +24,7 @@
 ## 0.6.0 — 2026-11-27
 - Migration 0020: refill orders (money code — fresh review before merge). core/orders: `refillRoom`, `refillPrices`,
   `placeRefill`, `refillPay`, `refillCheck`. Decision 0015.
+
+## 0.7.0 — 2026-11-27
+- Migration 0021: returns to the brand, replace credit and replace orders, exit refund (fee_refund), reverse freight
+  (money code). core/orders: returns client. Decision 0016.

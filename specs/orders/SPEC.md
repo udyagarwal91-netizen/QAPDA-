@@ -72,5 +72,11 @@ and `franchise.fees` (tier, fee paid, limit) — all with `org_id` and row-level
   `catalog.refill_price`, most specific rule wins), `orders.place_refill` (any live product in whole boxes, within the
   free limit; UPI / card through the gateway, or the balance), `orders.refill_paid` (posts `refill_paid`, releases parts
   to brands), `orders.refill_part_cancelled` (posts `refill_cancelled`). Shop and QAPDA cancellations handle refills.
-- Not yet: deciding receiving problems, upgrade orders.
+- Not yet (then): deciding receiving problems, upgrade orders.
+
+## Built (27 Nov 2026) — returns, replace, refund (migration 0021, decision 0016; money code)
+- `orders.returns`; `check_return_piece`, `pack_returns` (one box per brand; `inventory.pack_return_box`), `cancel_return`,
+  `send_return` (reverse freight posted if set), `inspect_return` (brand; `inventory.receive_return_box` restocks;
+  missing → `return_missing` discrepancy; exit → `fee_refund`), `replace_credit`, `place_replace` (no money).
+  `ledger.balance` for balances read by other modules.
 

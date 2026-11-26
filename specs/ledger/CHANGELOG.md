@@ -13,3 +13,7 @@
   full rate. `refillPrice` no longer refuses a price below the brand rate (the 20% minimum stays).
 - New `refillCancelled`: a paid refill part cancelled before dispatch goes back to the shop's balance.
 - Database: `orders.refill_paid` / `orders.refill_part_cancelled` post the same lines (migration 0020).
+
+## 2026-11-27 — returns (money code, review before merge)
+- `ledger.balance(org, kind)`; exit refund posts `fee_refund` (= core/ledger feeRefund, capped at the fee held);
+  return boxes post `reverse_freight` (= reverseFreight) when QAPDA sets a charge.

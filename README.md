@@ -28,9 +28,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | The shop's own products: own price, stock, labels, sold at the POS with brand goods (step 9) | Done, tested live | `apps/store-os`, `core/catalog`, migration 0018 |
 | Shop stock with day-25 alert and monthly stock count (step 10) | Done, tested live | `apps/store-os`, `core/inventory-qr`, migration 0019 |
 | Refill: any product within the free limit, refill prices, paid via gateway (test) or balance (step 11) | Done, tested live; money code awaits review | `apps/store-os`, `core/orders`, `core/ledger`, migration 0020 |
+| Returns to the brand: replace (credit, no money) and refund on exit; brand inspection (step 12) | Done, tested live; money code awaits review | `apps/store-os`, `apps/brand-panel`, migration 0021 |
 | Other apps (Customer, Fleet, WhatsApp) | Next phases | `apps/` |
 
-Test results: 123 unit tests and 123 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 123 unit tests and 131 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app
