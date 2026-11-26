@@ -1,7 +1,7 @@
 -- Checks for migration 0015: stickers, packing station (exact box contents), dispatch, unpack on cancel.
 -- Builds on checks_0014: brand A product CLN-BXT (SP box: White S1 M2 L1), franchisee F with limit ₹20,000.
 update config.feature_switches set enabled = true where key in ('inventory.qr_stickers', 'inventory.box_labels') and org_id is null;
-create temp table ids as select
+create temp table if not exists ids as select
   (select id from catalog.selling_units where code = 'CLN-BXT-SP') sp,
   (select id from catalog.skus where code = 'CLN-BXT-WHT-S') ws, (select id from catalog.skus where code = 'CLN-BXT-WHT-M') wm,
   (select id from catalog.skus where code = 'CLN-BXT-WHT-L') wl;
