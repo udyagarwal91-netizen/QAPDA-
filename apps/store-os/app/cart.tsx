@@ -42,8 +42,8 @@ export default function Cart() {
         <View style={{ height: 12, borderRadius: 6, backgroundColor: t.border, overflow: 'hidden' }} accessibilityRole="progressbar" accessibilityValue={{ now: pct, min: 0, max: 100 }}>
           <View style={{ width: `${pct}%`, height: '100%', backgroundColor: check.ok ? t.success : t.primary }} />
         </View>
-        <P muted>Limit {formatINR(limit)}. First order between {formatINR(check.min)} and {formatINR(check.max)} (95%–105%).</P>
-        <P bold>{lines.length ? check.message : 'Add boxes from the catalogue'}</P>
+        {s ? <P muted>Limit {formatINR(limit)}. First order between {formatINR(check.min)} and {formatINR(check.max)} (95%–105%).</P> : null}
+        <P bold>{!s ? 'Loading your limit…' : lines.length ? check.message : 'Add boxes from the catalogue'}</P>
       </Card>
       {brands.map((b) => (
         <Card key={b} title={b}>
@@ -64,7 +64,7 @@ export default function Cart() {
         </Card>
       ))}
       {err && <Notice tone="danger">{err}</Notice>}
-      <Button title="Place order" busy={busy} disabled={!check.ok || !lines.length} onPress={() => void place()} />
+      <Button title="Place order" busy={busy} disabled={!s || !check.ok || !lines.length} onPress={() => void place()} />
       <Button title="Add more" variant="outline" onPress={() => router.push('/catalogue')} />
       <Button title="Back" variant="ghost" onPress={() => router.replace('/')} />
     </Screen>
