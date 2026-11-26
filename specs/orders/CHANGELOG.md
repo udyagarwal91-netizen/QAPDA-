@@ -6,3 +6,7 @@
 ## 0.2.0 — 2026-11-25
 - Migration 0013 (money code — fresh review before merge): fee claims by bank transfer, staff confirm/reject, ledger
   posting `franchisee_fee_paid`, purchase limit = 2 × confirmed fees, upgrade pays the difference. core/orders: fees.
+
+## 0.3.0 — 2026-11-26
+- Migration 0014: first B2B order (95%–105% of the limit), sub-orders per brand, locked prices and box contents, stock held
+  at placement, cancellation (shop / QAPDA), start packing, ship-to. core/orders: cart and box checks. Decision 0010.

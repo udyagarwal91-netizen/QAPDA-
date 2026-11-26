@@ -9,3 +9,6 @@
 
 ## 0.1.0 — 2026-11-20
 - Step 1: app frame.
+
+## 0.4.0 — 2026-11-26
+- Orders: to pack (oldest first), ship-to, boxes to pack (exact contents), pick list, Start packing.

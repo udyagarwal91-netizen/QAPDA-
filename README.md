@@ -21,9 +21,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Admin: approvals, MRP approvals, refill-margin settings, fee tiers (step 3) | Done, tested live | `apps/admin`, `core/catalog`, `core/orders`, migration 0011 |
 | Brand Panel listing: products, five-tab editor, CSV bulk upload (step 4) | Done, tested live | `apps/brand-panel`, `core/catalog`, migration 0012 |
 | Store OS (shop app, Expo — web version) and fee by bank transfer (step 5, part 1) | Done, tested live; money code awaits review | `apps/store-os`, `core/orders`, migration 0013 |
+| First B2B order: catalogue, cart (95%–105% of limit), order split by brand, brand and admin order screens (step 5, part 2) | Done, tested live | `apps/store-os`, `core/orders`, migration 0014 |
 | Other apps (Customer, Fleet, WhatsApp) | Next phases | `apps/` |
 
-Test results: 99 unit tests and 65 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 104 unit tests and 74 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app

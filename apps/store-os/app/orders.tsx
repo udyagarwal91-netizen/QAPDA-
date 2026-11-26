@@ -13,7 +13,7 @@ const STATUS: Record<string, string> = { placed: 'Waiting for the brand', packin
 
 export default function Orders() {
   const { placed } = useLocalSearchParams<{ placed?: string }>();
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<Order[] | null>(null);
   const [brands, setBrands] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => {
@@ -34,7 +34,7 @@ export default function Orders() {
       <Brand subtitle="My orders" />
       {placed ? <Notice tone="success">Order placed. Each brand packs its part and ships it to you.</Notice> : null}
       {err && <Notice tone="danger">{err}</Notice>}
-      {orders.length === 0 ? <Card><P muted>No orders yet.</P></Card> : orders.map((o) => (
+      {orders === null ? <Card><P muted>Loading…</P></Card> : orders.length === 0 ? <Card><P muted>No orders yet.</P></Card> : orders.map((o) => (
         <Card key={o.id} title={`${formatINR(o.total_mrp_paise)} at MRP · ${new Date(o.placed_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}`}>
           {o.status === 'cancelled' ? <Notice tone="danger">Cancelled{o.cancel_reason ? `: ${o.cancel_reason}` : ''}</Notice> : null}
           {o.sub_orders.map((s) => (

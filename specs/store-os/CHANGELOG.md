@@ -4,3 +4,7 @@
 - Expo 57 app (web version on Vercel): login with SMS code and authenticator (owner), shop registration with GST/PAN
   checks and document upload, joining steps, franchisee fee by bank transfer (tier, QAPDA bank details, UTR),
   purchase limit. Switches `store.app`, `franchise.fee_payment`. Decision 0009.
+
+## 0.2.0 — 2026-11-26
+- Catalogue (brands, live products), product (box type, colour and size choices, boxes), cart with limit bar and the
+  95%–105% first-order window, My orders (status per brand, cancel before packing). Switch `orders.b2b_cart`.

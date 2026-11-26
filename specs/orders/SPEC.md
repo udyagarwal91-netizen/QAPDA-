@@ -39,3 +39,12 @@ and `franchise.fees` (tier, fee paid, limit) — all with `org_id` and row-level
 - Franchisee fee by bank transfer: `franchise.claim_fee_payment`, `confirm_fee_claim` (posts `franchisee_fee_paid`),
   `reject_fee_claim`, `fee_state` (fee paid, limit = 2 × fee, open claim, last rejection). QAPDA bank details in
   `config.settings` (`config.set_setting`, staff only). Migration 0013 — money code, needs a fresh review before merge.
+
+## Built (26 Nov 2026) — decision 0010
+- First order: `orders.place_first_order` — one multi-brand cart, split into `sub_orders` per brand; each line keeps one
+  box's exact contents (the packing instruction); `line_skus` lock MRP and brand rate per SKU. 95%–105% of the limit.
+  Box contents checked by `catalog.box_problem` (same rules and words as core/orders `boxProblem`). Stock held through
+  catalog functions (`lock_skus`, `take_stock`, `return_stock`) — the orders module never writes catalog tables.
+- Cancel: `orders.cancel_my_order` (shop, whole order, before packing); `orders.cancel_sub_order` (QAPDA, a brand's part,
+  before dispatch). `orders.start_packing` (brand owner or packing). `orders.ship_to` (brand sees where to ship).
+- Not yet: packing station with piece and box QR, dispatch, receive by box, refill and upgrade orders.
