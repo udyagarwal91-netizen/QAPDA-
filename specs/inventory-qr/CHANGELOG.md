@@ -17,3 +17,7 @@
 ## 0.3.0 — 2026-11-26
 - Migration 0015: piece stickers recorded in the database (`issue_pieces`, `void_piece`, `serial_valid`), exact box packing
   (`pack_box`), unpack and dispatch. Serials made with the browser's secure random. Client: `issueStickers`, `voidPiece`.
+
+## 0.4.0 — 2026-11-26
+- Migration 0016: receive a box at the shop (`receive_box`), contents and status helpers, refused box scans logged.
+- PDF and QR libraries load only when a PDF is made (fixes the shop app failing to load them; smaller download).

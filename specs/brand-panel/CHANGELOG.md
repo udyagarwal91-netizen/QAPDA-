@@ -16,3 +16,6 @@
 ## 0.5.0 — 2026-11-26
 - Stickers screen (roll 50 × 25 mm or A4 PDF, void a sticker), packing station (camera or scanner, exact-contents check,
   seal + box label PDF, dispatch). Switches `inventory.qr_stickers`, `inventory.box_labels`.
+
+## 0.6.0 — 2026-11-26
+- Order page: number of boxes dispatched, "Received by the shop", and receiving problems raised by the shop.

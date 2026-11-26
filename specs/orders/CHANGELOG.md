@@ -15,3 +15,8 @@
 - Migration 0015: seal a box against the order's exact contents (`orders.seal_box`, `orders.packed_boxes`), dispatch only
   when all boxes are sealed (`orders.dispatch_sub_order`), cancelling a brand's part unpacks its boxes. core/orders: `sealBox`,
   `dispatchSubOrder`.
+
+## 0.5.0 — 2026-11-26
+- Migration 0016: receive by box (`box_for_receiving`, `receive_box`, `report_boxes_not_received`, `my_boxes`),
+  `orders.discrepancies`, `sub_orders.received_at`. core/orders: `boxForReceiving`, `receiveDelivery`,
+  `reportBoxesNotReceived`, `boxSummary`, `PROBLEM_LABEL`. Decision 0011.

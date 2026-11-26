@@ -74,5 +74,12 @@ Implements PRD Section 16 (box and piece QR) and the 30-day window in Sections 1
 - Brand Panel: Stickers screen (50 × 25 mm roll or A4) and packing station (phone camera or USB scanner; a piece held in
   front of the camera counts once).
 
+## Database (migration 0016) — receive by box
+- `inventory.receive_box(box, shop, missing)` — dispatched pieces not reported missing become `received`, holder = shop,
+  `received_at` = now (30-day clock); box `received`; one accepted scan for the box and a rejected scan per missing piece.
+- `inventory.box_contents`, `box_status`, `box_received`, `log_box_refused` — for the orders module, which never reads
+  inventory tables. `catalog.sku_label` gives product, colour, size for the shop's screen.
+- The sticker and box label PDFs load their PDF and QR libraries only when a PDF is made.
+
 ## Open questions
 See `docs/OPEN-QUESTIONS.md` #1 (sticker standard) and #2 (mixed return boxes); built on the defaults listed there.

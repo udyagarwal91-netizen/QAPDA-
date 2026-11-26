@@ -3,7 +3,7 @@
 | Phase | Weeks | Status |
 |---|---|---|
 | Foundation | 1–2 | Done — database, security, ledger, QR; app setup, login, admin shell (steps 1–3 of NEXT-SLICE-PROMPT) |
-| B2B core | 3–12 | In progress — stickers, box labels, offline scans, receive by box, return boxing; catalog and Brand Panel listing (step 4). franchisee joining + fee by bank transfer, first B2B order split by brand (Store OS web version). packing station with QR scanning, stickers, box labels, dispatch (step 6). Next: receive by box in Store OS; refill orders |
+| B2B core | 3–12 | In progress — stickers, box labels, offline scans, receive by box, return boxing; catalog and Brand Panel listing (step 4). franchisee joining + fee by bank transfer, first B2B order split by brand (Store OS web version). packing station with QR scanning, stickers, box labels, dispatch (step 6). receive by box in Store OS (step 7). Next: refill orders |
 | Shop: POS, settlement | 13–15 | |
 | Pilot gate: 3 brands, 10 franchisees, one pincode | 15 | |
 | B2C and delivery | 16–23 | |

@@ -56,5 +56,14 @@ and `franchise.fees` (tier, fee paid, limit) — all with `org_id` and row-level
 - `orders.dispatch_sub_order(sub_order)` — only when every planned box is sealed ("N box(es) still to pack" otherwise);
   boxes and pieces become `dispatched`; the shop sees "On the way".
 - `orders.cancel_sub_order` now also unpacks sealed boxes (pieces go back to the brand's stock).
-- Not yet: receive by box in Store OS, refill and upgrade orders.
+- Not yet (then): receive by box in Store OS, refill and upgrade orders.
+
+## Built (26 Nov 2026) — receive by box (migration 0016, decision 0011)
+- `orders.box_for_receiving(shop, box)` — what is in the box, or why not (not on any order; another shop — logged and
+  raised once; already received; not dispatched). `orders.receive_box(shop, box, missing)` — receives through
+  `inventory.receive_box`; missing pieces raised; the part is `received` (with `received_at`) when all its boxes are in.
+  `orders.report_boxes_not_received(shop, sub)`. `orders.my_boxes(shop)`. Owner or cashier; switch `inventory.receive_by_box`.
+- `orders.discrepancies` (wrong_shop, missing_pieces, boxes_not_received; open/resolved) — visible to QAPDA, the brand and
+  the shop; written only by these functions. Deciding them is not built yet (returns and settlement).
+- Not yet: deciding problems, refill and upgrade orders.
 

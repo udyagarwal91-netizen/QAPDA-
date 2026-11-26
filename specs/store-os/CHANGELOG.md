@@ -8,3 +8,7 @@
 ## 0.2.0 — 2026-11-26
 - Catalogue (brands, live products), product (box type, colour and size choices, boxes), cart with limit bar and the
   95%–105% first-order window, My orders (status per brand, cancel before packing). Switch `orders.b2b_cart`.
+
+## 0.3.0 — 2026-11-26
+- Receive by box (owner and cashier): camera scan in the browser, receive all or report missing pieces, boxes received
+  per brand on My orders, report boxes not come. Decision 0011. Switch `inventory.receive_by_box`.
