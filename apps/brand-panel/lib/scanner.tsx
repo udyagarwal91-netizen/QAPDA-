@@ -17,10 +17,11 @@ export function Scanner({ onScan, label = 'Scan or type a serial' }: { onScan: (
   const last = useRef<{ code: string; at: number }>({ code: '', at: 0 });
   const input = useRef<HTMLInputElement>(null);
 
-  const emit = (code: string) => {
-    const now = Date.now();
-    if (code === last.current.code && now - last.current.at < 1500) return; // same code held in front of the camera
-    last.current = { code, at: now };
+  // Typed or USB-scanned codes always count. The camera sees a held piece many times a second, so it reports a code
+  // only when it differs from the last code the camera saw (moving to the next piece).
+  const emit = (code: string, fromCamera = false) => {
+    if (fromCamera && code === last.current.code) return;
+    last.current = { code: fromCamera ? code : '', at: Date.now() };
     try { navigator.vibrate?.(40); } catch { /* not supported */ }
     onScan(code);
   };
@@ -46,13 +47,13 @@ export function Scanner({ onScan, label = 'Scan or type a serial' }: { onScan: (
             try {
               if (detector) {
                 const r = await detector.detect(v);
-                if (r[0]?.rawValue) emit(r[0].rawValue);
+                if (r[0]?.rawValue) emit(r[0].rawValue, true);
               } else if (ctx) {
                 canvas.width = v.videoWidth; canvas.height = v.videoHeight;
                 ctx.drawImage(v, 0, 0);
                 const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 const r = jsQR(img.data, img.width, img.height);
-                if (r?.data) emit(r.data);
+                if (r?.data) emit(r.data, true);
               }
             } catch { /* keep scanning */ }
           }
