@@ -42,7 +42,7 @@ export default function Home() {
     <Screen>
       <Brand subtitle={s.shop?.org_name ?? 'Store'} />
       <P muted>+{s.phone.slice(0, 2)} {s.phone.slice(2)}{s.shop ? ` · ${ROLE_LABEL[s.shop.role]}` : ''}</P>
-      {closing > 0 ? <Notice tone="warning">{closing} brand piece{closing > 1 ? 's' : ''} close for return within 5 days. Return or replace them now if they are not selling.</Notice> : null}
+      {closing > 0 ? <Notice tone="warning">{closing === 1 ? '1 brand piece closes' : `${closing} brand pieces close`} for return within 5 days. Return or replace {closing === 1 ? 'it' : 'them'} now if not selling.</Notice> : null}
       {closing > 0 ? <Button title="See stock" variant="outline" onPress={() => router.push('/stock')} /> : null}
       {s.shop && s.shop.role !== 'franchisee_owner' ? (
         <Card title="Welcome">

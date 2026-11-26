@@ -23,7 +23,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1
 do $$ declare t10 uuid := (select id from franchise.fee_tiers where fee_paise = 1000000); claim uuid; st jsonb; begin
   begin perform franchise.claim_fee_payment('10000000-0000-0000-0000-00000000000f', t10, 'abc', current_date); raise exception 'FAIL: bad UTR';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
-  begin perform franchise.claim_fee_payment('10000000-0000-0000-0000-00000000000f', t10, 'UTR12345678', current_date + 1); raise exception 'FAIL: future date';
+  begin perform franchise.claim_fee_payment('10000000-0000-0000-0000-00000000000f', t10, 'UTR12345678', (now() at time zone 'Asia/Kolkata')::date + 1); raise exception 'FAIL: future date';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
   claim := franchise.claim_fee_payment('10000000-0000-0000-0000-00000000000f', t10, ' hdfc-r5202611250001 ', current_date);
   assert (select amount_paise from franchise.fee_claims where id = claim) = 1000000, 'amount is the tier fee, worked out by the system';

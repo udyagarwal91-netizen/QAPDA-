@@ -81,5 +81,11 @@ Implements PRD Section 16 (box and piece QR) and the 30-day window in Sections 1
   inventory tables. `catalog.sku_label` gives product, colour, size for the shop's screen.
 - The sticker and box label PDFs load their PDF and QR libraries only when a PDF is made.
 
+## Database (migration 0019) — shop stock and stock count (decision 0014)
+- `inventory.shop_stock(shop)`: brand pieces on the shelf (received / closed) with brand, product, MRP and receipt date.
+- `inventory.audits`, `audit_scans`; `start_audit` (one open per shop), `audit_scan` (own in-stock pieces once; others
+  refused and logged), `audit_missing`, `finish_audit` (owner: not counted → `sold`, logged as 'audit'), `abandon_audit`.
+- core: `returnWindow` (open / closing from day 25 / closed from day 30), `auditDue` (monthly), client calls.
+
 ## Open questions
 See `docs/OPEN-QUESTIONS.md` #1 (sticker standard) and #2 (mixed return boxes); built on the defaults listed there.

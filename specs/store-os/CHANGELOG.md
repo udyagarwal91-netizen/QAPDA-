@@ -21,3 +21,7 @@
 - My products: add / change (owner), stock in and corrections, price labels (roll or A4), barcode scan; Sell takes own
   products by code with quantities; invoice shows quantities; returns by line. Camera reads printed barcodes where the
   browser can. Web build fix: tslib for the PDF library. Switch `pos.own_products`. Decision 0013.
+
+## 0.6.0 — 2026-11-26
+- Stock: brand pieces by product with days since receipt, closing / past-30 filters, value at MRP; Home shows the
+  day-25 alert. Stock count: scan the shelf, see what is missing, owner finishes. Decision 0014.

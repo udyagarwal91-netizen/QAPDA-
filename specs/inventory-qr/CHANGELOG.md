@@ -24,3 +24,7 @@
 
 ## 0.5.0 — 2026-11-26
 - `shopLabelPdf`: price labels for a shop's own products (QR of the product code, price, name, code), roll or A4.
+
+## 0.6.0 — 2026-11-26
+- Migration 0019: shop stock view and stock count (pieces not found are treated as sold). `returnWindow`, `auditDue`.
+  Decision 0014. Switches `inventory.stock_view`, `inventory.stock_audit`.

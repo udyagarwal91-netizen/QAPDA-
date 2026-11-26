@@ -27,6 +27,5 @@ Shop POS for franchisees (PRD 19.3, 17.1, 20.2). Database: migration 0017. Decis
 - Apps never write `pos.*`, `payments.*` or the ledger; only these functions do.
 
 ## Next
-Stock screen with days since receipt and day-25 alerts, monthly stock audit
-(missing = treated as sold), offline billing with ordered sync, Bluetooth receipt printer (installable app), daily
+Offline billing with ordered sync, Bluetooth receipt printer (installable app), daily
 WhatsApp summary.

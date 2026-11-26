@@ -39,5 +39,6 @@ Stock, Refill, Replace, Refund, Account. Test script: `specs/store-os/tests/plai
   or not on any order; explains a piece sticker scanned in place of a box label.
 - POS core (decision 0012, `specs/pos/SPEC.md`): Sell, Tax invoice, Today's sales. Switch `pos.sales`.
 - My products (decision 0013): the shop's own goods, price, stock, labels; sold at the POS. Switch `pos.own_products`.
+- Stock and Stock count (decision 0014): brand pieces with days since receipt, day-25 alert on Home, monthly count.
 - My orders: boxes received n of N per brand, "Receive boxes", "The other boxes have not come", open problems.
   Switch `inventory.receive_by_box`.

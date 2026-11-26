@@ -56,8 +56,8 @@ export default function Stock() {
       {err ? <Notice tone="danger">{err}</Notice> : null}
       <Card title={`${rows.length} brand pieces · ${formatINR(value)} at MRP`} tone="accent">
         <P muted>Goods from QAPDA on sale-or-return. A piece can go back to the brand (return or replace) for 30 days from the day you received it.</P>
-        {closing.length ? <Notice tone="warning">{closing.length} piece{closing.length > 1 ? 's' : ''} close for return within 5 days — return or replace them now if they are not selling.</Notice> : null}
-        {s.auditOn && lastAudit !== undefined && auditDue(lastAudit, now) && rows.length
+        {closing.length ? <Notice tone="warning">{closing.length === 1 ? '1 piece closes' : `${closing.length} pieces close`} for return within 5 days — return or replace {closing.length === 1 ? 'it' : 'them'} now if not selling.</Notice> : null}
+        {s.auditOn && pieces !== null && auditDue(lastAudit ?? null, now) && rows.length
           ? <Notice tone="warning">Stock count due{lastAudit ? ` — last one on ${new Date(lastAudit).toLocaleDateString('en-IN', { dateStyle: 'medium' })}` : ''}.</Notice> : null}
         {s.auditOn ? <Button title="Count stock" variant={auditDue(lastAudit ?? null, now) ? 'primary' : 'outline'} onPress={() => router.push('/audit')} /> : null}
       </Card>

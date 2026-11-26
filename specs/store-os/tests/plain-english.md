@@ -40,3 +40,13 @@ QAPDA Admin: https://qapda-admin.vercel.app with **90000 00001**.
 18. Brand Panel → the order → "Receiving problems" lists both. Admin → Orders → "Receiving problems — 2 open", decide-by date.
 19. The last two boxes arrive later and are received → the brand's part shows "Received".
 20. Another approved shop scanning Demo Shop's box → "addressed to another shop. Do not open it" and QAPDA and the brand see it. (Checked by the database tests; QA has no second approved shop yet.)
+
+## Stock and stock count (tested live 26 Nov 2026)
+21. A brand piece received 26 days ago → Home: "1 brand piece closes for return within 5 days" → "See stock".
+22. Stock: "26 brand pieces · ₹15,574 at MRP", "Stock count due"; the piece shows "day 26 · return closes in 4 days";
+    one at day 31 shows "no longer returnable". "Closing 1" shows only that piece.
+23. "Count stock" → "Start counting" → scan 24 of the 26 → "24 of 26 counted". Scan one again → "Already counted".
+    Scan a sold piece → "is sold — it should not be on your shelf".
+24. "What is still missing?" → "2 not counted yet" with their codes → owner: "Finish — 2 not found" → confirm →
+    "24 of 26 brand pieces found", the 2 treated as sold. Stock now 24; the count is no longer due.
+25. A cashier can count but not finish; "Stop without changing anything" changes nothing (database tests).
