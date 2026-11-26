@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@qapda/auth": "workspace:*",
+    "@qapda/inventory-qr": "workspace:*",
     "@qapda/ledger": "workspace:*",
     "@qapda/orders": "workspace:*",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -22,6 +23,7 @@
     "expo-linking": "57.0.13",
     "expo-router": "57.0.30",
     "expo-status-bar": "57.0.1",
+    "jsqr": "1.4.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",

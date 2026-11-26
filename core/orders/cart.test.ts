@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { boxProblem, lockedContents, boxMrp, maxBoxes, firstOrderCheck, type CartSku, type CartUnit } from './src';
+import { boxProblem, lockedContents, boxMrp, maxBoxes, firstOrderCheck, boxSummary, type CartSku, type CartUnit } from './src';
 
 // Same example as db/tests/checks_0014.sql (CLN-BXT, MRP ₹300).
 const skus: CartSku[] = [['ws', 'White', 'S'], ['wm', 'White', 'M'], ['wl', 'White', 'L'], ['bs', 'Black', 'S'], ['bm', 'Black', 'M']]
@@ -46,5 +46,21 @@ describe('cart (decision 0010)', () => {
     expect(firstOrderCheck(2040000, 2000000)).toMatchObject({ ok: true, min: 1900000, max: 2100000 });
     expect(firstOrderCheck(1900000, 2000000).ok).toBe(true);
     expect(firstOrderCheck(2100000, 2000000).ok).toBe(true);
+  });
+});
+
+describe('boxSummary (receive by box)', () => {
+  const sku = (id: string, colour: string | null, size: string) => ({ id, code: id, product: 'Polo Tee', colour, size, mrp_paise: 49900 });
+  it('groups the box pieces by SKU in a readable line', () => {
+    const out = boxSummary([
+      { serial: 'A', sku: sku('m', 'White', 'M') }, { serial: 'B', sku: sku('l', 'White', 'L') }, { serial: 'C', sku: sku('m', 'White', 'M') },
+    ]);
+    expect(out).toEqual([
+      { sku_id: 'm', label: 'Polo Tee · White · M', serials: ['A', 'C'] },
+      { sku_id: 'l', label: 'Polo Tee · White · L', serials: ['B'] },
+    ]);
+  });
+  it('leaves out a missing colour', () => {
+    expect(boxSummary([{ serial: 'A', sku: sku('x', null, 'Free') }])[0]!.label).toBe('Polo Tee · Free');
   });
 });

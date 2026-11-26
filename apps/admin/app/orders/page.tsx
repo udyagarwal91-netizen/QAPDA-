@@ -1,5 +1,5 @@
 import { formatINR } from '@qapda/ledger';
-import { ORDER_SWITCHES } from '@qapda/orders';
+import { ORDER_SWITCHES, PROBLEM_LABEL } from '@qapda/orders';
 import { serverSupabase } from '@qapda/supabase/server';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@qapda/ui';
 import { AdminShell, screenOn, staffSession, SwitchedOff, when } from '../../lib/shell';
@@ -19,7 +19,10 @@ export default async function Orders() {
     .select('id, org_id, kind, status, total_mrp_paise, limit_paise, placed_at, cancel_reason, sub_orders(id, org_id, status, pieces, total_mrp_paise, cancel_reason)')
     .order('placed_at', { ascending: false }).limit(100);
   const orders = (data ?? []) as Order[];
-  const ids = [...new Set(orders.flatMap((o) => [o.org_id, ...o.sub_orders.map((x) => x.org_id)]))];
+  const { data: probData } = await sb.schema('orders').from('discrepancies')
+    .select('id, kind, org_id, franchisee_id, reported_by_org, box_serials, pieces, note, raised_at').eq('status', 'open').order('raised_at');
+  const problems = (probData ?? []) as Array<{ id: string; kind: string; org_id: string; franchisee_id: string; reported_by_org: string; box_serials: string[]; pieces: string[]; note: string | null; raised_at: string }>;
+  const ids = [...new Set([...orders.flatMap((o) => [o.org_id, ...o.sub_orders.map((x) => x.org_id)]), ...problems.flatMap((p) => [p.org_id, p.franchisee_id, p.reported_by_org])])];
   const { data: orgs } = ids.length ? await sb.schema('identity').from('organisations').select('id, name').in('id', ids) : { data: [] };
   const name = new Map(((orgs ?? []) as Array<{ id: string; name: string }>).map((o) => [o.id, o.name]));
   return (
@@ -29,6 +32,28 @@ export default async function Orders() {
           <h1 className="text-2xl font-semibold">Orders</h1>
           <p className="mt-1 text-muted-foreground">All B2B orders, newest first. Each order is split by brand. QAPDA can cancel a brand’s part until it is dispatched; its stock goes back to the brand.</p>
         </div>
+        {problems.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">Receiving problems <Badge tone="warning">{problems.length} open</Badge></CardTitle>
+              <CardDescription>Decide each within 7 days from the scan log (PRD 20). Deciding and any money that follows come with the returns step; for now, contact the shop and the brand.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className="divide-y divide-border rounded-md border border-border">
+                {problems.map((p) => {
+                  const due = new Date(new Date(p.raised_at).getTime() + 7 * 86400000);
+                  return (
+                    <li key={p.id} className="flex flex-col gap-1 px-3 py-2 text-sm">
+                      <span className="font-medium">{PROBLEM_LABEL[p.kind] ?? p.kind} — {name.get(p.org_id) ?? 'Brand'} → {name.get(p.franchisee_id) ?? 'Shop'}{p.kind === 'wrong_shop' ? ` (scanned at ${name.get(p.reported_by_org) ?? 'another shop'})` : ''}</span>
+                      <span className="text-muted-foreground">Raised {when(p.raised_at)} · decide by {due.toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}{p.box_serials.length ? ` · box ${p.box_serials.join(', ')}` : ''}</span>
+                      {p.pieces.length > 0 && <span className="font-mono text-xs">{p.pieces.length} piece(s): {p.pieces.join(' ')}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
         {orders.length === 0 && <Card><CardHeader><CardTitle>No orders yet</CardTitle></CardHeader></Card>}
         {orders.map((o) => (
           <Card key={o.id}>

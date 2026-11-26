@@ -119,3 +119,35 @@ export const ORDER_SWITCHES = { cart: 'orders.b2b_cart' } as const;
 export const sealBox = (c: RpcClient, subId: string, lineId: string, boxSerial: string, serials: string[]) =>
   call<number>(c, 'orders', 'seal_box', { sub: subId, line: lineId, box: boxSerial, serials });
 export const dispatchSubOrder = (c: RpcClient, subId: string) => call<void>(c, 'orders', 'dispatch_sub_order', { sub: subId });
+
+// Receive by box at the shop (migration 0016).
+export interface BoxPieceView { serial: string; status: string; sku: { id: string; code: string; product: string; colour: string | null; size: string; mrp_paise: Paise } }
+export type BoxLookup =
+  | { ok: false; reason: string }
+  | { ok: true; box: string; box_no: number; box_count: number; brand: string; sub_order: string; order_ref: string; pieces: BoxPieceView[] };
+export interface Receipt { received: string[]; missing: string[]; skipped: Array<{ serial: string; status: string }>; boxes_left: number }
+export const boxForReceiving = (c: RpcClient, shopId: string, boxSerial: string) =>
+  call<BoxLookup>(c, 'orders', 'box_for_receiving', { shop: shopId, box: boxSerial });
+export const receiveDelivery = (c: RpcClient, shopId: string, boxSerial: string, missing: string[] = []) =>
+  call<Receipt>(c, 'orders', 'receive_box', { shop: shopId, box: boxSerial, missing });
+export const reportBoxesNotReceived = (c: RpcClient, shopId: string, subId: string, note?: string) =>
+  call<number>(c, 'orders', 'report_boxes_not_received', { shop: shopId, sub: subId, note: note ?? null });
+
+/** Pieces of a box grouped by SKU for the shop's screen: "Polo Tee · White · M × 2". */
+export function boxSummary(pieces: Array<Pick<BoxPieceView, 'serial' | 'sku'>>): Array<{ sku_id: string; label: string; serials: string[] }> {
+  const groups = new Map<string, { sku_id: string; label: string; serials: string[] }>();
+  for (const p of pieces) {
+    const g = groups.get(p.sku.id) ?? { sku_id: p.sku.id, label: [p.sku.product, p.sku.colour, p.sku.size].filter(Boolean).join(' · '), serials: [] };
+    g.serials.push(p.serial);
+    groups.set(p.sku.id, g);
+  }
+  return [...groups.values()];
+}
+export const RECEIVE_SWITCH = 'inventory.receive_by_box';
+
+/** Receiving problems, in plain words, for every app. QAPDA decides each within 7 days (PRD 20). */
+export const PROBLEM_LABEL: Record<string, string> = {
+  missing_pieces: 'Pieces missing from a box',
+  boxes_not_received: 'Boxes not received',
+  wrong_shop: 'Box scanned at the wrong shop (possible misdelivery)',
+};

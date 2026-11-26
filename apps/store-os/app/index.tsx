@@ -31,13 +31,21 @@ export default function Home() {
       <Brand subtitle={s.shop?.org_name ?? 'Store'} />
       <P muted>+{s.phone.slice(0, 2)} {s.phone.slice(2)}{s.shop ? ` · ${ROLE_LABEL[s.shop.role]}` : ''}</P>
       {s.shop && s.shop.role !== 'franchisee_owner' ? (
-        <Card title="Welcome"><P>You are part of {s.shop.org_name}. Billing and stock screens come in the next steps.</P></Card>
+        <Card title="Welcome">
+          <P>You are part of {s.shop.org_name}.</P>
+          {s.receiveOn && s.shop.role === 'cashier' && s.shop.status === 'approved'
+            ? <Button title="Receive goods (scan box)" onPress={() => router.push('/receive')} />
+            : <P muted>Billing and stock screens come in the next steps.</P>}
+        </Card>
       ) : step === 'ready' && s.fee ? (
         <Card title="Your purchase limit" tone="accent">
           <P size={32} bold>{formatINR(s.fee.limit_paise)}</P>
           <P muted>Goods at MRP you can hold, from all brands — twice your fee of {formatINR(s.fee.fee_paid_paise)}.</P>
           {s.cartOn ? (s.hasOrder
-            ? <Button title="My orders" onPress={() => router.push('/orders')} />
+            ? <>
+                {s.receiveOn ? <Button title="Receive goods (scan box)" onPress={() => router.push('/receive')} /> : null}
+                <Button title="My orders" variant={s.receiveOn ? 'outline' : 'primary'} onPress={() => router.push('/orders')} />
+              </>
             : <Button title="Buy from brands — first order" onPress={() => router.push('/catalogue')} />)
             : <P muted>Buying from brands opens soon.</P>}
           <Button title="Upgrade my tier" variant="outline" onPress={() => router.push('/fee')} />

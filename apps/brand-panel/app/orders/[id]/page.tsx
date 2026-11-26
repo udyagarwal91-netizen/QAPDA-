@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { canSeeBrandScreen } from '@qapda/auth';
 import { formatINR } from '@qapda/ledger';
-import { ORDER_SWITCHES } from '@qapda/orders';
+import { ORDER_SWITCHES, PROBLEM_LABEL } from '@qapda/orders';
 import { serverSupabase } from '@qapda/supabase/server';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@qapda/ui';
 import { BrandShell, brandContext, screenOn, SwitchedOff } from '../../../lib/shell';
@@ -21,11 +21,14 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const sb = await serverSupabase();
   const { data: sub } = await sb.schema('orders').from('sub_orders').select('id, status, total_mrp_paise, total_brand_paise, pieces, created_at, cancel_reason').eq('id', id).maybeSingle<{ id: string; status: string; total_mrp_paise: number; total_brand_paise: number; pieces: number; created_at: string; cancel_reason: string | null }>();
   if (!sub) notFound();
-  const [{ data: lines }, { data: picks }, { data: ship }] = await Promise.all([
+  const [{ data: lines }, { data: picks }, { data: ship }, { data: probs }, { data: packed }] = await Promise.all([
     sb.schema('orders').from('order_lines').select('id, unit_code, unit_name, product_name, boxes, pieces_per_box, contents, box_mrp_paise, line_mrp_paise').eq('sub_order_id', id),
     sb.schema('orders').from('line_skus').select('sku_code, qty, brand_rate_paise').eq('sub_order_id', id).order('sku_code'),
     sb.schema('orders').rpc('ship_to', { sub: id }),
+    sb.schema('orders').from('discrepancies').select('id, kind, status, box_serials, pieces, raised_at').eq('sub_order_id', id).order('raised_at'),
+    sb.schema('orders').from('packed_boxes').select('box_serial').eq('sub_order_id', id).is('unpacked_at', null),
   ]);
+  const problems = (probs ?? []) as Array<{ id: string; kind: string; status: string; box_serials: string[]; pieces: string[]; raised_at: string }>;
   const to = ship as { name: string; address: string | null } | null;
   const pickTotals = new Map<string, { qty: number; rate: number }>();
   for (const p of (picks ?? []) as Array<{ sku_code: string; qty: number; brand_rate_paise: number }>) {
@@ -69,7 +72,25 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         {sub.status === 'packing' && (ctx.brand.role === 'brand_owner' || ctx.brand.role === 'packing') && (
           <div><a href={`/orders/${sub.id}/pack`} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Open the packing station</a></div>
         )}
-        {sub.status === 'dispatched' && <p className="text-success">Dispatched. The shop receives it by scanning each box label.</p>}
+        {sub.status === 'dispatched' && <p className="text-success">Dispatched ({(packed ?? []).length} boxes). The shop receives it by scanning each box label.</p>}
+        {sub.status === 'received' && <p className="text-success">Received by the shop. Each piece’s 30-day return window has started.</p>}
+        {problems.length > 0 && (
+          <Card>
+            <CardHeader><CardTitle>Receiving problems</CardTitle><CardDescription>Raised by the shop or the system. QAPDA decides each one within 7 days from the scan log.</CardDescription></CardHeader>
+            <CardContent>
+              <ul className="flex flex-col gap-2 text-sm">
+                {problems.map((p) => (
+                  <li key={p.id} className="rounded-md border border-border p-3">
+                    <p className="flex items-center gap-2 font-medium">{PROBLEM_LABEL[p.kind] ?? p.kind} <Badge tone={p.status === 'open' ? 'warning' : 'success'}>{p.status === 'open' ? 'QAPDA deciding' : 'Decided'}</Badge></p>
+                    <p className="text-muted-foreground">{new Date(p.raised_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })}
+                      {p.box_serials.length ? ` · box ${p.box_serials.join(', ')}` : ''}</p>
+                    {p.pieces.length > 0 && <p className="font-mono text-xs">{p.pieces.join(' ')}</p>}
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </BrandShell>
   );
