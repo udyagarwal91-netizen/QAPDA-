@@ -36,7 +36,10 @@ export default function Home() {
         <Card title="Your purchase limit" tone="accent">
           <P size={32} bold>{formatINR(s.fee.limit_paise)}</P>
           <P muted>Goods at MRP you can hold, from all brands — twice your fee of {formatINR(s.fee.fee_paid_paise)}.</P>
-          <P muted>Buying from brands opens in the next step of the app.</P>
+          {s.cartOn ? (s.hasOrder
+            ? <Button title="My orders" onPress={() => router.push('/orders')} />
+            : <Button title="Buy from brands — first order" onPress={() => router.push('/catalogue')} />)
+            : <P muted>Buying from brands opens soon.</P>}
           <Button title="Upgrade my tier" variant="outline" onPress={() => router.push('/fee')} />
         </Card>
       ) : (

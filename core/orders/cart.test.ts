@@ -1,0 +1,50 @@
+import { describe, it, expect } from 'vitest';
+import { boxProblem, lockedContents, boxMrp, maxBoxes, firstOrderCheck, type CartSku, type CartUnit } from './src';
+
+// Same example as db/tests/checks_0014.sql (CLN-BXT, MRP ₹300).
+const skus: CartSku[] = [['ws', 'White', 'S'], ['wm', 'White', 'M'], ['wl', 'White', 'L'], ['bs', 'Black', 'S'], ['bm', 'Black', 'M']]
+  .map(([id, colour, size]) => ({ id: id!, code: `CLN-BXT-${id}`, colour: colour!, size: size!, mrp_paise: 30000, stock: 200 }));
+const U = (colour_rule: CartUnit['colour_rule'], size_rule: CartUnit['size_rule'], rule_detail: CartUnit['rule_detail'], pieces_per_box: number): CartUnit =>
+  ({ id: 'u', code: 'U', name: null, product_id: 'p', product_name: 'P', brand_id: 'b', brand_name: 'B', has_colours: true, colour_rule, size_rule, rule_detail, pieces_per_box });
+const SP = U('buyer_picks_one', 'brand_locks_ratio', { ratio: { S: 1, M: 2, L: 1 } }, 4);
+const SO = U('buyer_picks_one', 'buyer_splits_total', { per_colour: 6 }, 6);
+const BP = U('buyer_picks_several', 'brand_locks_ratio', { min_colours: 2, ratio: { S: 1, M: 1 } }, 4);
+const AL = U('brand_locks_set', 'any_size_moq', { locked_colours: ['White'], moq: 12 }, 12);
+const it_ = (id: string, qty: number) => ({ sku_id: id, qty });
+
+describe('box contents (PRD 15.3) — same words as catalog.box_problem', () => {
+  it('solid pack: one colour, brand ratio', () => {
+    expect(boxProblem(SP, skus, [it_('ws', 1), it_('wm', 2), it_('wl', 1)])).toBeNull();
+    expect(boxProblem(SP, skus, [it_('ws', 1), it_('wm', 1), it_('wl', 1)])).toMatch(/^Sizes must follow/);
+    expect(boxProblem(SP, skus, [it_('ws', 1), it_('bm', 2), it_('wl', 1)])).toBe('Choose exactly one colour for this box');
+  });
+  it('buyer splits, buyer picks several, assorted loose', () => {
+    expect(boxProblem(SO, skus, [it_('ws', 4), it_('wl', 2)])).toBeNull();
+    expect(boxProblem(SO, skus, [it_('ws', 5)])).toMatch(/^Allocate exactly 6/);
+    expect(boxProblem(BP, skus, [it_('ws', 1), it_('wm', 1)])).toBe('Choose at least 2 colours');
+    expect(boxProblem(BP, skus, [it_('ws', 1), it_('wm', 1), it_('bs', 1), it_('bm', 1)])).toBeNull();
+    expect(boxProblem(AL, skus, [it_('ws', 6), it_('wm', 6)])).toBeNull();
+    expect(boxProblem(AL, skus, [it_('bs', 12)])).toMatch(/^This box holds only/);
+  });
+  it('builds the only possible contents of a locked box', () => {
+    expect(lockedContents(SP, skus, 'White')).toEqual([it_('ws', 1), it_('wm', 2), it_('wl', 1)]);
+    expect(lockedContents(SP, skus)).toBeNull();
+    expect(lockedContents(SO, skus, 'White')).toBeNull();
+  });
+});
+
+describe('cart (decision 0010)', () => {
+  it('box value and the most boxes stock allows', () => {
+    const box = [it_('ws', 1), it_('wm', 2), it_('wl', 1)];
+    expect(boxMrp(skus, box)).toBe(120000);
+    expect(maxBoxes(skus, box)).toBe(100);           // White M: 200 / 2
+    expect(maxBoxes(skus, box, { wm: 180 })).toBe(10); // 20 left / 2
+  });
+  it('first order must be 95%–105% of the limit', () => {
+    expect(firstOrderCheck(1800000, 2000000)).toMatchObject({ ok: false, message: 'Add goods worth ₹1,000 more at MRP (first order: at least 95% of your limit)' });
+    expect(firstOrderCheck(2160000, 2000000)).toMatchObject({ ok: false, message: 'Remove goods worth ₹600 at MRP (first order: at most 105% of your limit)' });
+    expect(firstOrderCheck(2040000, 2000000)).toMatchObject({ ok: true, min: 1900000, max: 2100000 });
+    expect(firstOrderCheck(1900000, 2000000).ok).toBe(true);
+    expect(firstOrderCheck(2100000, 2000000).ok).toBe(true);
+  });
+});

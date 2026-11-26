@@ -1,0 +1,116 @@
+/**
+ * B2B cart (specs/orders; PRD 15.3, 18.1; decision 0010). The franchisee fills boxes from several brands; the cart
+ * shows the value at MRP against his limit. The first order must be 95%–105% of the limit. Box checks mirror the
+ * database function catalog.box_problem, which checks again when the order is placed.
+ */
+import type { Paise } from '../../ledger/src/index';
+import type { RpcClient } from '../../auth/src/index';
+
+export type ColourRule = 'buyer_picks_one' | 'brand_locks_set' | 'buyer_picks_several' | 'none';
+export type SizeRule = 'brand_locks_ratio' | 'buyer_splits_total' | 'any_size_moq';
+export interface CartSku { id: string; code: string; colour: string | null; size: string; mrp_paise: number; stock: number }
+export interface CartUnit {
+  id: string; code: string; name: string | null; product_id: string; product_name: string; brand_id: string; brand_name: string;
+  has_colours: boolean; colour_rule: ColourRule; size_rule: SizeRule; pieces_per_box: number;
+  rule_detail: { locked_colours?: string[]; min_colours?: number; ratio?: Record<string, number>; per_colour?: number; moq?: number };
+}
+export interface BoxItem { sku_id: string; qty: number }
+export interface CartLine { key: string; unit: CartUnit; boxes: number; contents: BoxItem[] }
+
+export const FIRST_ORDER_MIN_BPS = 9500;   // decision 0010
+export const FIRST_ORDER_MAX_BPS = 10500;
+
+/** Same rules and words as catalog.box_problem. null = the box is fine. */
+export function boxProblem(u: CartUnit, skus: CartSku[], contents: BoxItem[]): string | null {
+  const cr = u.has_colours ? u.colour_rule : 'none';
+  if (!contents.length) return 'The box is empty';
+  const buckets = new Map<string, Map<string, number>>();
+  let total = 0;
+  for (const c of contents) {
+    if (!Number.isInteger(c.qty) || c.qty <= 0) return 'Quantities must be whole numbers above zero';
+    const k = skus.find((s) => s.id === c.sku_id);
+    if (!k) return 'A size or colour in this box is not available';
+    const b = cr === 'none' ? '-' : k.colour ?? '-';
+    const m = buckets.get(b) ?? new Map<string, number>();
+    m.set(k.size, (m.get(k.size) ?? 0) + c.qty);
+    buckets.set(b, m);
+    total += c.qty;
+  }
+  const colours = [...buckets.keys()];
+  const locked = u.rule_detail.locked_colours ?? [];
+  const min = u.rule_detail.min_colours ?? 2;
+  if (cr === 'buyer_picks_one' && colours.length !== 1) return 'Choose exactly one colour for this box';
+  if (cr === 'buyer_picks_several' && colours.length < min) return `Choose at least ${min} colours`;
+  if (cr === 'brand_locks_set' && u.size_rule !== 'any_size_moq' && !(colours.every((c) => locked.includes(c)) && locked.every((c) => colours.includes(c)))) {
+    return "This box holds exactly the brand's colour set";
+  }
+  if (cr === 'brand_locks_set' && u.size_rule === 'any_size_moq' && !colours.every((c) => locked.includes(c))) return "This box holds only the brand's colours";
+  if (u.size_rule === 'any_size_moq') return total === u.pieces_per_box ? null : `This box holds exactly ${u.pieces_per_box} pieces`;
+  for (const [, sizes] of buckets) {
+    if (u.size_rule === 'brand_locks_ratio') {
+      const ratio = u.rule_detail.ratio ?? {};
+      for (const [s, want] of Object.entries(ratio)) if ((sizes.get(s) ?? 0) !== want) return `Sizes must follow the brand's ratio (${s} × ${want})`;
+      for (const s of sizes.keys()) if (!(ratio[s] ?? 0)) return "A size outside the brand's ratio is in the box";
+    } else {
+      const got = [...sizes.values()].reduce((a, b) => a + b, 0);
+      if (got !== (u.rule_detail.per_colour ?? 0)) return `Allocate exactly ${u.rule_detail.per_colour ?? 0} pieces in each colour`;
+    }
+  }
+  return null;
+}
+
+/** A locked box (brand decides everything) has one possible content; build it for the buyer. */
+export function lockedContents(u: CartUnit, skus: CartSku[], colour?: string): BoxItem[] | null {
+  const cr = u.has_colours ? u.colour_rule : 'none';
+  if (u.size_rule !== 'brand_locks_ratio') return null;
+  const colours = cr === 'brand_locks_set' ? (u.rule_detail.locked_colours ?? []) : cr === 'buyer_picks_one' && colour ? [colour] : cr === 'none' ? [null] : null;
+  if (!colours) return null;
+  const out: BoxItem[] = [];
+  for (const c of colours) for (const [size, qty] of Object.entries(u.rule_detail.ratio ?? {})) {
+    if (!qty) continue;
+    const k = skus.find((s) => s.size === size && (c === null ? true : s.colour === c));
+    if (!k) return null;
+    out.push({ sku_id: k.id, qty });
+  }
+  return out;
+}
+
+export const boxMrp = (skus: CartSku[], contents: BoxItem[]): Paise =>
+  contents.reduce((a, c) => a + c.qty * (skus.find((s) => s.id === c.sku_id)?.mrp_paise ?? 0), 0);
+
+/** Most boxes of this content the brand's stock allows, counting what the cart already holds. */
+export function maxBoxes(skus: CartSku[], contents: BoxItem[], alreadyInCart: Record<string, number> = {}): number {
+  let max = Infinity;
+  for (const c of contents) {
+    const k = skus.find((s) => s.id === c.sku_id);
+    if (!k) return 0;
+    max = Math.min(max, Math.floor((k.stock - (alreadyInCart[c.sku_id] ?? 0)) / c.qty));
+  }
+  return Number.isFinite(max) ? Math.max(0, max) : 0;
+}
+
+export interface CartCheck { total: Paise; min: Paise; max: Paise; ok: boolean; message: string }
+/** First order window: 95%–105% of the limit at MRP (decision 0010). Amounts in whole rupees in messages. */
+export function firstOrderCheck(total: Paise, limit: Paise): CartCheck {
+  const min = Math.ceil((limit * FIRST_ORDER_MIN_BPS) / 10000);
+  const max = Math.floor((limit * FIRST_ORDER_MAX_BPS) / 10000);
+  const r = (p: number) => `₹${Math.ceil(p / 100).toLocaleString('en-IN')}`;
+  if (limit <= 0) return { total, min, max, ok: false, message: 'Pay the franchisee fee first' };
+  if (total < min) return { total, min, max, ok: false, message: `Add goods worth ${r(min - total)} more at MRP (first order: at least 95% of your limit)` };
+  if (total > max) return { total, min, max, ok: false, message: `Remove goods worth ${r(total - max)} at MRP (first order: at most 105% of your limit)` };
+  return { total, min, max, ok: true, message: 'Ready to place' };
+}
+
+export const cartTotal = (lines: Array<{ boxes: number; box_mrp_paise: number }>): Paise => lines.reduce((a, l) => a + l.boxes * l.box_mrp_paise, 0);
+
+async function call<T>(c: RpcClient, schema: string, fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await c.schema(schema).rpc(fn, args);
+  if (error) throw new Error(error.message.replace(/^(ERROR:\s*)?(P0001:\s*)?/, ''));
+  return data as T;
+}
+export const placeFirstOrder = (c: RpcClient, franchiseeId: string, lines: CartLine[]) =>
+  call<string>(c, 'orders', 'place_first_order', { franchisee: franchiseeId, lines: lines.map((l) => ({ unit_id: l.unit.id, boxes: l.boxes, contents: l.contents })) });
+export const cancelMyOrder = (c: RpcClient, orderId: string, reason: string) => call<void>(c, 'orders', 'cancel_my_order', { ord: orderId, reason });
+export const cancelSubOrder = (c: RpcClient, subId: string, reason: string) => call<void>(c, 'orders', 'cancel_sub_order', { sub: subId, reason });
+export const startPacking = (c: RpcClient, subId: string) => call<void>(c, 'orders', 'start_packing', { sub: subId });
+export const ORDER_SWITCHES = { cart: 'orders.b2b_cart' } as const;

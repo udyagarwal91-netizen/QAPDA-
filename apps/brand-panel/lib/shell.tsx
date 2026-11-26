@@ -13,7 +13,7 @@ const SCREENS: Array<{ screen: BrandScreen; label: string; href: string; comingI
   { screen: 'products', label: 'Products', href: '/products' },
   { screen: 'bulk', label: 'Bulk upload', href: '/bulk' },
   { screen: 'stickers', label: 'Stickers', href: '/stickers', comingIn: 'Later' },
-  { screen: 'orders', label: 'Orders', href: '/orders', comingIn: 'Later' },
+  { screen: 'orders', label: 'Orders', href: '/orders' },
   { screen: 'packing', label: 'Packing station', href: '/packing', comingIn: 'Later' },
   { screen: 'stock', label: 'Consignment stock', href: '/stock', comingIn: 'Later' },
   { screen: 'settlements', label: 'Settlements', href: '/settlements', comingIn: 'Later' },

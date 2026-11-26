@@ -84,6 +84,9 @@ importers:
       '@qapda/ledger':
         specifier: workspace:*
         version: link:../../core/ledger
+      '@qapda/orders':
+        specifier: workspace:*
+        version: link:../../core/orders
       '@qapda/supabase':
         specifier: workspace:*
         version: link:../../packages/supabase
