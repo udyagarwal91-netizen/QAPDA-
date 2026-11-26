@@ -48,6 +48,7 @@ export default function Home() {
         <Card title="Welcome">
           <P>You are part of {s.shop.org_name}.</P>
           {s.posOn && s.shop.role === 'cashier' && s.shop.status === 'approved' ? <Button title="Sell (POS)" onPress={() => router.push('/sell')} /> : null}
+          {s.b2cOn && ['cashier', 'delivery_boy'].includes(s.shop.role) && s.shop.status === 'approved' ? <Button title="Online orders" variant="outline" onPress={() => router.push('/online')} /> : null}
           {s.posOn && s.shop.role === 'cashier' && s.shop.status === 'approved' ? <Button title="Today's sales" variant="outline" onPress={() => router.push('/sales')} /> : null}
           {s.stockOn && s.shop.role === 'cashier' && s.shop.status === 'approved' ? <Button title="Stock" variant="outline" onPress={() => router.push('/stock')} /> : null}
           {s.ownOn && s.shop.role === 'cashier' && s.shop.status === 'approved' ? <Button title="My products (stock)" variant="outline" onPress={() => router.push('/products')} /> : null}
@@ -62,6 +63,7 @@ export default function Home() {
           {s.cartOn ? (s.hasOrder
             ? <>
                 {s.posOn ? <Button title="Sell (POS)" onPress={() => router.push('/sell')} /> : null}
+                {s.b2cOn ? <Button title="Online orders" variant="outline" onPress={() => router.push('/online')} /> : null}
                 {s.refillOn ? <Button title="Refill — buy more" variant="outline" onPress={() => router.push('/catalogue')} /> : null}
                 {s.posOn ? <Button title="Today's sales" variant="outline" onPress={() => router.push('/sales')} /> : null}
                 {s.stockOn ? <Button title="Stock" variant="outline" onPress={() => router.push('/stock')} /> : null}
