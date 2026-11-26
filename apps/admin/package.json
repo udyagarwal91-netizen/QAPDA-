@@ -18,7 +18,8 @@
     "@qapda/auth-ui": "workspace:*",
     "@qapda/catalog": "workspace:*",
     "@qapda/orders": "workspace:*",
-    "@qapda/ledger": "workspace:*"
+    "@qapda/ledger": "workspace:*",
+    "@qapda/pos": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.4",

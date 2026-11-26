@@ -35,6 +35,9 @@ importers:
       '@qapda/orders':
         specifier: workspace:*
         version: link:../../core/orders
+      '@qapda/pos':
+        specifier: workspace:*
+        version: link:../../core/pos
       '@qapda/supabase':
         specifier: workspace:*
         version: link:../../packages/supabase
@@ -145,6 +148,9 @@ importers:
       '@qapda/orders':
         specifier: workspace:*
         version: link:../../core/orders
+      '@qapda/pos':
+        specifier: workspace:*
+        version: link:../../core/pos
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.86.3(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.2.2)(react@19.2.3))
@@ -221,6 +227,8 @@ importers:
   core/ledger: {}
 
   core/orders: {}
+
+  core/pos: {}
 
   packages/auth-ui:
     dependencies:
