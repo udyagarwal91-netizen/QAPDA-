@@ -7,3 +7,9 @@
 - `ledger.post_entry`: posts a balanced entry once per idempotency key, creating accounts as needed; only database functions call it.
 - Fix: the balance check runs with full rights, so an entry posted during a shop's action is checked against all its lines.
 - First use: `pos_digital_payment` (core/ledger `posDigitalPayment`) on a captured shop UPI / card sale.
+
+## 2026-11-27 — refill (money code, review before merge)
+- `refillPaid`: QAPDA's share may be negative (decision 0007): the margin account is debited and the brand still gets its
+  full rate. `refillPrice` no longer refuses a price below the brand rate (the 20% minimum stays).
+- New `refillCancelled`: a paid refill part cancelled before dispatch goes back to the shop's balance.
+- Database: `orders.refill_paid` / `orders.refill_part_cancelled` post the same lines (migration 0020).

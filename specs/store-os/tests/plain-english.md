@@ -50,3 +50,12 @@ QAPDA Admin: https://qapda-admin.vercel.app with **90000 00001**.
 24. "What is still missing?" → "2 not counted yet" with their codes → owner: "Finish — 2 not found" → confirm →
     "24 of 26 brand pieces found", the 2 treated as sold. Stock now 24; the count is no longer due.
 25. A cashier can count but not finish; "Stop without changing anything" changes nothing (database tests).
+
+## Refill (tested live 27 Nov 2026)
+26. Demo Shop (limit ₹20,000, ₹14,376 of stock, nothing on the way) → Home → "Refill — buy more" → Test Polo Tee →
+    White → 2 boxes → Go to cart: "Refill ₹4,792 at MRP", "Free in your limit: ₹5,624", "You pay ₹2,875.20 (you earn
+    ₹1,916.80…)", each line "your margin 40%".
+27. "Pay ₹2,875.20 by UPI" → test gateway → "I have paid (test)" → My orders: "Refill · ₹4,792 at MRP (paid ₹2,875.20)",
+    "Waiting for the brand". The brand sees it to pack. The ledger has one refill_paid entry.
+28. A refill bigger than the free limit, two unpaid refills, a balance too small, paying a cancelled refill — all refused
+    (database tests). Cancelling a paid refill returns the money to the shop's QAPDA balance.

@@ -25,3 +25,8 @@
 ## 0.6.0 — 2026-11-26
 - Stock: brand pieces by product with days since receipt, closing / past-30 filters, value at MRP; Home shows the
   day-25 alert. Stock count: scan the shelf, see what is missing, owner finishes. Decision 0014.
+
+## 0.7.0 — 2026-11-27
+- Refill: Home "Refill — buy more"; the cart shows the free limit, what the shop pays and earns per line and in total,
+  and pays by UPI / card (test gateway) or from the QAPDA balance; My orders shows refills and lets an unpaid or
+  not-yet-packed refill be cancelled. Decision 0015.

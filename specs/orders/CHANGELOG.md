@@ -20,3 +20,7 @@
 - Migration 0016: receive by box (`box_for_receiving`, `receive_box`, `report_boxes_not_received`, `my_boxes`),
   `orders.discrepancies`, `sub_orders.received_at`. core/orders: `boxForReceiving`, `receiveDelivery`,
   `reportBoxesNotReceived`, `boxSummary`, `PROBLEM_LABEL`. Decision 0011.
+
+## 0.6.0 — 2026-11-27
+- Migration 0020: refill orders (money code — fresh review before merge). core/orders: `refillRoom`, `refillPrices`,
+  `placeRefill`, `refillPay`, `refillCheck`. Decision 0015.

@@ -65,5 +65,12 @@ and `franchise.fees` (tier, fee paid, limit) — all with `org_id` and row-level
   `orders.report_boxes_not_received(shop, sub)`. `orders.my_boxes(shop)`. Owner or cashier; switch `inventory.receive_by_box`.
 - `orders.discrepancies` (wrong_shop, missing_pieces, boxes_not_received; open/resolved) — visible to QAPDA, the brand and
   the shop; written only by these functions. Deciding them is not built yet (returns and settlement).
-- Not yet: deciding problems, refill and upgrade orders.
+- Not yet (then): deciding problems, refill and upgrade orders.
+
+## Built (27 Nov 2026) — refill (migration 0020, decision 0015; money code)
+- `orders.refill_room` (limit, stock, on the way, free, balance), `orders.refill_prices` (MRP − margin per SKU from
+  `catalog.refill_price`, most specific rule wins), `orders.place_refill` (any live product in whole boxes, within the
+  free limit; UPI / card through the gateway, or the balance), `orders.refill_paid` (posts `refill_paid`, releases parts
+  to brands), `orders.refill_part_cancelled` (posts `refill_cancelled`). Shop and QAPDA cancellations handle refills.
+- Not yet: deciding receiving problems, upgrade orders.
 
