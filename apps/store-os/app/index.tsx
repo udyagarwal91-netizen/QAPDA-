@@ -62,6 +62,7 @@ export default function Home() {
           {s.cartOn ? (s.hasOrder
             ? <>
                 {s.posOn ? <Button title="Sell (POS)" onPress={() => router.push('/sell')} /> : null}
+                {s.refillOn ? <Button title="Refill — buy more" variant="outline" onPress={() => router.push('/catalogue')} /> : null}
                 {s.posOn ? <Button title="Today's sales" variant="outline" onPress={() => router.push('/sales')} /> : null}
                 {s.stockOn ? <Button title="Stock" variant="outline" onPress={() => router.push('/stock')} /> : null}
                 {s.ownOn ? <Button title="My products" variant="outline" onPress={() => router.push('/products')} /> : null}

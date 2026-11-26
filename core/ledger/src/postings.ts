@@ -60,12 +60,29 @@ export function refillPaid(
     brand += r.brandRate * l.qty;
     qapda += r.qapdaShare * l.qty;
   }
+  // QAPDA's share is refill price − brand rate; when a margin above the brand-rate floor makes it negative, QAPDA funds
+  // the gap (decision 0007): the margin account is debited instead of credited. The brand always gets its full rate.
   const e = entry({ ...b, kind: 'refill_paid' }, [
     [b.paidFrom === 'payment' ? Q('escrow_cash') : O('franchisee_payable', b.franchiseeId), 'debit', pay],
+    ...(qapda < 0 ? [[Q('qapda_b2b_margin'), 'debit', -qapda] as [AccountRef, 'debit' | 'credit', Paise]] : []),
     [O('stock_clearing', b.franchiseeId), 'credit', brand],
-    [Q('qapda_b2b_margin'), 'credit', qapda],
+    ...(qapda > 0 ? [[Q('qapda_b2b_margin'), 'credit', qapda] as [AccountRef, 'debit' | 'credit', Paise]] : []),
   ]);
   return { ...e, totals: { mrp, pay, brand, qapda } };
+}
+
+/**
+ * A paid refill (or one brand's part of it) is cancelled before dispatch: the shop gets its money back in its balance
+ * with QAPDA (paid out in the weekly settlement), and the brand cost and QAPDA's share are undone.
+ */
+export function refillCancelled(b: Base & { franchiseeId: string; pay: Paise; brand: Paise }): JournalEntry {
+  const qapda = b.pay - b.brand;
+  return entry({ ...b, kind: 'refill_cancelled' }, [
+    [O('stock_clearing', b.franchiseeId), 'debit', b.brand],
+    ...(qapda > 0 ? [[Q('qapda_b2b_margin'), 'debit', qapda] as [AccountRef, 'debit' | 'credit', Paise]] : []),
+    [O('franchisee_payable', b.franchiseeId), 'credit', b.pay],
+    ...(qapda < 0 ? [[Q('qapda_b2b_margin'), 'credit', -qapda] as [AccountRef, 'debit' | 'credit', Paise]] : []),
+  ]);
 }
 
 /** Customer pays online or to the rider's QAPDA UPI QR; held until the return window closes. */

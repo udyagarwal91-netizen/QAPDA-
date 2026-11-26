@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   rupees, pctOf, formatINR, validateBrandRate, goodsLimit, refillPrice, splitOnlineSale,
-  franchiseeFeePaid, pieceDay30Close, refillPaid, customerPayment, onlineSale, posDigitalPayment,
+  franchiseeFeePaid, pieceDay30Close, refillPaid, refillCancelled, customerPayment, onlineSale, posDigitalPayment,
   deliveryFee, reverseFreight, referralShare, feeRefund, walletRecharge, walletUsage,
   balances, reverse, assertBalanced, entry, planWeeklySettlement, recoverOverdueDue, JournalEntry,
 } from './src';
@@ -60,9 +60,24 @@ describe("Param's franchisee model — the four steps", () => {
     expect(b.get('franchisee_payable:F1')).toBe(rupees(166) - rupees(120)); // ₹46 left to pay out
   });
 
-  it('Step 2: the refill price can never fall below the brand rate, and the margin never below 20%', () => {
-    expect(() => refillPrice(PIECE.mrp, PIECE.brandRate, 5500)).toThrow(/below the brand rate/);
+  it('Step 2: the margin is never below 20%; above the brand-rate floor QAPDA funds the gap (decision 0007)', () => {
     expect(() => refillPrice(PIECE.mrp, PIECE.brandRate, 1500)).toThrow(/below 20%/);
+    const r = refillPrice(PIECE.mrp, PIECE.brandRate, 5500); // ₹200 MRP, 55% → refill ₹90 < brand ₹100
+    expect(r.refillPrice).toBe(rupees(90));
+    expect(r.qapdaShare).toBe(-rupees(10));
+    const b = balances([refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 1 }], marginBps: 5500, paidFrom: 'payment' })]);
+    expect(b.get('stock_clearing:F1')).toBe(rupees(100)); // the brand still gets its full rate
+    expect(b.get('qapda_b2b_margin:qapda')).toBe(-rupees(10)); // QAPDA pays the difference
+  });
+
+  it('a cancelled refill goes back to the shop\'s balance and undoes the brand cost and QAPDA share', () => {
+    const b = balances([
+      refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 2 }], paidFrom: 'payment' }),
+      refillCancelled({ ...base(), franchiseeId: 'F1', pay: rupees(240), brand: rupees(200) }),
+    ]);
+    expect(b.get('stock_clearing:F1')).toBe(0);
+    expect(b.get('qapda_b2b_margin:qapda')).toBe(0);
+    expect(b.get('franchisee_payable:F1')).toBe(rupees(240));
   });
 
   it('Step 4: returning all ₹20,000 of goods returns the full ₹10,000 fee; ₹5,000 returns ₹2,500', () => {

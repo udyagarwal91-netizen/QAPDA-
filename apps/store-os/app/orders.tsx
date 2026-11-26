@@ -11,8 +11,8 @@ import { Brand, Button, Card, Notice, P, Screen } from '../src/ui';
 interface Sub { id: string; status: string; total_mrp_paise: number; pieces: number; org_id: string; cancel_reason: string | null }
 interface MyBox { sub_order_id: string; box_serial: string; box_no: number; received: boolean }
 interface Problem { sub_order_id: string; kind: string; status: string; box_serials: string[]; pieces: string[] }
-interface Order { id: string; status: string; total_mrp_paise: number; placed_at: string; cancel_reason: string | null; sub_orders: Sub[] }
-const STATUS: Record<string, string> = { placed: 'Waiting for the brand', packing: 'Brand is packing', dispatched: 'On the way', received: 'Received', cancelled: 'Cancelled' };
+interface Order { id: string; kind: string; pay_paise: number | null; status: string; total_mrp_paise: number; placed_at: string; cancel_reason: string | null; sub_orders: Sub[] }
+const STATUS: Record<string, string> = { awaiting_payment: 'Waiting for your payment', placed: 'Waiting for the brand', packing: 'Brand is packing', dispatched: 'On the way', received: 'Received', cancelled: 'Cancelled' };
 
 export default function Orders() {
   const { placed } = useLocalSearchParams<{ placed?: string }>();
@@ -29,7 +29,7 @@ export default function Orders() {
       if (id) void supabase.schema('orders').rpc('my_boxes', { shop: id }).then(({ data }) => setBoxes((data ?? []) as MyBox[]));
     });
     void supabase.schema('orders').from('discrepancies').select('sub_order_id, kind, status, box_serials, pieces').then(({ data }) => setProblems((data ?? []) as Problem[]));
-    void supabase.schema('orders').from('b2b_orders').select('id, status, total_mrp_paise, placed_at, cancel_reason, sub_orders(id, status, total_mrp_paise, pieces, org_id, cancel_reason)')
+    void supabase.schema('orders').from('b2b_orders').select('id, kind, pay_paise, status, total_mrp_paise, placed_at, cancel_reason, sub_orders(id, status, total_mrp_paise, pieces, org_id, cancel_reason)')
       .order('placed_at', { ascending: false }).then(({ data }) => setOrders((data ?? []) as Order[]));
     void supabase.schema('catalog').rpc('live_brands').then(({ data }) => setBrands(Object.fromEntries(((data ?? []) as Array<{ id: string; name: string }>).map((b) => [b.id, b.name]))));
   }, []);
@@ -53,7 +53,7 @@ export default function Orders() {
       {placed ? <Notice tone="success">Order placed. Each brand packs its part and ships it to you.</Notice> : null}
       {err && <Notice tone="danger">{err}</Notice>}
       {orders === null ? <Card><P muted>Loading…</P></Card> : orders.length === 0 ? <Card><P muted>No orders yet.</P></Card> : orders.map((o) => (
-        <Card key={o.id} title={`${formatINR(o.total_mrp_paise)} at MRP · ${new Date(o.placed_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}`}>
+        <Card key={o.id} title={`${o.kind === 'refill' ? 'Refill' : 'First order'} · ${formatINR(o.total_mrp_paise)} at MRP${o.pay_paise ? ` (paid ${formatINR(o.pay_paise)})` : ''} · ${new Date(o.placed_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}`}>
           {o.status === 'cancelled' ? <Notice tone="danger">Cancelled{o.cancel_reason ? `: ${o.cancel_reason}` : ''}</Notice> : null}
           {o.sub_orders.map((s) => {
             const mine = boxes.filter((b) => b.sub_order_id === s.id);
@@ -70,7 +70,7 @@ export default function Orders() {
               </View>
             );
           })}
-          {o.status === 'placed' && o.sub_orders.every((s) => s.status === 'placed') ? <Button title="Cancel this order" variant="outline" onPress={() => void cancel(o)} /> : null}
+          {(o.status === 'placed' || o.status === 'awaiting_payment') && o.sub_orders.every((s) => s.status === 'placed' || s.status === 'awaiting_payment') ? <Button title="Cancel this order" variant="outline" onPress={() => void cancel(o)} /> : null}
         </Card>
       ))}
       <Button title="Back" variant="ghost" onPress={() => router.replace('/')} />

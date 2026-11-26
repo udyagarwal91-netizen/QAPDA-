@@ -151,3 +151,35 @@ export const PROBLEM_LABEL: Record<string, string> = {
   boxes_not_received: 'Boxes not received',
   wrong_shop: 'Box scanned at the wrong shop (possible misdelivery)',
 };
+
+// Refill (migration 0020): any product, total at MRP within the free limit; pay by gateway or balance.
+export interface RefillRoom { limit_paise: Paise; stock_paise: Paise; on_the_way_paise: Paise; free_paise: Paise; balance_paise: Paise; first_done: boolean }
+export interface RefillPrice { mrp_paise: Paise; brand_rate_paise: Paise; margin_bps: number; margin_scope: string; refill_price_paise: Paise }
+export type RefillMethod = 'upi' | 'card' | 'balance';
+export interface RefillResult { order: string; status: 'placed' | 'awaiting_payment'; pay_paise: Paise; total_mrp_paise: Paise;
+  payment?: { id: string; method: 'upi' | 'card'; test_mode: boolean; gateway_order_id: string } }
+export const refillRoom = (c: RpcClient, shopId: string) => call<RefillRoom>(c, 'orders', 'refill_room', { shop: shopId });
+export const refillPrices = (c: RpcClient, shopId: string, skuIds: string[]) =>
+  call<Record<string, RefillPrice>>(c, 'orders', 'refill_prices', { shop: shopId, skus: skuIds });
+export const placeRefill = (c: RpcClient, shopId: string, lines: CartLine[], method: RefillMethod) =>
+  call<RefillResult>(c, 'orders', 'place_refill', { franchisee: shopId, lines: lines.map((l) => ({ unit_id: l.unit.id, boxes: l.boxes, contents: l.contents })), pay_method: method });
+
+/** What the shop pays for a cart at its refill prices (same rounding as the database). */
+export function refillPay(lines: Array<{ boxes: number; contents: BoxItem[] }>, prices: Record<string, { refill_price_paise: Paise }>): Paise | null {
+  let pay = 0;
+  for (const l of lines) for (const c of l.contents) {
+    const p = prices[c.sku_id];
+    if (!p) return null;
+    pay += p.refill_price_paise * c.qty * l.boxes;
+  }
+  return pay;
+}
+
+/** A refill fits when its value at MRP is within the free limit (limit − stock on the shelf − goods on the way). */
+export function refillCheck(total: Paise, free: Paise): { ok: boolean; message: string } {
+  const r = (p: number) => `₹${Math.ceil(p / 100).toLocaleString('en-IN')}`;
+  if (total <= 0) return { ok: false, message: 'Add boxes from the catalogue' };
+  if (total > free) return { ok: false, message: `Remove goods worth ${r(total - free)} at MRP — you have ${r(free)} free in your limit` };
+  return { ok: true, message: 'Ready to order' };
+}
+export const REFILL_SWITCH = 'orders.refill';

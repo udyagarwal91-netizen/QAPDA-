@@ -35,7 +35,7 @@ export interface RefillPrice {
   retailerMargin: Paise;
   /** What the retailer pays to refill this piece. */
   refillPrice: Paise;
-  /** What QAPDA keeps: refill price minus brand rate. */
+  /** What QAPDA keeps: refill price minus brand rate. Negative = QAPDA funds the gap (decision 0007). */
   qapdaShare: Paise;
 }
 
@@ -46,7 +46,6 @@ export function refillPrice(mrp: Paise, brandRate: Paise, marginBps: Bps = DEFAU
   if (marginBps < MIN_REFILL_MARGIN_BPS) throw new Error('Refill margin cannot be below 20%');
   const retailerMargin = pctOf(mrp, marginBps);
   const price = mrp - retailerMargin;
-  if (price < brandRate) throw new Error('Refill margin too high: refill price would be below the brand rate');
   return { mrp, brandRate, retailerMargin, refillPrice: price, qapdaShare: price - brandRate };
 }
 

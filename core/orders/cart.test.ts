@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { boxProblem, lockedContents, boxMrp, maxBoxes, firstOrderCheck, boxSummary, type CartSku, type CartUnit } from './src';
+import { boxProblem, lockedContents, boxMrp, maxBoxes, firstOrderCheck, boxSummary, refillPay, refillCheck, type CartSku, type CartUnit } from './src';
 
 // Same example as db/tests/checks_0014.sql (CLN-BXT, MRP ₹300).
 const skus: CartSku[] = [['ws', 'White', 'S'], ['wm', 'White', 'M'], ['wl', 'White', 'L'], ['bs', 'Black', 'S'], ['bm', 'Black', 'M']]
@@ -62,5 +62,18 @@ describe('boxSummary (receive by box)', () => {
   });
   it('leaves out a missing colour', () => {
     expect(boxSummary([{ serial: 'A', sku: sku('x', null, 'Free') }])[0]!.label).toBe('Polo Tee · Free');
+  });
+});
+
+describe('refill', () => {
+  it('pay = refill price × pieces; unknown SKU → null', () => {
+    const lines = [{ boxes: 2, contents: [{ sku_id: 'm', qty: 2 }, { sku_id: 's', qty: 1 }] }];
+    expect(refillPay(lines, { m: { refill_price_paise: 18000 }, s: { refill_price_paise: 18000 } })).toBe(108000);
+    expect(refillPay(lines, { m: { refill_price_paise: 18000 } })).toBeNull();
+  });
+  it('must fit in the free limit', () => {
+    expect(refillCheck(240000, 300000).ok).toBe(true);
+    expect(refillCheck(240000, 200000).message).toBe('Remove goods worth ₹400 at MRP — you have ₹2,000 free in your limit');
+    expect(refillCheck(0, 1).ok).toBe(false);
   });
 });

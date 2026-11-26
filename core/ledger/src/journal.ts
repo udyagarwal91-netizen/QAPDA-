@@ -39,6 +39,7 @@ export type EntryKind =
   | 'franchisee_fee_paid'
   | 'piece_day30_close'
   | 'refill_paid'
+  | 'refill_cancelled'
   | 'customer_payment'
   | 'online_sale'
   | 'pos_digital_payment'
