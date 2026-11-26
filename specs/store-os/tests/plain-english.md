@@ -39,4 +39,4 @@ QAPDA Admin: https://qapda-admin.vercel.app with **90000 00001**.
 17. My orders → "Boxes received: 6 of 8" → "The other boxes have not come" → the order shows the problem "QAPDA is looking into it".
 18. Brand Panel → the order → "Receiving problems" lists both. Admin → Orders → "Receiving problems — 2 open", decide-by date.
 19. The last two boxes arrive later and are received → the brand's part shows "Received".
-20. Another approved shop scanning Demo Shop's box → "addressed to another shop. Do not open it" and QAPDA and the brand see it.
+20. Another approved shop scanning Demo Shop's box → "addressed to another shop. Do not open it" and QAPDA and the brand see it. (Checked by the database tests; QA has no second approved shop yet.)
