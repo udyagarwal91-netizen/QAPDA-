@@ -12,3 +12,7 @@
 ## 0.3.0 — 2026-11-26
 - Receive by box (owner and cashier): camera scan in the browser, receive all or report missing pieces, boxes received
   per brand on My orders, report boxes not come. Decision 0011. Switch `inventory.receive_by_box`.
+
+## 0.4.0 — 2026-11-26
+- POS: Sell (scan, QAPDA price, customer mobile, cash / UPI / card with the test gateway), tax invoice (print, WhatsApp),
+  returns with credit note, Today's sales. Owner and cashier. Switch `pos.sales`. Decision 0012.

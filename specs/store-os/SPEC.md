@@ -37,5 +37,6 @@ Stock, Refill, Replace, Refund, Account. Test script: `specs/store-os/tests/plai
   colour and size → "Receive all" (pieces become the shop's, 30-day clock starts) or "Something is missing" → scan the
   pieces you have → the rest are reported. Refuses a box already received, not yet dispatched, for another shop (raised),
   or not on any order; explains a piece sticker scanned in place of a box label.
+- POS core (decision 0012, `specs/pos/SPEC.md`): Sell, Tax invoice, Today's sales. Switch `pos.sales`.
 - My orders: boxes received n of N per brand, "Receive boxes", "The other boxes have not come", open problems.
   Switch `inventory.receive_by_box`.

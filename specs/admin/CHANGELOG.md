@@ -17,3 +17,6 @@
 
 ## 0.5.0 — 2026-11-26
 - Orders: "Receiving problems" — open problems with brand, shop, boxes, pieces and a decide-by date (7 days). Deciding comes later.
+
+## 0.6.0 — 2026-11-26
+- Payments: payment gateway setting (off / test / Razorpay live, fee %) and the latest gateway payments.

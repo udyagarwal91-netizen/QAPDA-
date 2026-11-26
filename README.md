@@ -24,9 +24,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | First B2B order: catalogue, cart (95%–105% of limit), order split by brand, brand and admin order screens (step 5, part 2) | Done, tested live | `apps/store-os`, `core/orders`, migration 0014 |
 | Stickers, packing station with QR scanning, box labels, dispatch (step 6) | Done, tested live | `apps/brand-panel`, `core/inventory-qr`, `core/orders`, migration 0015 |
 | Receive by box in the shop app (camera scan, missing pieces, boxes not come) (step 7) | Done, tested live | `apps/store-os`, `core/orders`, migration 0016 |
+| Shop POS: scan and bill at QAPDA's price, cash / UPI / card (test gateway), GST invoice, returns (step 8) | Done, tested live; money code awaits review | `apps/store-os`, `core/pos`, migration 0017 |
 | Other apps (Customer, Fleet, WhatsApp) | Next phases | `apps/` |
 
-Test results: 106 unit tests and 88 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 112 unit tests and 101 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app
