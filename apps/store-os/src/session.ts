@@ -2,7 +2,7 @@ import { myLoginState, type LoginState, type Membership } from '@qapda/auth';
 import { feeState, type FeeState } from '@qapda/orders';
 import { rpc, supabase } from './supabase';
 
-export interface ShopSession { phone: string; state: LoginState; shop: Membership | null; fee: FeeState | null; appOn: boolean; feeOn: boolean; cartOn: boolean; receiveOn: boolean; posOn: boolean; hasOrder: boolean }
+export interface ShopSession { phone: string; state: LoginState; shop: Membership | null; fee: FeeState | null; appOn: boolean; feeOn: boolean; cartOn: boolean; receiveOn: boolean; posOn: boolean; ownOn: boolean; hasOrder: boolean }
 
 async function switchOn(key: string): Promise<boolean> {
   const { data, error } = await supabase.schema('config').rpc('switch_on', { switch_key: key });
@@ -15,8 +15,8 @@ export async function loadSession(): Promise<ShopSession | null> {
   if (!data.user) return null;
   const state = await myLoginState(rpc());
   const shop = state.memberships.find((m) => m.kind === 'franchisee') ?? null;
-  const [appOn, feeOn, cartOn, receiveOn, posOn] = await Promise.all([switchOn('store.app'), switchOn('franchise.fee_payment'), switchOn('orders.b2b_cart'), switchOn('inventory.receive_by_box'), switchOn('pos.sales')]);
+  const [appOn, feeOn, cartOn, receiveOn, posOn, ownOn] = await Promise.all([switchOn('store.app'), switchOn('franchise.fee_payment'), switchOn('orders.b2b_cart'), switchOn('inventory.receive_by_box'), switchOn('pos.sales'), switchOn('pos.own_products')]);
   const { count } = await supabase.schema('orders').from('b2b_orders').select('id', { count: 'exact', head: true }).neq('status', 'cancelled');
   const fee = shop && shop.status === 'approved' && shop.role === 'franchisee_owner' && state.has_mfa ? await feeState(rpc(), shop.org_id).catch(() => null) : null;
-  return { phone: data.user.phone ?? '', state, shop, fee, appOn, feeOn, cartOn, receiveOn, posOn, hasOrder: (count ?? 0) > 0 };
+  return { phone: data.user.phone ?? '', state, shop, fee, appOn, feeOn, cartOn, receiveOn, posOn, ownOn, hasOrder: (count ?? 0) > 0 };
 }

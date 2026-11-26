@@ -5,3 +5,4 @@ export * from './client';
 export * from './switches';
 export * from './listing';
 export * from './bulk';
+export * from './own';

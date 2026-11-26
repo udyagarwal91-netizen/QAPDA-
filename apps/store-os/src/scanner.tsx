@@ -34,10 +34,15 @@ export function Scanner({ onScan, label, startCamera = false }: { onScan: (text:
     let stop = false;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const W = window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector };
-    const detector = W.BarcodeDetector ? new W.BarcodeDetector({ formats: ['qr_code'] }) : null;
+    const W = window as unknown as { BarcodeDetector?: (new (o: { formats: string[] }) => Detector) & { getSupportedFormats?: () => Promise<string[]> } };
+    let detector: Detector | null = null;
     (async () => {
       try {
+        if (W.BarcodeDetector) {
+          // QR stickers and labels, plus the printed barcodes already on goods (EAN, UPC, Code 128) where the browser reads them.
+          const supported = (await W.BarcodeDetector.getSupportedFormats?.().catch(() => ['qr_code'])) ?? ['qr_code'];
+          detector = new W.BarcodeDetector({ formats: ['qr_code', 'ean_13', 'ean_8', 'upc_a', 'code_128'].filter((f) => supported.includes(f)) });
+        }
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
         const v = video.current;
         if (!v || stop) return;

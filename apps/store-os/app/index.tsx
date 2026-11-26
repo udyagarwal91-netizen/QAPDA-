@@ -35,6 +35,7 @@ export default function Home() {
           <P>You are part of {s.shop.org_name}.</P>
           {s.posOn && s.shop.role === 'cashier' && s.shop.status === 'approved' ? <Button title="Sell (POS)" onPress={() => router.push('/sell')} /> : null}
           {s.posOn && s.shop.role === 'cashier' && s.shop.status === 'approved' ? <Button title="Today's sales" variant="outline" onPress={() => router.push('/sales')} /> : null}
+          {s.ownOn && s.shop.role === 'cashier' && s.shop.status === 'approved' ? <Button title="My products (stock)" variant="outline" onPress={() => router.push('/products')} /> : null}
           {s.receiveOn && s.shop.role === 'cashier' && s.shop.status === 'approved'
             ? <Button title="Receive goods (scan box)" variant="outline" onPress={() => router.push('/receive')} />
             : null}
@@ -47,6 +48,7 @@ export default function Home() {
             ? <>
                 {s.posOn ? <Button title="Sell (POS)" onPress={() => router.push('/sell')} /> : null}
                 {s.posOn ? <Button title="Today's sales" variant="outline" onPress={() => router.push('/sales')} /> : null}
+                {s.ownOn ? <Button title="My products" variant="outline" onPress={() => router.push('/products')} /> : null}
                 {s.receiveOn ? <Button title="Receive goods (scan box)" variant={s.posOn ? 'outline' : 'primary'} onPress={() => router.push('/receive')} /> : null}
                 <Button title="My orders" variant={s.receiveOn ? 'outline' : 'primary'} onPress={() => router.push('/orders')} />
               </>

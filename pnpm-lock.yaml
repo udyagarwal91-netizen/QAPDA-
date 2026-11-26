@@ -139,6 +139,9 @@ importers:
       '@qapda/auth':
         specifier: workspace:*
         version: link:../../core/auth
+      '@qapda/catalog':
+        specifier: workspace:*
+        version: link:../../core/catalog
       '@qapda/inventory-qr':
         specifier: workspace:*
         version: link:../../core/inventory-qr

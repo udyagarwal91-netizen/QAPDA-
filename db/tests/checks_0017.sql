@@ -23,7 +23,7 @@ do $$ declare r jsonb; begin
   r := pos.ring_up('10000000-0000-0000-0000-00000000000f', '666666666A');
   assert r ->> 'reason' = 'This piece is not in your stock', 'piece still on the way refused';
   r := pos.ring_up('10000000-0000-0000-0000-00000000000f', 'ABCDEFGHJK');
-  assert r ->> 'reason' = 'This code is not a QAPDA piece', 'unknown code refused';
+  assert r ->> 'reason' like 'This code is not a QAPDA piece%', 'unknown code refused';
   begin perform pos.create_sale('10000000-0000-0000-0000-00000000000f', array['2222222222'], 'cash'); raise exception 'FAIL: invoice without GSTIN';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
   raise notice 'ok: only the shop''s own pieces ring up, at QAPDA''s price; no invoice without the shop''s GST number';

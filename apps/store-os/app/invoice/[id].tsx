@@ -7,11 +7,11 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { formatINR } from '@qapda/ledger';
-import { PAY_LABEL, returnPieces, rupeesInWords, type PayMethod } from '@qapda/pos';
+import { PAY_LABEL, returnLines, rupeesInWords, type PayMethod } from '@qapda/pos';
 import { rpc, supabase } from '../../src/supabase';
 import { Brand, Button, Card, Choice, Field, Notice, P, Screen } from '../../src/ui';
 
-interface Line { piece_serial: string; label: string; hsn: string; gst_bps: number; price_paise: number; taxable_paise: number; cgst_paise: number; sgst_paise: number; return_id: string | null }
+interface Line { id: string; qty: number; own_item_id: string | null; piece_serial: string | null; label: string; hsn: string; gst_bps: number; price_paise: number; taxable_paise: number; cgst_paise: number; sgst_paise: number; return_id: string | null }
 interface Sale {
   id: string; invoice_no: string | null; method: PayMethod; status: string; total_paise: number; taxable_paise: number; tax_paise: number; completed_at: string | null;
   seller: { name: string; trade_name: string; gstin: string; address: string | null; state_code: string };
@@ -29,7 +29,7 @@ export default function Invoice() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     void supabase.schema('pos').from('sales')
-      .select('id, invoice_no, method, status, total_paise, taxable_paise, tax_paise, completed_at, seller, customers(phone), sale_lines(piece_serial, label, hsn, gst_bps, price_paise, taxable_paise, cgst_paise, sgst_paise, return_id), returns(credit_note_no, amount_paise, created_at, reason)')
+      .select('id, invoice_no, method, status, total_paise, taxable_paise, tax_paise, completed_at, seller, customers(phone), sale_lines(id, qty, own_item_id, piece_serial, label, hsn, gst_bps, price_paise, taxable_paise, cgst_paise, sgst_paise, return_id), returns(credit_note_no, amount_paise, created_at, reason)')
       .eq('id', id).maybeSingle().then(({ data }) => setS((data as Sale | null) ?? null));
   }, [id]);
   useFocusEffect(load);
@@ -41,18 +41,18 @@ export default function Invoice() {
 
   const share = () => {
     const text = [`${s.seller.trade_name} — Tax invoice ${s.invoice_no}`, when,
-      ...s.sale_lines.map((l) => `${l.label}: ${formatINR(l.price_paise)}`), `Total ${formatINR(s.total_paise)} (incl. GST) · ${PAY_LABEL[s.method]}`,
+      ...s.sale_lines.map((l) => `${l.label}${l.qty > 1 ? ` × ${l.qty}` : ''}: ${formatINR(l.price_paise)}`), `Total ${formatINR(s.total_paise)} (incl. GST) · ${PAY_LABEL[s.method]}`,
       `GSTIN ${s.seller.gstin}`, 'Thank you!'].join('\n');
     const to = s.customers?.phone ?? '';
     void Linking.openURL(`https://wa.me/${to}?text=${encodeURIComponent(text)}`);
   };
 
   async function doReturn() {
-    const amt = s!.sale_lines.filter((l) => pick.includes(l.piece_serial)).reduce((a, l) => a + l.price_paise, 0);
-    if (Platform.OS === 'web' && !window.confirm(`Take back ${pick.length} piece(s) and give the customer ${formatINR(amt)} in cash?`)) return;
+    const amt = s!.sale_lines.filter((l) => pick.includes(l.id)).reduce((a, l) => a + l.price_paise, 0);
+    if (Platform.OS === 'web' && !window.confirm(`Take back ${pick.length} line(s) and give the customer ${formatINR(amt)} in cash?`)) return;
     setBusy(true); setMsg(null);
     try {
-      const r = await returnPieces(rpc(), s!.id, pick, reason.trim() || undefined);
+      const r = await returnLines(rpc(), s!.id, pick, reason.trim() || undefined);
       setMsg({ tone: 'success', text: `Credit note ${r.credit_note_no}: give the customer ${formatINR(r.amount_paise)} in cash. The pieces are back in your stock.` });
       setPicking(false); setPick([]); setReason(''); load();
     } catch (e) { setMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Something went wrong' }); } finally { setBusy(false); }
@@ -69,9 +69,9 @@ export default function Invoice() {
         <P bold>TAX INVOICE {s.invoice_no}</P>
         <P muted>{when} · Place of supply: within the state{s.customers ? ` · Customer +${s.customers.phone.slice(0, 2)} ${s.customers.phone.slice(2)}` : ''}</P>
         {s.sale_lines.map((l) => (
-          <View key={l.piece_serial} style={{ gap: 2, opacity: l.return_id ? 0.5 : 1 }}>
+          <View key={l.id} style={{ gap: 2, opacity: l.return_id ? 0.5 : 1 }}>
             <P bold>{l.label}{l.return_id ? ' (returned)' : ''}</P>
-            <P muted size={13}>HSN {l.hsn} · Piece {l.piece_serial} · Qty 1</P>
+            <P muted size={13}>HSN {l.hsn} · {l.piece_serial ? `Piece ${l.piece_serial}` : 'Own product'} · Qty {l.qty}{l.qty > 1 ? ` × ${formatINR(l.price_paise / l.qty)}` : ''}</P>
             <P size={14}>Taxable {formatINR(l.taxable_paise)} + CGST {pct(l.gst_bps / 2)} {formatINR(l.cgst_paise)} + SGST {pct(l.gst_bps / 2)} {formatINR(l.sgst_paise)} = <P bold>{formatINR(l.price_paise)}</P></P>
           </View>
         ))}
@@ -86,10 +86,10 @@ export default function Invoice() {
       {open.length > 0 && !picking ? <Button title="Customer is returning pieces" variant="outline" onPress={() => setPicking(true)} /> : null}
       {picking ? (
         <Card title="Which pieces are coming back?">
-          {open.map((l) => <Choice key={l.piece_serial} label={l.label} detail={`${formatINR(l.price_paise)} · ${l.piece_serial}`} selected={pick.includes(l.piece_serial)}
-            onPress={() => setPick((p) => (p.includes(l.piece_serial) ? p.filter((x) => x !== l.piece_serial) : [...p, l.piece_serial]))} />)}
+          {open.map((l) => <Choice key={l.id} label={`${l.label}${l.qty > 1 ? ` × ${l.qty}` : ''}`} detail={`${formatINR(l.price_paise)} · ${l.piece_serial ?? 'own product'}`} selected={pick.includes(l.id)}
+            onPress={() => setPick((p) => (p.includes(l.id) ? p.filter((x) => x !== l.id) : [...p, l.id]))} />)}
           <Field label="Reason (optional)" value={reason} onChangeText={setReason} />
-          <Button title={pick.length ? `Take back ${pick.length} piece(s)` : 'Choose pieces'} busy={busy} disabled={!pick.length} onPress={() => void doReturn()} />
+          <Button title={pick.length ? `Take back ${pick.length} line(s)` : 'Choose what is coming back'} busy={busy} disabled={!pick.length} onPress={() => void doReturn()} />
           <Button title="Cancel" variant="ghost" onPress={() => { setPicking(false); setPick([]); }} />
         </Card>
       ) : null}

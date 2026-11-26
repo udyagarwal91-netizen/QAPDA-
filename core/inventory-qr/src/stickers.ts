@@ -221,6 +221,40 @@ export async function stickerSheetPdf(items: StickerItem[], layout: SheetLayout 
   return doc.save();
 }
 
+export interface ShopLabel { code: string; name: string; pricePaise: number; variant?: string }
+
+/** Price labels for a shop's own products: QR of the product code, name, "Rs. 99", code. One label per piece. */
+export async function shopLabelPdf(labels: ShopLabel[], layout: SheetLayout = ROLL_50x25): Promise<Uint8Array> {
+  if (!labels.length) throw new Error('Cannot print: nothing to print');
+  for (const l of labels) {
+    if (!/^[A-Z0-9-]{4,32}$/.test(l.code)) throw new Error(`Cannot print: ${l.code} is not a valid product code`);
+    assertPaise(l.pricePaise, 'price');
+    if (l.pricePaise <= 0) throw new Error(`Cannot print: ${l.code} has no price`);
+  }
+  const { doc, regular, bold, mono } = await newDoc('Shop price labels');
+  const pages: PDFPage[] = [];
+  for (let p = 0; p < pageCount(labels.length, layout); p++) pages.push(doc.addPage([mm(layout.pageWidthMm), mm(layout.pageHeightMm)]));
+  labels.forEach((l, i) => {
+    const at = placement(i, layout);
+    const page = pages[at.page]!;
+    const pad = mm(1.5), left = mm(at.xMm), top = mm(layout.pageHeightMm - at.yMm), h = mm(layout.labelHeightMm), w = mm(layout.labelWidthMm);
+    const qrSide = Math.min(h - 2 * pad, w * 0.45);
+    drawQr(page, l.code, left + pad, top - pad, qrSide);
+    const textX = left + pad + qrSide + mm(1), textW = w - (textX - left) - pad;
+    const price = `Rs. ${formatINR(l.pricePaise).replace('₹', '')}`;
+    let y = top - pad - mm(3.2);
+    page.drawText(price, { x: textX, y, size: fit(bold, price, 9, textW), font: bold });
+    y -= mm(2.6);
+    page.drawText('(Incl. of all taxes)', { x: textX, y, size: fit(regular, '(Incl. of all taxes)', 5.5, textW), font: regular });
+    for (const line of [l.name, l.variant].filter((x): x is string => !!x)) {
+      y -= mm(3);
+      page.drawText(line, { x: textX, y, size: fit(regular, line, 7, textW), font: regular });
+    }
+    page.drawText(l.code, { x: textX, y: top - h + pad + mm(0.5), size: fit(mono, l.code, 9, textW), font: mono });
+  });
+  return doc.save();
+}
+
 /** One shipping label per box: box QR, "Box n of N", order, from / to, and every piece serial inside. */
 export async function boxLabelPdf(labels: BoxLabel[], layout: SheetLayout = BOX_100x150): Promise<Uint8Array> {
   if (!labels.length) throw new Error('Cannot print: no boxes');

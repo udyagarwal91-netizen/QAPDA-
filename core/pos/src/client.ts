@@ -11,7 +11,7 @@ async function call<T>(c: RpcClient, schema: string, fn: string, args: Record<st
 export type PayMethod = 'cash' | 'upi' | 'card';
 export type RingUp =
   | { ok: false; reason: string }
-  | { ok: true; serial: string; id: string; code: string; label: string; hsn: string; gst_bps: number; price_paise: Paise };
+  | { ok: true; kind: 'piece' | 'own'; serial: string; id: string; code: string; label: string; hsn: string; gst_bps: number; price_paise: Paise; stock?: number };
 export interface GatewayPayment { id: string; amount_paise: Paise; method: 'upi' | 'card'; gateway: 'mock' | 'razorpay'; gateway_order_id: string; test_mode: boolean }
 export interface SaleResult { sale: string; status: 'completed' | 'awaiting_payment'; total_paise: Paise; payment?: GatewayPayment }
 export interface ReturnResult { return: string; credit_note_no: string; amount_paise: Paise }
@@ -22,6 +22,9 @@ export const createSale = (c: RpcClient, shopId: string, pieces: string[], metho
 export const cancelSale = (c: RpcClient, saleId: string) => call<void>(c, 'pos', 'cancel_sale', { sale: saleId });
 export const returnPieces = (c: RpcClient, saleId: string, pieces: string[], reason?: string) =>
   call<ReturnResult>(c, 'pos', 'return_pieces', { sale: saleId, pieces, reason: reason || null });
+/** Return whole bill lines (a brand piece, or all of an own item's quantity): stock back, credit note, cash refund. */
+export const returnLines = (c: RpcClient, saleId: string, lineIds: string[], reason?: string) =>
+  call<ReturnResult>(c, 'pos', 'return_lines', { sale: saleId, line_ids: lineIds, reason: reason || null });
 /** Test gateway only (QA): play "customer paid" or "payment failed". Refused once the live gateway is on. */
 export const testPaymentDecision = (c: RpcClient, paymentId: string, paid: boolean) =>
   call<void>(c, 'payments', 'test_decide', { payment: paymentId, paid });

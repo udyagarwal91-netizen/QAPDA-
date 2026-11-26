@@ -19,6 +19,7 @@ out = ["begin;",
   "delete from pos.returns; delete from pos.sale_lines; delete from pos.sales; delete from pos.customers; delete from pos.number_series; delete from payments.payments;",
   "delete from orders.discrepancies; delete from orders.packed_boxes; delete from inventory.scan_events; delete from inventory.pieces; delete from inventory.boxes;",
   "delete from orders.line_skus; delete from orders.order_lines; delete from orders.sub_orders; delete from orders.b2b_orders;",
+  "delete from catalog.own_stock_moves; delete from catalog.own_items;",
   "delete from catalog.images; delete from catalog.selling_units; delete from catalog.skus; delete from catalog.products; delete from identity.invitations; delete from identity.memberships;",
   "delete from identity.kyc_applications; delete from identity.organisations; update config.feature_switches set enabled = false;"]
 for f in sorted(glob.glob("db/tests/checks*.sql")):

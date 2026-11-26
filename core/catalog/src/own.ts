@@ -1,0 +1,48 @@
+/**
+ * The shop's own products (PRD 19.4; migration 0018). The shop sets its own price; QAPDA's prices apply only to brand goods.
+ * Checks here mirror the database's (catalog.save_own_item) so the form can explain a problem before saving.
+ */
+import type { RpcClient } from '../../auth/src/index';
+import type { Paise } from '../../ledger/src/index';
+
+export const OWN_GST_RATES = [0, 500, 1200, 1800, 2800] as const;
+export interface OwnItemInput {
+  name: string; colour?: string; size?: string; hsn: string; gst_bps: number;
+  price_paise: Paise; mrp_paise?: Paise | null; code?: string; stock?: number; active?: boolean;
+}
+export interface OwnItem { id: string; code: string; colour: string | null; size: string | null; price_paise: Paise; mrp_paise: Paise | null; stock: number; active: boolean;
+  products: { name: string; hsn: string; gst_bps: number } }
+
+/** Rupees typed by a person → paise. "99", "99.5", "1,299.00" → 9900, 9950, 129900; anything else → null. */
+export function rupeesToPaise(text: string): Paise | null {
+  const t = text.replace(/[,\s₹]/g, '');
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(t)) return null;
+  const [r, p = ''] = t.split('.');
+  return Number(r) * 100 + Number(p.padEnd(2, '0'));
+}
+
+/** Problems with an own item, in plain words (empty = fine). */
+export function ownItemProblems(i: OwnItemInput): string[] {
+  const out: string[] = [];
+  const name = i.name.trim();
+  if (name.length < 2 || name.length > 80) out.push('Give the product a name (2–80 letters)');
+  if (!/^\d{4,8}$/.test(i.hsn.trim())) out.push('HSN code is 4 to 8 digits (on your purchase bill)');
+  if (!(OWN_GST_RATES as readonly number[]).includes(i.gst_bps)) out.push('Choose GST: 0%, 5%, 12%, 18% or 28%');
+  if (!Number.isInteger(i.price_paise) || i.price_paise <= 0) out.push('Enter your selling price');
+  if (i.mrp_paise != null && i.price_paise > i.mrp_paise) out.push('Selling price cannot be more than the MRP');
+  const code = (i.code ?? '').toUpperCase().replace(/\s/g, '');
+  if (code && !/^[A-Z0-9-]{4,32}$/.test(code)) out.push('Barcode can have letters, digits and dashes (4–32)');
+  if (i.stock != null && (!Number.isInteger(i.stock) || i.stock < 0)) out.push('Opening stock must be a whole number');
+  return out;
+}
+
+async function call<T>(c: RpcClient, fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await c.schema('catalog').rpc(fn, args);
+  if (error) throw new Error(error.message.replace(/^(ERROR:\s*)?(P0001:\s*)?/, ''));
+  return data as T;
+}
+export const saveOwnItem = (c: RpcClient, shopId: string, itemId: string | null, item: OwnItemInput) =>
+  call<string>(c, 'save_own_item', { shop: shopId, item_id: itemId, details: item });
+export const adjustOwnStock = (c: RpcClient, shopId: string, itemId: string, change: number, reason?: string) =>
+  call<number>(c, 'adjust_own_stock', { shop: shopId, item: itemId, change, reason: reason ?? null });
+export const OWN_PRODUCTS_SWITCH = 'pos.own_products';

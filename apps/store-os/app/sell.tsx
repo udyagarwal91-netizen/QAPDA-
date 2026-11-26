@@ -14,7 +14,7 @@ import { loadSession, type ShopSession } from '../src/session';
 import { rpc } from '../src/supabase';
 import { Brand, Button, Card, Field, Notice, P, Screen } from '../src/ui';
 
-type Line = Extract<RingUp, { ok: true }>;
+type Line = Extract<RingUp, { ok: true }> & { qty: number };
 
 export default function Sell() {
   const [s, setS] = useState<ShopSession | null | undefined>(undefined);
@@ -33,18 +33,29 @@ export default function Sell() {
     return <Screen><Brand subtitle="Sell" /><Card title="Not open"><P muted>The POS is not open for you yet.</P></Card>
       <Button title="Back" variant="ghost" onPress={() => router.replace('/')} /></Screen>;
   }
-  const total = lines.reduce((a, l) => a + l.price_paise, 0);
+  const total = lines.reduce((a, l) => a + l.price_paise * l.qty, 0);
+  const count = lines.reduce((a, l) => a + l.qty, 0);
   const fail = (e: unknown) => setMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Something went wrong' });
 
   async function onScan(text: string) {
     setMsg(null);
-    const code = parseScan(text);
-    if (!code || code.type !== 'piece') { setMsg({ tone: 'danger', text: 'Scan the QR sticker on the piece.' }); return; }
-    if (lines.some((l) => l.serial === code.serial)) { setMsg({ tone: 'warning', text: `${code.serial} is already in this bill.` }); return; }
+    const parsed = parseScan(text);
+    if (parsed?.type === 'box') { setMsg({ tone: 'danger', text: 'That is a box label. Scan the piece.' }); return; }
+    // A brand piece (QR sticker) or one of the shop's own products (its label code or barcode).
+    const code = parsed?.serial ?? text.trim().toUpperCase().replace(/\s/g, '');
+    if (!code) return;
+    const same = lines.find((l) => l.serial === code || l.code === code);
+    if (same?.kind === 'piece') { setMsg({ tone: 'warning', text: `${code} is already in this bill.` }); return; }
+    if (same && same.kind === 'own') {
+      if (same.qty >= (same.stock ?? 0)) { setMsg({ tone: 'danger', text: `${same.label}: only ${same.stock} in stock` }); return; }
+      setLines((ls) => ls.map((l) => (l === same ? { ...l, qty: l.qty + 1 } : l)));
+      setMsg({ tone: 'success', text: `${same.label} × ${same.qty + 1}` });
+      return;
+    }
     try {
-      const r = await ringUp(rpc(), shop!.org_id, code.serial);
+      const r = await ringUp(rpc(), shop!.org_id, code);
       if (!r.ok) { setMsg({ tone: 'danger', text: r.reason }); return; }
-      setLines((ls) => [...ls, r]);
+      setLines((ls) => [...ls, { ...r, qty: 1 }]);
       setMsg({ tone: 'success', text: `${r.label} — ${formatINR(r.price_paise)}` });
     } catch (e) { fail(e); }
   }
@@ -53,7 +64,7 @@ export default function Sell() {
     if (method === 'cash' && Platform.OS === 'web' && !window.confirm(`Collect ${formatINR(total)} in cash?`)) return;
     setBusy(true); setMsg(null);
     try {
-      const r = await createSale(rpc(), shop!.org_id, lines.map((l) => l.serial), method, phone.trim() || undefined);
+      const r = await createSale(rpc(), shop!.org_id, lines.flatMap((l) => Array<string>(l.qty).fill(l.serial)), method, phone.trim() || undefined);
       if (r.status === 'completed') router.replace(`/invoice/${r.sale}`);
       else setWaiting(r);
     } catch (e) { fail(e); } finally { setBusy(false); }
@@ -102,16 +113,17 @@ export default function Sell() {
     <Screen>
       <Brand subtitle="Sell" />
       <Card title="Scan each piece">
-        <P muted>Every brand piece sold must be scanned. Prices are QAPDA's and cannot be changed.</P>
-        <Scanner label="Piece code" onScan={(t) => void onScan(t)} />
+        <P muted>Every brand piece sold must be scanned; its price is QAPDA's and cannot be changed. Your own products ring up at your price.</P>
+        <Scanner label="Piece or product code" onScan={(t) => void onScan(t)} />
       </Card>
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
-      <Card title={lines.length ? `Bill — ${lines.length} piece${lines.length > 1 ? 's' : ''}` : 'Bill is empty'}>
+      <Card title={count ? `Bill — ${count} piece${count > 1 ? 's' : ''}` : 'Bill is empty'}>
         {lines.map((l) => (
           <View key={l.serial} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <View style={{ flex: 1 }}><P>{l.label}</P><P muted size={13}>{l.serial}</P></View>
-            <P bold>{formatINR(l.price_paise)}</P>
-            <View style={{ width: 92 }}><Button title="Remove" variant="ghost" onPress={() => setLines((ls) => ls.filter((x) => x.serial !== l.serial))} /></View>
+            <View style={{ flex: 1 }}><P>{l.label}{l.qty > 1 ? ` × ${l.qty}` : ''}</P><P muted size={13}>{l.kind === 'own' ? `Your product · ${l.code}` : l.serial}</P></View>
+            <P bold>{formatINR(l.price_paise * l.qty)}</P>
+            <View style={{ width: 92 }}><Button title={l.qty > 1 ? 'Less' : 'Remove'} variant="ghost"
+              onPress={() => setLines((ls) => ls.flatMap((x) => (x !== l ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : [])))} /></View>
           </View>
         ))}
         {lines.length ? <P size={26} bold>Total {formatINR(total)}</P> : null}
