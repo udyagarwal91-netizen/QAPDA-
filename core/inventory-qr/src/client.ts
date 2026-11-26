@@ -15,3 +15,14 @@ export async function issueStickers(c: RpcClient, skuId: string, count: number):
   return serials;
 }
 export const voidPiece = (c: RpcClient, serial: string, reason: string) => call<void>(c, 'void_piece', { piece: serial, reason });
+
+// Shop stock and stock count (migration 0019).
+export interface ShelfPiece { serial: string; status: string; received_at: string; brand: string;
+  sku: { id: string; code: string; product: string; colour: string | null; size: string; mrp_paise: number } }
+export type AuditScan = { ok: false; reason: string; found: number } | { ok: true; serial: string; found: number; in_stock: number; sku: ShelfPiece['sku'] };
+export const shopStock = (c: RpcClient, shopId: string) => call<ShelfPiece[]>(c, 'shop_stock', { shop: shopId });
+export const startAudit = (c: RpcClient, shopId: string) => call<string>(c, 'start_audit', { shop: shopId });
+export const auditScan = (c: RpcClient, auditId: string, piece: string) => call<AuditScan>(c, 'audit_scan', { audit: auditId, piece });
+export const auditMissing = (c: RpcClient, auditId: string) => call<Array<{ serial: string; sku: ShelfPiece['sku'] }>>(c, 'audit_missing', { audit: auditId });
+export const finishAudit = (c: RpcClient, auditId: string) => call<{ in_stock: number; found: number; missing: string[] }>(c, 'finish_audit', { audit: auditId });
+export const abandonAudit = (c: RpcClient, auditId: string) => call<void>(c, 'abandon_audit', { audit: auditId });
