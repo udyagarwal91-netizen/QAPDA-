@@ -7,3 +7,4 @@ export * from './scan-queue';
 export * from './receive';
 export * from './return-box';
 export * from './switches';
+export * from './client';

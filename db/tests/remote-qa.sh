@@ -16,6 +16,7 @@ out = ["begin;",
   "delete from config.feature_switches where org_id is not null; delete from franchise.fee_claims; delete from config.settings;",
   "alter table ledger.journal_lines disable trigger lines_no_change; alter table ledger.journal_entries disable trigger entries_no_change; delete from ledger.journal_lines; delete from ledger.journal_entries; delete from ledger.accounts; alter table ledger.journal_lines enable trigger lines_no_change; alter table ledger.journal_entries enable trigger entries_no_change;",
   "delete from franchise.fee_tiers where fee_paise not in (1000000, 2000000, 5000000, 10000000); update franchise.fee_tiers set retired_at = null, retired_by = null;",
+  "delete from orders.packed_boxes; delete from inventory.scan_events; delete from inventory.pieces; delete from inventory.boxes;",
   "delete from orders.line_skus; delete from orders.order_lines; delete from orders.sub_orders; delete from orders.b2b_orders;",
   "delete from catalog.images; delete from catalog.selling_units; delete from catalog.skus; delete from catalog.products; delete from identity.invitations; delete from identity.memberships;",
   "delete from identity.kyc_applications; delete from identity.organisations; update config.feature_switches set enabled = false;"]

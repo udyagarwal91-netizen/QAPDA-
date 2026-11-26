@@ -114,3 +114,8 @@ export const cancelMyOrder = (c: RpcClient, orderId: string, reason: string) => 
 export const cancelSubOrder = (c: RpcClient, subId: string, reason: string) => call<void>(c, 'orders', 'cancel_sub_order', { sub: subId, reason });
 export const startPacking = (c: RpcClient, subId: string) => call<void>(c, 'orders', 'start_packing', { sub: subId });
 export const ORDER_SWITCHES = { cart: 'orders.b2b_cart' } as const;
+
+// Packing station (migration 0015).
+export const sealBox = (c: RpcClient, subId: string, lineId: string, boxSerial: string, serials: string[]) =>
+  call<number>(c, 'orders', 'seal_box', { sub: subId, line: lineId, box: boxSerial, serials });
+export const dispatchSubOrder = (c: RpcClient, subId: string) => call<void>(c, 'orders', 'dispatch_sub_order', { sub: subId });

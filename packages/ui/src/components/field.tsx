@@ -2,9 +2,10 @@
 import { cloneElement, isValidElement, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { cn } from '../cn';
 
-export function Input({ className, ...props }: ComponentProps<'input'>) {
+export function Input({ className, ref, ...props }: ComponentProps<'input'>) {
   return (
     <input
+      ref={ref}
       className={cn(
         'h-11 w-full rounded-md border border-border bg-card px-3 text-base outline-none placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-60',
         className,

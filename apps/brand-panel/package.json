@@ -9,17 +9,19 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@qapda/supabase": "workspace:*",
-    "@qapda/ui": "workspace:*",
-    "next": "16.4.5",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
     "@qapda/auth": "workspace:*",
     "@qapda/auth-ui": "workspace:*",
     "@qapda/catalog": "workspace:*",
+    "@qapda/inventory-qr": "workspace:*",
     "@qapda/ledger": "workspace:*",
-    "server-only": "0.0.1",
-    "@qapda/orders": "workspace:*"
+    "@qapda/orders": "workspace:*",
+    "@qapda/supabase": "workspace:*",
+    "@qapda/ui": "workspace:*",
+    "jsqr": "1.4.0",
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.4",

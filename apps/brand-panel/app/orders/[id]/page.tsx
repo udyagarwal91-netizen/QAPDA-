@@ -66,6 +66,10 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           </CardContent>
         </Card>
         {sub.status === 'placed' && (ctx.brand.role === 'brand_owner' || ctx.brand.role === 'packing') && <StartPacking subId={sub.id} />}
+        {sub.status === 'packing' && (ctx.brand.role === 'brand_owner' || ctx.brand.role === 'packing') && (
+          <div><a href={`/orders/${sub.id}/pack`} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Open the packing station</a></div>
+        )}
+        {sub.status === 'dispatched' && <p className="text-success">Dispatched. The shop receives it by scanning each box label.</p>}
       </div>
     </BrandShell>
   );

@@ -12,7 +12,7 @@ export function StartPacking({ subId }: { subId: string }) {
     <div className="flex flex-col gap-2">
       <div><Button disabled={busy} onClick={async () => {
         setBusy(true); setErr(null);
-        try { await startPacking(rpc(browserSupabase()), subId); window.location.reload(); }
+        try { await startPacking(rpc(browserSupabase()), subId); window.location.assign(`/orders/${subId}/pack`); }
         catch (e) { setErr(e instanceof Error ? e.message : 'Something went wrong'); setBusy(false); }
       }}>Start packing</Button></div>
       <p className="text-sm text-muted-foreground">Once packing starts, the shop can no longer cancel; only QAPDA can.</p>

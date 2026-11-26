@@ -5,7 +5,12 @@
  * 15 crore pieces each); the check character catches every single-character typo
  * when a serial is typed in by hand from a damaged sticker.
  */
-import { randomInt } from 'node:crypto';
+/** Secure random whole number in [0, max). Works in Node and in browsers (Web Crypto). 32 divides 2^32, so no bias. */
+function randomInt(max: number): number {
+  const a = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(a);
+  return a[0]! % max;
+}
 
 export const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const BASE = ALPHABET.length; // 32
