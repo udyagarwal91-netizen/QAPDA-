@@ -53,7 +53,7 @@ export default function Orders() {
       {placed ? <Notice tone="success">Order placed. Each brand packs its part and ships it to you.</Notice> : null}
       {err && <Notice tone="danger">{err}</Notice>}
       {orders === null ? <Card><P muted>Loading…</P></Card> : orders.length === 0 ? <Card><P muted>No orders yet.</P></Card> : orders.map((o) => (
-        <Card key={o.id} title={`${o.kind === 'refill' ? 'Refill' : 'First order'} · ${formatINR(o.total_mrp_paise)} at MRP${o.pay_paise ? ` (paid ${formatINR(o.pay_paise)})` : ''} · ${new Date(o.placed_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}`}>
+        <Card key={o.id} title={`${o.kind === 'refill' ? 'Refill' : o.kind === 'replace' ? 'Replacement' : 'First order'} · ${formatINR(o.total_mrp_paise)} at MRP${o.pay_paise ? ` (paid ${formatINR(o.pay_paise)})` : ''} · ${new Date(o.placed_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}`}>
           {o.status === 'cancelled' ? <Notice tone="danger">Cancelled{o.cancel_reason ? `: ${o.cancel_reason}` : ''}</Notice> : null}
           {o.sub_orders.map((s) => {
             const mine = boxes.filter((b) => b.sub_order_id === s.id);

@@ -150,6 +150,7 @@ export const PROBLEM_LABEL: Record<string, string> = {
   missing_pieces: 'Pieces missing from a box',
   boxes_not_received: 'Boxes not received',
   wrong_shop: 'Box scanned at the wrong shop (possible misdelivery)',
+  return_missing: 'Pieces missing from a return box',
 };
 
 // Refill (migration 0020): any product, total at MRP within the free limit; pay by gateway or balance.
@@ -183,3 +184,21 @@ export function refillCheck(total: Paise, free: Paise): { ok: boolean; message: 
   return { ok: true, message: 'Ready to order' };
 }
 export const REFILL_SWITCH = 'orders.refill';
+
+// Returns to the brand (migration 0021): Replace (credit, no money) or Refund on exit (half MRP from the fee).
+export type ReturnPurpose = 'replace' | 'exit';
+export type ReturnCheck = { ok: false; reason: string } | { ok: true; serial: string; brand_id: string; brand: string;
+  sku: { id: string; code: string; product: string; colour: string | null; size: string; mrp_paise: Paise } };
+export interface PackedReturn { return: string; box: string; brand: string; pieces: number; mrp_paise: Paise }
+export const checkReturnPiece = (c: RpcClient, shopId: string, piece: string) => call<ReturnCheck>(c, 'orders', 'check_return_piece', { shop: shopId, piece });
+export const packReturns = (c: RpcClient, shopId: string, pieces: string[], purpose: ReturnPurpose) =>
+  call<PackedReturn[]>(c, 'orders', 'pack_returns', { shop: shopId, pieces, why: purpose });
+export const cancelReturn = (c: RpcClient, returnId: string) => call<void>(c, 'orders', 'cancel_return', { ret: returnId });
+export const sendReturn = (c: RpcClient, returnId: string) => call<void>(c, 'orders', 'send_return', { ret: returnId });
+export const inspectReturn = (c: RpcClient, returnId: string, found: string[]) =>
+  call<{ found: string[]; missing: string[]; found_mrp: Paise; refund_paise: Paise; purpose: ReturnPurpose }>(c, 'orders', 'inspect_return', { ret: returnId, found_pieces: found });
+export const replaceCredit = (c: RpcClient, shopId: string) => call<Paise>(c, 'orders', 'replace_credit', { shop: shopId });
+export const placeReplace = (c: RpcClient, shopId: string, lines: CartLine[]) =>
+  call<string>(c, 'orders', 'place_replace', { franchisee: shopId, lines: lines.map((l) => ({ unit_id: l.unit.id, boxes: l.boxes, contents: l.contents })) });
+export const RETURN_PURPOSE_LABEL: Record<ReturnPurpose, string> = { replace: 'Replace (swap for faster sellers)', exit: 'Refund (leaving QAPDA)' };
+export const RETURNS_SWITCH = 'orders.returns';

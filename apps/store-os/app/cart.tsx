@@ -7,7 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, View } from 'react-native';
 import { formatINR } from '@qapda/ledger';
-import { cartTotal, cancelMyOrder, firstOrderCheck, placeFirstOrder, placeRefill, refillCheck, refillPay, refillPrices, refillRoom,
+import { cartTotal, cancelMyOrder, firstOrderCheck, placeFirstOrder, placeRefill, placeReplace, refillCheck, refillPay, refillPrices, refillRoom, replaceCredit,
   type RefillMethod, type RefillPrice, type RefillResult, type RefillRoom } from '@qapda/orders';
 import { testPaymentDecision } from '@qapda/pos';
 import { clearCart, readCart, writeCart, type StoredLine } from '../src/cart';
@@ -22,6 +22,7 @@ export default function Cart() {
   const [room, setRoom] = useState<RefillRoom | null>(null);
   const [prices, setPrices] = useState<Record<string, RefillPrice>>({});
   const [waiting, setWaiting] = useState<RefillResult | null>(null);
+  const [credit, setCredit] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useFocusEffect(useCallback(() => {
@@ -31,6 +32,7 @@ export default function Cart() {
         setS(x);
         if (x?.shop && x.hasOrder && x.refillOn) {
           void refillRoom(rpc(), x.shop.org_id).then(setRoom).catch(() => setRoom(null));
+          if (x.returnsOn) void replaceCredit(rpc(), x.shop.org_id).then(setCredit).catch(() => setCredit(0));
           const skus = [...new Set(ls.flatMap((l) => l.contents.map((c) => c.sku_id)))];
           if (skus.length) void refillPrices(rpc(), x.shop.org_id, skus).then(setPrices).catch(() => setPrices({}));
         }
@@ -66,6 +68,12 @@ export default function Cart() {
       await clearCart();
       if (r.status === 'placed') router.replace('/orders?placed=1'); else setWaiting(r);
     } catch (e) { fail(e); } finally { setBusy(false); }
+  }
+  async function replace() {
+    if (!s?.shop) return;
+    setBusy(true); setErr(null);
+    try { await placeReplace(rpc(), s.shop.org_id, cartLines()); await clearCart(); router.replace('/orders?placed=1'); }
+    catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function decide(paid: boolean) {
     if (!waiting?.payment) return;
@@ -137,6 +145,8 @@ export default function Cart() {
         <>
           <Button title={pay != null ? `Pay ${formatINR(pay)} by UPI` : 'Pay by UPI'} busy={busy} disabled={!check.ok || !lines.length} onPress={() => void order('upi')} />
           <Button title="Pay by card" variant="outline" disabled={busy || !check.ok || !lines.length} onPress={() => void order('card')} />
+          {credit > 0 ? <Button title={total <= credit ? `Order as replacement — no payment (credit ${formatINR(credit)})` : `Replace credit ${formatINR(credit)} — reduce the cart to use it`}
+            variant="outline" disabled={busy || total > credit || !check.ok} onPress={() => void replace()} /> : null}
           {room && pay != null && room.balance_paise >= pay
             ? <Button title={`Pay from my QAPDA balance (${formatINR(room.balance_paise)})`} variant="outline" disabled={busy || !check.ok} onPress={() => void order('balance')} /> : null}
         </>
