@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { rpc } from '@qapda/auth-ui';
 import { boxLabelPdf, checkBox, newSerial, parseScan, printedSerial } from '@qapda/inventory-qr';
 import { dispatchSubOrder, sealBox } from '@qapda/orders';
@@ -15,7 +15,9 @@ export function PackingStation({ subId, brandName, shopName, shopAddress, totalB
   subId: string; brandName: string; shopName: string; shopAddress: string | null; totalBoxes: number; lines: PackLine[] }) {
   const [lines, setLines] = useState(initial);
   const [lineId, setLineId] = useState(initial.find((l) => (l.packed ?? 0) < l.boxes)?.id ?? initial[0]?.id ?? '');
-  const [box, setBox] = useState(() => newSerial());
+  // The box label serial is made only in the browser (never during server rendering), once per box.
+  const [box, setBox] = useState('');
+  useEffect(() => { setBox(newSerial()); }, []);
   const [scanned, setScanned] = useState<Scanned[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
@@ -26,7 +28,7 @@ export function PackingStation({ subId, brandName, shopName, shopAddress, totalB
   const required = useMemo(() => Object.fromEntries((line?.contents ?? []).map((c) => [c.code, c.qty])), [line]);
   const result = checkBox(required, scanned.filter((s) => !s.problem).map(({ serial, sku }) => ({ serial, sku })));
   const problems = scanned.filter((s) => s.problem);
-  const ready = result.ok && problems.length === 0 && scanned.length > 0;
+  const ready = !!box && result.ok && problems.length === 0 && scanned.length > 0;
 
   async function onScan(text: string) {
     setMsg(null);
@@ -81,7 +83,7 @@ export function PackingStation({ subId, brandName, shopName, shopAddress, totalB
       {!allPacked && line && (line.packed ?? 0) < line.boxes && (
         <Card>
           <CardHeader>
-            <CardTitle>Box {packedTotal + 1} — label <span className="font-mono">{printedSerial(box)}</span></CardTitle>
+            <CardTitle>Box {packedTotal + 1} — label <span className="font-mono">{box ? printedSerial(box) : '…'}</span></CardTitle>
             <CardDescription>Scan each piece’s sticker. The box must hold exactly: {line.contents.map((c) => `${c.code} × ${c.qty}`).join(', ')}.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
