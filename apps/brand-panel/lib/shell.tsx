@@ -16,7 +16,7 @@ const SCREENS: Array<{ screen: BrandScreen; label: string; href: string; comingI
   { screen: 'orders', label: 'Orders', href: '/orders' },
   { screen: 'packing', label: 'Packing station', href: '/orders?packing=1' },
   { screen: 'stock', label: 'Consignment stock', href: '/stock', comingIn: 'Later' },
-  { screen: 'settlements', label: 'Settlements', href: '/settlements', comingIn: 'Later' },
+  { screen: 'settlements', label: 'Settlements', href: '/settlements' },
   { screen: 'returns', label: 'Returns', href: '/returns' },
   { screen: 'sessions', label: 'My account', href: '/account' },
 ];

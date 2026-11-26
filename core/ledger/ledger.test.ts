@@ -85,6 +85,15 @@ describe("Param's franchisee model — the four steps", () => {
     expect(balances([feeRefund({ ...base(), franchiseeId: 'F1', returnedMrp: rupees(5000), feeHeld: rupees(10000) })]).get('franchisee_payable:F1')).toBe(rupees(2500));
   });
 
+  it('a first-stock piece passing day 30 is paid to the brand out of the fee', () => {
+    const b = balances([
+      franchiseeFeePaid({ ...base(), franchiseeId: 'F1', amount: rupees(10000) }),
+      pieceDay30Close({ ...base(), brandId: 'B1', franchiseeId: 'F1', brandRate: PIECE.brandRate, paidFrom: 'fee' }),
+    ]);
+    expect(b.get('franchisee_fee_held:F1')).toBe(rupees(9900));
+    expect(b.get('brand_payable:B1')).toBe(rupees(100));
+  });
+
   it('a refilled piece nets the brand cost to zero once it passes day 30', () => {
     const b = balances([
       refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 1 }], paidFrom: 'payment' }),

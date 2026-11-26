@@ -29,11 +29,12 @@ export function franchiseeFeePaid(b: Base & { franchiseeId: string; amount: Pais
 
 /**
  * A piece passes day 30 at the retailer without being returned: the brand is owed its full rate.
- * For first-stock pieces this is paid out of the fee; for refilled pieces, out of the refill payment.
+ * For first-stock pieces (and their replacements) this is paid out of the fee (PRD 17.1: "brands are paid for it out of
+ * the fee"); for refilled pieces, out of the refill payment already made (stock clearing).
  */
-export function pieceDay30Close(b: Base & { brandId: string; franchiseeId: string; brandRate: Paise }): JournalEntry {
+export function pieceDay30Close(b: Base & { brandId: string; franchiseeId: string; brandRate: Paise; paidFrom?: 'refill' | 'fee' }): JournalEntry {
   return entry({ ...b, kind: 'piece_day30_close' }, [
-    [O('stock_clearing', b.franchiseeId), 'debit', b.brandRate],
+    [O(b.paidFrom === 'fee' ? 'franchisee_fee_held' : 'stock_clearing', b.franchiseeId), 'debit', b.brandRate],
     [O('brand_payable', b.brandId), 'credit', b.brandRate],
   ]);
 }

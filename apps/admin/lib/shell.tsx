@@ -17,7 +17,7 @@ const NAV: NavItem[] = [
   { label: 'Orders & discrepancies', href: '/orders' },
   { label: 'Payments', href: '/payments' },
   { label: 'Stock age', href: '/stock-age', comingIn: 'Later' },
-  { label: 'Settlement runs', href: '/settlements', comingIn: 'Later' },
+  { label: 'Settlement runs', href: '/settlements' },
   { label: 'Audit log', href: '/audit', comingIn: 'Later' },
   { label: 'My account', href: '/account' },
 ];

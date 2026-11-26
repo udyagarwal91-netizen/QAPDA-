@@ -1,0 +1,55 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { rpc } from '@qapda/auth-ui';
+import { formatINR, markPaid, recoverDue, runDay30, runWeek } from '@qapda/ledger';
+import { browserSupabase } from '@qapda/supabase';
+import { Button, Input, Notice } from '@qapda/ui';
+
+function useAct() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const act = async (f: () => Promise<string>) => {
+    setBusy(true); setMsg(null);
+    try { setMsg({ tone: 'success', text: await f() }); router.refresh(); }
+    catch (e) { setMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Something went wrong' }); } finally { setBusy(false); }
+  };
+  return { busy, msg, act };
+}
+
+export function RunButtons() {
+  const { busy, msg, act } = useAct();
+  const c = () => rpc(browserSupabase());
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={busy} onClick={() => void act(async () => { const r = await runDay30(c()); return `Day-30 close: ${r.pieces} piece(s), brands owed ${formatINR(r.brand_paise)}.`; })}>Run day-30 close now</Button>
+        <Button disabled={busy} onClick={() => { if (window.confirm('Make this week\'s statements from balances up to now?')) void act(async () => { await runWeek(c()); return 'Statements made.'; }); }}>Run weekly settlement</Button>
+      </div>
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+    </div>
+  );
+}
+
+export function PayoutAction({ id }: { id: string }) {
+  const { busy, msg, act } = useAct();
+  const [ref, setRef] = useState('');
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Input aria-label="Bank reference (UTR)" placeholder="Bank reference (UTR)" value={ref} onChange={(e) => setRef(e.target.value)} className="h-9 w-48" />
+      <Button size="sm" disabled={busy || !ref.trim()} onClick={() => void act(async () => { await markPaid(rpc(browserSupabase()), id, ref); return 'Recorded as paid.'; })}>Mark paid</Button>
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+    </div>
+  );
+}
+
+export function RecoverAction({ id }: { id: string }) {
+  const { busy, msg, act } = useAct();
+  return (
+    <div className="flex items-center gap-2">
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(async () => `Recovered ${formatINR(await recoverDue(rpc(browserSupabase()), id))} from the fee.`)}>Recover from fee</Button>
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+    </div>
+  );
+}

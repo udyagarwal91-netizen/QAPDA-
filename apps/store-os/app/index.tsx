@@ -66,6 +66,7 @@ export default function Home() {
                 {s.posOn ? <Button title="Today's sales" variant="outline" onPress={() => router.push('/sales')} /> : null}
                 {s.stockOn ? <Button title="Stock" variant="outline" onPress={() => router.push('/stock')} /> : null}
                 {s.returnsOn ? <Button title="Send goods back (replace / refund)" variant="outline" onPress={() => router.push('/returns')} /> : null}
+                {s.settleOn ? <Button title="My money" variant="outline" onPress={() => router.push('/money')} /> : null}
                 {s.ownOn ? <Button title="My products" variant="outline" onPress={() => router.push('/products')} /> : null}
                 {s.receiveOn ? <Button title="Receive goods (scan box)" variant={s.posOn ? 'outline' : 'primary'} onPress={() => router.push('/receive')} /> : null}
                 <Button title="My orders" variant={s.receiveOn ? 'outline' : 'primary'} onPress={() => router.push('/orders')} />
