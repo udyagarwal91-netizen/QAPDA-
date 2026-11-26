@@ -5,7 +5,7 @@ import { ORDER_SWITCHES } from '@qapda/orders';
 import { serverSupabase } from '@qapda/supabase/server';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@qapda/ui';
 import { BrandShell, brandContext, screenOn, SwitchedOff } from '../../../lib/shell';
-import { ORDER_STATUS } from '../page';
+import { ORDER_STATUS } from '../../../lib/order-status';
 import { StartPacking } from './start-packing';
 
 export const dynamic = 'force-dynamic';

@@ -4,15 +4,12 @@ import { formatINR } from '@qapda/ledger';
 import { ORDER_SWITCHES } from '@qapda/orders';
 import { serverSupabase } from '@qapda/supabase/server';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@qapda/ui';
+import { ORDER_STATUS } from '../../lib/order-status';
 import { BrandShell, brandContext, screenOn, SwitchedOff } from '../../lib/shell';
 
 export const dynamic = 'force-dynamic';
 
 interface Sub { id: string; status: string; total_mrp_paise: number; total_brand_paise: number; pieces: number; created_at: string }
-export const ORDER_STATUS: Record<string, { label: string; tone: 'warning' | 'info' | 'success' | 'neutral' | 'danger' }> = {
-  placed: { label: 'To pack', tone: 'warning' }, packing: { label: 'Packing', tone: 'info' }, dispatched: { label: 'Dispatched', tone: 'success' },
-  received: { label: 'Received', tone: 'success' }, cancelled: { label: 'Cancelled', tone: 'danger' },
-};
 
 export default async function Orders() {
   const ctx = await brandContext('/orders');
