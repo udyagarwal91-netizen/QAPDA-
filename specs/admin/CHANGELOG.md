@@ -23,3 +23,6 @@
 
 ## 0.7.0 — 2026-11-27
 - Payments: reverse freight per return box. Orders: return-box problems listed with receiving problems.
+
+## 0.8.0 — 2026-11-27
+- Settlement runs: run day-30 close, run weekly settlement, statements per run, Mark paid (UTR), Recover from fee.

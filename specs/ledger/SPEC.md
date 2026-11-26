@@ -39,3 +39,8 @@ PRD Sections 17, 18, 20 and Architecture Section 7.
 ## Weekly settlement (`src/settlement.ts`)
 Positive balances paid out (second approval above threshold); a negative franchisee balance
 (e.g. reverse freight) is due in 3 days, then recovered from the fee. Refill needs a non-negative balance.
+
+## Built (27 Nov 2026) — settlement engine in the database (migration 0022, decision 0017)
+- Day 30 (daily, scheduler): pieces 30 days past receipt still with a shop → `piece_day30_close` per brand × shop.
+- Weekly: statements per brand and shop; payouts recorded with UTR (`payout`); dues paid via the gateway (`due_collected`)
+  or recovered from the fee after 3 days (`due_recovered_from_fee`); Refill blocked while overdue.

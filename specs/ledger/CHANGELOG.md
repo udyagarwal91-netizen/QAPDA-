@@ -17,3 +17,9 @@
 ## 2026-11-27 — returns (money code, review before merge)
 - `ledger.balance(org, kind)`; exit refund posts `fee_refund` (= core/ledger feeRefund, capped at the fee held);
   return boxes post `reverse_freight` (= reverseFreight) when QAPDA sets a charge.
+
+## 2026-11-27 — day-30 close and settlement (money code, review before merge)
+- `pieceDay30Close` takes `paidFrom` ('fee' for first stock and replacements, 'refill' for refills).
+- Migration 0022: `settle.run_day30` (daily job), `settle.run_week`, `mark_paid` (payout), `pay_due` / `due_paid`
+  (due_collected), `recover_due` (due_recovered_from_fee), `refill_blocked`, `my_balance`; `ledger.party_balances`.
+  core/ledger client. Decision 0017.

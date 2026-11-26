@@ -34,3 +34,6 @@
 ## 0.8.0 — 2026-11-27
 - Send goods back: Replace or Refund (exit), scan pieces (30-day and ownership checks), one box per brand, box label,
   mark sent, status and results; replace credit → "Order as replacement — no payment" in the cart. Decision 0016.
+
+## 0.9.0 — 2026-11-27
+- My money: balance with QAPDA, fee held, weekly statements, pay a due by UPI (test gateway), refill-blocked notice.

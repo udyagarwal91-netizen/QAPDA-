@@ -70,3 +70,10 @@ QAPDA Admin: https://qapda-admin.vercel.app with **90000 00001**.
     — no payment" → My orders: "Replacement · ₹2,396", waiting for the brand.
 33. Refund (exit): the brand finds 1 of 2 pieces → the shop is credited half of that piece's MRP from its fee; the missing
     piece is raised to QAPDA. Reverse freight set in Admin is debited per box (database tests).
+
+## Day 30 and weekly settlement (tested live 27 Nov 2026)
+34. Admin → Settlement runs → "Run day-30 close now" → "1 piece(s), brands owed ₹…" (the piece received 31 days ago).
+35. "Run weekly settlement" → the brand's payout appears → enter UTR → "Mark paid" → "Paid · UTR…".
+36. Brand Panel → Settlements: the statement shows "Paid · UTR…". Shop → My money: balance, fee held, statements.
+37. A shop that owes: "Pay ₹… by UPI" (test gateway) → paid; or after 3 days Admin "Recover from fee"; Refill is blocked
+    while it is overdue (database tests).

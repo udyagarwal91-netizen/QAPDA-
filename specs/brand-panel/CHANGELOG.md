@@ -22,3 +22,6 @@
 
 ## 0.7.0 — 2026-11-27
 - Returns: boxes on the way, "Box arrived — check it" (scan each piece; confirm; missing reported), checked list.
+
+## 0.8.0 — 2026-11-27
+- Settlements: amount owed now, weekly statements and their payout references.
