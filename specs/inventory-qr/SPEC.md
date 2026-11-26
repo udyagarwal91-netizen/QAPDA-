@@ -64,5 +64,15 @@ Implements PRD Section 16 (box and piece QR) and the 30-day window in Sections 1
 - `config.feature_switches` + `config.switch_on(key)`: all switches start off; a row for one organisation
   turns a feature on for a pilot. Only QAPDA (service role) can change them.
 
+## Database (migration 0015) — stickers and packing
+- `inventory.serial_valid` — the same check letter rule as `src/serial.ts`, in the database.
+- `inventory.issue_pieces(sku, serials)` — brand owner or packing role; MRP must be approved; 1–2000 per run; each serial once.
+  The browser makes the serials (`issueStickers`), the database checks and records them. `inventory.void_piece` voids a
+  reprinted or damaged sticker; a voided piece is refused everywhere.
+- `inventory.pack_box` — box contents must equal the order line exactly (missing, extra, wrong SKU, scanned twice, voided,
+  another brand's piece are refused); `unpack_boxes`, `dispatch_boxes`.
+- Brand Panel: Stickers screen (50 × 25 mm roll or A4) and packing station (phone camera or USB scanner; a piece held in
+  front of the camera counts once).
+
 ## Open questions
 See `docs/OPEN-QUESTIONS.md` #1 (sticker standard) and #2 (mixed return boxes); built on the defaults listed there.

@@ -12,3 +12,7 @@
 
 ## 0.4.0 — 2026-11-26
 - Orders: to pack (oldest first), ship-to, boxes to pack (exact contents), pick list, Start packing.
+
+## 0.5.0 — 2026-11-26
+- Stickers screen (roll 50 × 25 mm or A4 PDF, void a sticker), packing station (camera or scanner, exact-contents check,
+  seal + box label PDF, dispatch). Switches `inventory.qr_stickers`, `inventory.box_labels`.

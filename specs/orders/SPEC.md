@@ -47,4 +47,14 @@ and `franchise.fees` (tier, fee paid, limit) — all with `org_id` and row-level
   catalog functions (`lock_skus`, `take_stock`, `return_stock`) — the orders module never writes catalog tables.
 - Cancel: `orders.cancel_my_order` (shop, whole order, before packing); `orders.cancel_sub_order` (QAPDA, a brand's part,
   before dispatch). `orders.start_packing` (brand owner or packing). `orders.ship_to` (brand sees where to ship).
-- Not yet: packing station with piece and box QR, dispatch, receive by box, refill and upgrade orders.
+- Not yet (then): packing station with piece and box QR, dispatch, receive by box, refill and upgrade orders.
+
+## Built (26 Nov 2026) — packing and dispatch (migration 0015)
+- `orders.seal_box(sub_order, line, box_serial, piece_serials)` — the brand's packer seals one planned box: the pieces must
+  match that line's box contents exactly (checked by `inventory.pack_box`); returns the box number (n of N). Recorded in
+  `orders.packed_boxes` (one row per sealed box, row-level security: brand, the shop it is for, QAPDA). Switch `inventory.box_labels`.
+- `orders.dispatch_sub_order(sub_order)` — only when every planned box is sealed ("N box(es) still to pack" otherwise);
+  boxes and pieces become `dispatched`; the shop sees "On the way".
+- `orders.cancel_sub_order` now also unpacks sealed boxes (pieces go back to the brand's stock).
+- Not yet: receive by box in Store OS, refill and upgrade orders.
+

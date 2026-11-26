@@ -10,3 +10,8 @@
 ## 0.3.0 — 2026-11-26
 - Migration 0014: first B2B order (95%–105% of the limit), sub-orders per brand, locked prices and box contents, stock held
   at placement, cancellation (shop / QAPDA), start packing, ship-to. core/orders: cart and box checks. Decision 0010.
+
+## 0.4.0 — 2026-11-26
+- Migration 0015: seal a box against the order's exact contents (`orders.seal_box`, `orders.packed_boxes`), dispatch only
+  when all boxes are sealed (`orders.dispatch_sub_order`), cancelling a brand's part unpacks its boxes. core/orders: `sealBox`,
+  `dispatchSubOrder`.

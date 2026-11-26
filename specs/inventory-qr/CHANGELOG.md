@@ -13,3 +13,7 @@
 
 ## 0.1.0 — 2026-11-20
 - First version (Foundation phase). See SPEC.md.
+
+## 0.3.0 — 2026-11-26
+- Migration 0015: piece stickers recorded in the database (`issue_pieces`, `void_piece`, `serial_valid`), exact box packing
+  (`pack_box`), unpack and dispatch. Serials made with the browser's secure random. Client: `issueStickers`, `voidPiece`.
