@@ -86,7 +86,7 @@ export function Scanner({ onScan, label, startCamera = false }: { onScan: (text:
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={t.muted} value={text} onChangeText={setText}
           autoCapitalize="characters" autoCorrect={false} onSubmitEditing={submit} returnKeyType="done"
-          style={{ flex: 1, minHeight: 52, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 18, color: t.text, borderColor: t.border, backgroundColor: t.card, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined }} />
+          style={{ flex: 1, minWidth: 0, minHeight: 52, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 18, color: t.text, borderColor: t.border, backgroundColor: t.card, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined }} />
         <View style={{ width: 96 }}><Button title="Add" variant="outline" onPress={submit} /></View>
       </View>
       {err ? <P muted size={14}>{err}</P> : null}
