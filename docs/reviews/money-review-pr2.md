@@ -916,3 +916,80 @@ amounts are those of K1. This is pre-existing, and 0047 makes it smaller.
 - No migration was needed, so there is no 0048. No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam` or `review/money-pr2-0045`.
 
 Open for Param: K1 (should the fee stay reserved for Replace credit not yet spent?).
+
+## Review of 0048 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0048_due_capped_at_debt.sql`, `db/tests/checks_0048.sql`, or the 0038 it was ported from.
+Reviewed at PR head `9902654`, against `pay_due` / `recover_due` in 0037 and `recover_due` / `fee_free` in 0038, `due_paid`
+and `refill_blocked` (0022), `payments.capture` (0035/0036) and `run_week` (0043/0044). Decisions 0027, 0028 and 0034
+were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass).
+- `checks_0048.sql` **fails** with the 0037 `pay_due` and the 0038 `recover_due` put back ("The shop's balance has
+  changed…"), and passes with 0048.
+- Extra scenarios in rolled-back transactions on a throwaway local Postgres (all migrations + every check as fixtures),
+  plus one two-session race. Nothing was run against qapda-qa.
+
+### Verdict: **OK to merge.** No must-fix finding. 0048 needs no change. L1 (spec text) is fixed on this branch; L2–L4 are nits.
+
+### What is right (checked, no change needed)
+
+| Check | Result |
+|---|---|
+| The amount charged matches what is posted | `pay_due` starts the payment for `owed`. `capture` passes `p.amount_paise` to `due_paid`, which posts exactly that, and the gateway fee (0036) is booked on the same amount. On a ₹30 due where ₹20 is owed: payment ₹20, `due:` entry ₹20, balance ₹0, status `collected` (checks_0048 §3). |
+| A payment started before the debt shrank | ₹30 due, the shop starts paying ₹30, then a ₹25 sale arrives, then the capture. Posted ₹30 (what the gateway took), balance **+₹25**, status `collected`. The next run makes a **₹25 payout** and no due. Nothing is lost; the money comes back within a week. |
+| Recovery never takes reserved fee | `take = least(owed, fee_free)`. Fee held ₹16,755, reserved ₹10,540, free ₹6,215. A due of ₹6,265 with ₹10 of sales since (owed ₹6,255): took **₹6,215**. Fee held after = ₹10,540 = the reserve. Status `part_recovered`, balance −₹40, Refill still blocked. The next run makes a **₹40** due. |
+| Recovery never takes more than the current debt | ₹3,000 due, ₹100 sale: took ₹2,900, balance ₹0 (checks_0048 §1). Two dues of ₹30 and ₹20 with ₹25 owed: ₹25, then the second is refused (§2). |
+| The same two dues recovered at the same moment | Session A recovered the ₹30 due and held it for 3 s. Session B's recovery of the ₹20 due **waited about 2 s** on the `shop-balance` lock, then read the new balance and was refused ("owes nothing now"). Final: balance ₹0, `recovered:2500`, the ₹20 due still open for staff to cancel. |
+| Statuses | `recovered` when all that is still owed came from the fee (`take = owed`). `part_recovered` when the fee fell short, including when it took ₹0. `collected` comes from `due_paid`, unchanged. `owed = 0` is refused before any status is set, so `recovered` with ₹0 cannot happen. |
+| Checks from 0037 kept | Statement row locked `for update`, then the `shop-balance` lock (same key as `place_refill`), then the balance is read. Each plpgsql statement takes a new snapshot, so it sees what the lock holder committed. Refused when nothing is owed. Only the owner can pay (staff: "Due not found"). Only staff can recover. Not before `due_by`. A second recovery is refused ("already recovered"). |
+| `run_week` (0043/0044) | Unchanged. It counts only `open` / `processing` dues as cover, so a `recovered` or `part_recovered` due is never counted twice. A `part_recovered` due leads to a new due for exactly the rest (₹40 above). |
+| `refill_blocked` | Clears after a full recovery of a shrunk due (checks_0048 §1). Stays blocked after a part recovery while the balance is negative. |
+| Idempotency keys | Unchanged: `recover:<statement>` and `due:<statement>`. Posting happens only while the status is `open` (or, for `due_paid`, once for each statement). |
+| Grants | `pay_due` and `recover_due`: `authenticated` and `service_role` only, as before (`pg_proc.proacl`). `due_paid` and `fee_free` stay closed. Both are `security definer` with an empty `search_path`. |
+| Locks | 0048 adds no lock and changes no order. Statement row first, then `shop-balance` (`recover_due`, `mark_paid`). The functions that take only `shop-balance` (`place_refill`, `run_day30`, `inspect_return`) never lock statement rows. No new cycle. |
+| Every entry balances | 0048 adds no posting kind. Its lines are the same two lines as in 0022, 0034 and 0038. |
+
+### Findings
+
+#### L1 — should fix, docs only (fixed on this branch). The ledger spec still describes 0037's rule
+`specs/ledger/SPEC.md:49-50` still said that "a due the current balance no longer shows cannot be paid or recovered".
+That is the rule 0048 replaces. The Store OS changelog and the plain-English tests had no line for 0048. This is
+CLAUDE.md rule 2.
+- Fixed here: SPEC.md now says a due is paid or recovered for the smaller of the statement and the current debt (from the
+  free fee only), and only a due with nothing owed is refused. `specs/store-os/CHANGELOG.md` has the line.
+  `specs/ledger/tests/plain-english.md` step 13 has the ₹3,000 / ₹2,900 example.
+
+#### L2 — nit, no change. Each open due is capped at the whole debt, not at the debt less what other dues are already collecting
+`0048_due_capped_at_debt.sql:20` and `:38`. `owed` reads only the posted balance. A UPI payment started on another due of the same shop is not
+counted until it is captured.
+- Example (reproduced): dues of ₹30 and ₹20, and the shop now owes ₹25. It presses Pay on both. It is charged **₹25 and ₹20 = ₹45**. Both captures land, and the balance is **+₹20**.
+- The same happens if staff recover the ₹20 due while the shop's ₹25 payment is still open. The fee gives ₹20 too many.
+- Nothing is lost. The next weekly run pays the ₹20 back. QAPDA bears the gateway fee on the extra ₹20 (about ₹0.40 at
+  2%). Two open dues for one shop are rare: a new due is made only for debt that no open due covers.
+- If wanted later: subtract the shop's other open (`created`) due payments from `owed`. This is the same family as note 1
+  of the second review of 0037. It is not needed to merge.
+
+#### L3 — nit, no change. The screens show the statement amount, not what was charged or recovered
+`apps/store-os/app/money.tsx:76-78` and `apps/admin/app/settlements/page.tsx:53`. With 0048 a recovered or collected
+due can be for less than its statement more often.
+- The shop sees "Pay ₹3,000 by UPI", then a payment card for ₹2,900.
+- Admin shows "Owes QAPDA ₹3,000 · Recovered from the fee" when ₹2,900 was taken.
+- The books are right, and `recovered_paise` holds the real amount. Show `recovered_paise`, and the charged amount, next
+  to the status.
+
+#### L4 — nit, pre-existing (0022/0037). Two small loose ends around a payment already open
+- When `pay_due` refuses because nothing is owed, an earlier open payment on that due is not cancelled. If it is still
+  captured, the shop overpays, and the next run pays it back.
+- `pay_due` locks the statement, then the old payment. `capture` locks the payment, then the statement. If the shop
+  presses Pay again just as the gateway confirms the earlier payment, Postgres cancels one of the two with a deadlock
+  error. No money moves wrongly; the shop presses Pay again.
+
+### For Param (rule 9): nothing new to decide
+0048 follows PRD 20.4 (a due is what the balance owes) and keeps the fee reserve (decisions 0028 and 0034).
+
+### What is on branch `review/money-pr2-0048` (from PR head `9902654`)
+- `specs/ledger/SPEC.md`, `specs/ledger/tests/plain-english.md`, `specs/store-os/CHANGELOG.md` (L1), and this report.
+- No migration was needed, so 0050 is not used. No PR was opened. Nothing was approved or merged, and nothing was
+  pushed to `claude/keen-tesla-679xam`.

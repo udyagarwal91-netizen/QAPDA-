@@ -63,3 +63,6 @@
 
 ## Campaign opt-in — 2026-11-27
 - Prices and terms: each QAPDA offer shows where the discount comes from; the owner can put his own products in or out. Migration 0041.
+
+## Dues capped at the current debt — 2026-11-27
+- My money: paying a due charges what the shop owes now, if less than the statement; the payment card shows that amount. Migration 0048.
