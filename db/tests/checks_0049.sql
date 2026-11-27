@@ -45,8 +45,8 @@ do $$ declare t t49; begin
   update orders.sub_orders set status = 'cancelled' where order_id = '49000000-0000-0000-0000-000000000001';
   update orders.b2b_orders set status = 'cancelled' where id = '49000000-0000-0000-0000-000000000001';   -- as orders.cancel_sub_order does for its last sub-order (0051 L3)
   assert orders.unspent_fee_credit('10000000-0000-0000-0000-00000000004a') = t.rm, 'cancelled order gives the credit back';
-  insert into orders.returns (org_id, brand_id, purpose, box_serial, pieces, mrp_paise, created_by)
-    values ('10000000-0000-0000-0000-00000000004a', '10000000-0000-0000-0000-00000000000a', 'exit', 'T49EXITBX1', array['T49KEEP001'], 30000, '00000000-0000-0000-0000-00000000004a');
+  insert into orders.returns (org_id, brand_id, purpose, box_serial, pieces, mrp_paise, status, created_by)
+    values ('10000000-0000-0000-0000-00000000004a', '10000000-0000-0000-0000-00000000000a', 'exit', 'T49EXITBX1', array['T49KEEP001'], 30000, 'sent', '00000000-0000-0000-0000-00000000004a');   -- sent (0054 M1)
   assert orders.unspent_fee_credit('10000000-0000-0000-0000-00000000004a') = 0, 'released when the shop starts an exit';
   raise notice 'ok: unspent Replace credit is released when the shop exits';
 end $$;

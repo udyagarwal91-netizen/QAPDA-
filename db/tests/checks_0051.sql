@@ -38,7 +38,10 @@ end $$;
 -- The shop starts an exit for real: the credit is released (decision 0035).
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000005b', false);
-select jsonb_array_length(orders.pack_returns('10000000-0000-0000-0000-00000000005b', array['T51KEEP001'], 'exit')) as exit_boxes;
+do $$ declare r jsonb; begin
+  r := orders.pack_returns('10000000-0000-0000-0000-00000000005b', array['T51KEEP001'], 'exit');
+  perform orders.send_return((r -> 0 ->> 'return')::uuid);   -- released once the box is sent (0054 M1)
+end $$;
 reset role;
 do $$ begin
   assert orders.unspent_fee_credit('10000000-0000-0000-0000-00000000005b') = 0, 'released once the exit starts (decision 0035)';

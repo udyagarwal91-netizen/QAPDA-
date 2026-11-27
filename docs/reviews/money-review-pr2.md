@@ -1213,3 +1213,89 @@ Rule 2: 0049 did not update `specs/ledger/SPEC.md` or the plain-English tests. A
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`. 0050 was not used.
 
 Open for Param: L2 (once a shop has started to leave, should Replace orders be refused?).
+
+## Review of 0051 / 0052 / 0053 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0051_replace_credit_exit_fixes.sql`, `0052_sponsored_placements_fixes.sql`,
+`0053_replace_credit_by_brand_part.sql` or their checks. Reviewed at PR head `5ce413f`, against decisions 0034–0037 and
+the findings of "Review of 0049" and "Review of 0050". Param's decisions were not reopened. L2 (Replace after an exit has
+started) stays open for Param and was not decided here.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass), before and after the fix.
+- A throwaway local Postgres with every migration and every check as fixtures. Races were run with two psql sessions:
+  session A held its transaction open for 2 s while session B ran. Nothing was run against qapda-qa.
+- `checks_0054.sql` fails on 0053 alone ("a packed exit box does not release the credit yet") and passes with 0054.
+
+### Verdict: **OK after fixes.**
+- **0051 — OK after fix.** L3 is closed. L1 is closed only for a box cancelled *before* a due recovery. If the due is
+  recovered while the Refund box is still packed, and the box is then cancelled, K1 comes back (M1, must fix). Fixed in **0054**.
+- **0052 — OK to merge; one fix recommended.** B1, B2, S2 and L1 are closed: the races were reproduced and now come out
+  right. S1 is closed for future dates. A past date can still be charged for a day the ad was never shown (P1, should fix). Fixed in **0054**.
+- **0053 — OK to merge.** L4 is closed. It adds no new risk to the fee reserve. Nits only.
+- **0054 is money code**, so it needs its own short fresh review before merge (rule 8).
+
+### What is right (checked, no change needed)
+| Check | Result |
+|---|---|
+| L1 (0051), box cancelled first | Same example as the 0049 review: the box is cancelled, then a ₹180 due is recovered. The recovery takes ₹60, and the shortfall at day 30 is ₹0 (`checks_0051`). |
+| L3 cap (0051, 0053) | `catalog.skus` enforces `brand_rate_paise * 2 <= mrp_paise`, and order lines take their brand rate and MRP from the SKU. So no replacement the shop can still order needs more brand cost than ⌊open MRP credit / 2⌋. The cap never under-reserves. Mixed fee and refill credit: refill money is used first, and the cap is an upper bound on the fee part. Rounding (`/2` floors) is safe for the same reason. |
+| L4 (0053) | `replace_mrp_used` adds up the MRP of brand parts that are not cancelled. Both whole-order cancel paths (`0014:320-322`, `0020:272-275`) cancel every sub-order with the parent. `cancel_sub_order` cancels the parent only when the last part goes. Example: a ₹600 order split across two brands, one brand cancels → ₹300 of credit comes back. The fee reserve cap rises with it: with fee-funded credit of ₹300 and ₹120 of brand cost still ordered, the reserve is least(₹180, ₹150) = ₹150. That covers any ₹300-MRP replacement still to come. The parent total equals the sum of its parts (`0021:322-324`). |
+| B1 (0052), two Starts at once | Session A started and held; session B started 0.5 s later. B waited on the per-product lock, then got "This product already has a running placement". Result: **1 campaign, ₹200**. The partial unique index backs this up. |
+| B2 (0052), Stop during the job | A held `stop_ad` open while B ran `bill_ads()`. B waited on the row lock, then saw `stopped`. Result: **₹0 charged**, 0 days. |
+| B2 (0052), two job runs at once | A 2-day placement with 1 day charged. A ran the job for one date and held; B ran it for another date. Result: **exactly 2 days in all**; the two runs together took ₹200 (one day), not ₹400. (Run before 0054; with 0054 the past date is refused too.) |
+| S2 (0052) | `count_views` uses `for update skip locked` and never waits. `bill_ads` locks in `id` order. |
+| Lock order | Shop side: `shop-balance` advisory lock → reads only (0051/0053 add **no** lock; `unspent_fee_credit` is a `stable` read). Ads side: product advisory lock (only `start_ad`) → campaign row → wallet lock (`engage.spend`). No function takes the wallet lock and then a campaign or product lock. A new campaign's row is not visible to the job until it commits. No cycle. |
+| Entries balance, keys | 0051/0053 post nothing. 0052 posts only through the reviewed `spend`, key `ad:<campaign>:<date>`, under the row lock plus the `ad_days` primary key. After the races, all journal lines net to 0. |
+| Grants (`pg_proc.proacl`) | `shop_exiting`, `replace_mrp_used`, `unspent_fee_credit` and `charge_ad_day`: only `postgres` and `service_role`. `replace_credit` and `place_replace`: `authenticated` (each checks the role inside). `engage.today()`: `authenticated` (L1, returns only a date). `sponsored` and `count_views`: `anon` (unchanged). |
+
+### Findings
+
+#### M1 — must fix (fixed in 0054). A Refund box that is only *packed* releases the Replace credit; recovering a due and then cancelling the box brings K1 back
+`0051_replace_credit_exit_fixes.sql:16`: `status <> 'cancelled'` also counts a box that is only `packed`. A packed box can still be cancelled (`orders.cancel_return` accepts only `packed`).
+- **Reproduced:**
+  1. Fee ₹300, two ₹120 pieces A and B. A is accepted for Replace. Reserve ₹240, free ₹60.
+  2. The shop packs a Refund box with B and does not send it. Unspent credit drops to ₹0, so ₹180 is free.
+  3. Staff recover a ₹180 due, and **₹180** is taken. The fee is now ₹120.
+  4. The shop cancels the box. Reserve ₹240, but the fee is ₹120.
+  5. Day 30 (B + the ₹120 replacement): **a new ₹120 due**. This is the same harm as L1, with the steps in a different order.
+- **Fix (0054):** the shop counts as leaving once an exit box is `sent` or `inspected`, or the shop has `exited`. The
+  exit refund is paid at inspection, after sending, so it does not change. In the same example the recovery takes
+  **₹60**, and after the cancel the fee (₹240) still covers both pieces. `checks_0049` and `checks_0051` now send their
+  exit box. This matches the plain-English test 17 that was already written ("once a Refund box is really on its way").
+  It is a correction to when "starts an exit" happens, not a new rule. Param may still want to see it (see the comment on PR #2).
+
+#### P1 — should fix (fixed in 0054). `bill_ads(<past date>)` charges a day on which the ad was never shown
+`0052_sponsored_placements_fixes.sql:30` allows any date from the start day up to today. `sponsored()` (`0050:130`)
+shows a placement only when *today* is paid, so a past day that is charged later was never shown.
+- **Reproduced:** the 00:20 job fails one night, and staff re-run it the next morning for yesterday. A 5-day placement is
+  charged **₹200 for yesterday**, which was never shown, and one of its 5 days is used up. The brand gets 4 days shown for ₹1,000.
+- **Fix (0054):** `charge_ad_day` charges only `engage.today()`. `start_ad` and the job always pass today, so nothing
+  else changes. A missed night simply goes unbilled. `checks_0050` and `checks_0052` no longer bill past days: they use
+  test rows for earlier nights, with no money moved.
+
+#### N1 — nit, no change. `unspent_fee_credit` brand sum does not exclude a cancelled parent order
+`0053:66-67` (and `0051:25-26`) filter `s.status <> 'cancelled'` only, while `replace_mrp_used` also checks the parent.
+This is harmless today, because every path that cancels a parent also cancels its sub-orders. Align the two if the function is touched again.
+
+#### N2 — nit, no change. `checks_0053` mostly restates the formula
+`checks_0053.sql:9,11` compare `replace_mrp_used` with the same query. Only line 12 tests the behaviour, and it does
+not go through `cancel_sub_order` or `replace_credit`. It is enough for this small change. A real two-brand cancel
+would be a stronger test.
+
+#### N3 — nit. In SQL, `assert a() and b()` does not run `a()` first
+For example `checks_0052.sql:32`. Postgres may evaluate `ledger.balance` before the charge. It does not break that
+check (the charge returns false), but a check written the same way in `checks_0054` failed until it was split. New
+checks split such asserts.
+
+#### N4 — rule 2 (fixed on this branch). 0053 did not update `specs/orders/SPEC.md`
+Added: `replace_credit` counts brand parts. The ledger and engage specs, changelogs and plain-English tests are updated for 0054.
+
+Unchanged and still for Param: **L2** (refuse Replace once an exit box is sent?), and 0050 **N1/N2** (a product taken
+down is still charged; a stopped ad disappears at once although today's ₹200 stays).
+
+### What is on branch `review/money-pr2-0053` (from PR head `5ce413f`)
+- `supabase/migrations/0054_money_review_0051_0053_fixes.sql` (M1, P1) and `db/tests/checks_0054.sql`.
+- `db/tests/checks_0049.sql` and `checks_0051.sql` (the exit box is sent). `checks_0050.sql` and `checks_0052.sql` (no past-day billing).
+- `specs/{ledger,engage,orders}/SPEC.md`, the CHANGELOGs, the plain-English tests, and this report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

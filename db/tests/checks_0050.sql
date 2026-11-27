@@ -21,18 +21,24 @@ do $$ begin
 end $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
-do $$ declare c uuid := current_setting('qapda.ad50')::uuid; begin
-  -- Only days from the start day up to today can be charged (0052), so move this campaign's start two days back
-  -- (today stays charged; the two earlier days are charged by the job).
+do $$ declare c uuid := current_setting('qapda.ad50')::uuid; c3 uuid := gen_random_uuid(); w bigint; begin
+  -- Only today can be charged (0052, 0054 P1). Move this campaign's start two days back: the earlier days are not charged.
   update engage.ad_campaigns set created_at = created_at - interval '2 days' where id = c;
   assert engage.bill_ads(engage.today()) = 0, 'today already charged — not twice';
-  assert engage.bill_ads(engage.today() - 1) >= 1, 'another day charged';
-  assert engage.bill_ads(engage.today() - 1) = 0, 'that day not twice';
-  perform engage.bill_ads(engage.today() - 2);
+  w := ledger.balance('10000000-0000-0000-0000-00000000000a', 'wallet');
+  perform engage.bill_ads(engage.today() - 1);
   perform engage.bill_ads(engage.today() + 1);
-  assert (select count(*) from ledger.journal_entries where idempotency_key like 'ad:' || c || ':%') = 3, 'exactly 3 days paid in the ledger';
-  assert (select status from engage.ad_campaigns where id = c) = 'ended', 'ended after 3 days';
-  assert (select count(*) from engage.ad_days where campaign_id = c) = 3, 'exactly 3 days charged';
+  assert ledger.balance('10000000-0000-0000-0000-00000000000a', 'wallet') = w, 'no other day charged';
+  assert (select count(*) from ledger.journal_entries where idempotency_key like 'ad:' || c || ':%') = 1, 'exactly 1 day paid in the ledger';
+  assert (select count(*) from engage.ad_days where campaign_id = c) = 1, 'exactly 1 day charged';
+  update engage.ad_campaigns set status = 'ended' where id = c;
+  -- A 2-day placement whose two days were charged on earlier nights (test rows, as the job wrote them) ends today, unpaid.
+  insert into engage.ad_campaigns (id, org_id, product_id, placement, days, day_rate_paise, created_at)
+    values (c3, '10000000-0000-0000-0000-00000000000a', (select prod from t50), 'both', 2, 20000, now() - interval '2 days');
+  insert into engage.ad_days (campaign_id, day, paise) values (c3, engage.today() - 2, 20000), (c3, engage.today() - 1, 20000);
+  perform engage.bill_ads(engage.today());
+  assert (select status from engage.ad_campaigns where id = c3) = 'ended', 'ended after its days';
+  assert ledger.balance('10000000-0000-0000-0000-00000000000a', 'wallet') = w, 'nothing charged for a finished placement';
   raise notice 'ok: each day is charged once; the campaign ends after its days';
 end $$;
 -- Views are counted, never charged; anon can count and see, not start.

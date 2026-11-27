@@ -109,3 +109,7 @@
 - Migration 0051 (money code, needs a short fresh review): a cancelled Refund (exit) box no longer releases unspent
   Replace credit (L1); the credit reserve is capped at half the MRP Replace credit still open (L3). `orders.shop_exiting`.
   `checks_0049` now cancels the parent order too, as `cancel_sub_order` does. Open for Param: L2.
+
+## Money review of 0051 / 0052 / 0053 — 2026-11-27
+- Migration 0054 (money code, needs a short fresh review): unspent Replace credit is released only once an exit box is
+  sent (or the shop has exited), not when it is only packed (M1). `checks_0049` / `checks_0051` send the exit box.

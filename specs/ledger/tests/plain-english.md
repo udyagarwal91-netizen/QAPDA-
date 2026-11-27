@@ -25,6 +25,7 @@ Each line is a situation and the result you should see. Every one is also an aut
     then recovered → only ₹60 is taken from the fee (₹120 stays for the replacement). He orders the ₹120 replacement;
     after day 30 his fee is ₹0, every brand is paid and no new due appears (0049, decision 0035).
 17. Same shop packs a Refund (exit) box and then cancels it → he is not leaving, so the ₹120 stays reserved (0051).
-    Once a Refund box is really on its way, unused Replace credit is released (decision 0034 §3).
+    While the box is only packed, a ₹180 due recovers only ₹60 (0054). Once a Refund box is sent, unused Replace credit
+    is released (decision 0034 §3).
 18. He returns ₹600 MRP (₹300 brand) for Replace and uses the whole ₹600 credit on goods with a ₹240 brand cost →
     nothing more stays reserved for Replace (0051; before, ₹60 stayed locked until he left).

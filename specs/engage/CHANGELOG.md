@@ -19,3 +19,7 @@
 - Migration 0052 (money code, from the money review of 0050): two starts for one product at once no longer make two paid
   placements; a placement stopped while the daily job runs is not charged; never more days than bought; no charge for a
   date before the start or after today; view counting never waits on billing; staff can run `bill_ads()` without a date.
+
+## 0.3.2 — 2026-11-27
+- Migration 0054 (money code, from the money review of 0051/0052/0053): only today can be charged; a past day (not shown)
+  is never charged (P1). `checks_0050` / `checks_0052` no longer bill past days.

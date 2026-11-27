@@ -23,7 +23,7 @@ do $$ declare c uuid := gen_random_uuid(); c2 uuid := gen_random_uuid(); o uuid 
   assert (select status from engage.ad_campaigns where id = c) = 'active', 'refused dates do not pause';
   -- B2: never more days than bought, even if called directly for a day not yet charged.
   update engage.ad_campaigns set created_at = created_at - interval '3 days' where id = c;
-  assert engage.charge_ad_day(c, engage.today() - 2) and engage.charge_ad_day(c, engage.today() - 1), 'two bought days charged';
+  insert into engage.ad_days (campaign_id, day, paise) values (c, engage.today() - 2, 20000), (c, engage.today() - 1, 20000);   -- two earlier nights (test rows)
   w := ledger.balance(o, 'wallet');
   assert not engage.charge_ad_day(c, engage.today()), 'third day of a 2-day placement not charged';
   assert ledger.balance(o, 'wallet') = w and (select count(*) from engage.ad_days where campaign_id = c) = 2, 'exactly the days bought';

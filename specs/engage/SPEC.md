@@ -35,6 +35,6 @@ GST invoice on recharge; real AI model; WhatsApp provider sending, templates and
 - Wallet short on a day → campaign paused, nothing owed. Stop any time.
 - Views counted (`count_views`), never charged. Sponsored products listed first with a "Sponsored" label.
 - Guards (0052): one running placement per product (the database refuses a second, even from two clicks at once). A day is
-  charged only while the placement is running, only up to the days bought, and only for a date from its start day up to
-  today. A view is skipped (not counted) if the placement is busy being billed or stopped, so the public never waits on
+  charged only while the placement is running, only up to the days bought, and only for today (0054: never a past day,
+  which was not shown, nor a future one). A view is skipped (not counted) if the placement is busy being billed or stopped, so the public never waits on
   money work. Lock order: product → campaign → wallet.

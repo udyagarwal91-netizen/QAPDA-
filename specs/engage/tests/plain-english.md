@@ -20,3 +20,4 @@ Automatic: `db/tests/checks_0029.sql` (run by `pnpm db:test`), `core/engage/enga
 4. Press "Start" twice quickly on the same product → one placement, wallet drops by ₹200 once (0052).
 5. Stop a placement → the next morning it is not charged and the wallet does not drop (0052).
 6. A 3-day placement → after day 3 it shows "ended"; the wallet dropped by exactly ₹600 in all (0052).
+7. Staff run the daily job for yesterday (a night it was missed) → nothing is charged; yesterday was not shown (0054).

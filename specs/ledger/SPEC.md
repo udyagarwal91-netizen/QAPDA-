@@ -63,4 +63,4 @@ Positive balances paid out (second approval above threshold); a negative franchi
   Replacement goods are reserved only for the part the left-over refill money does not cover (0047).
   Replace credit not yet spent keeps the brand cost of its fee-funded pieces reserved until replacements are ordered
   (replacements use left-over refill money first), never more than half the MRP credit still open; released once the
-  shop has an exit return that is not cancelled, or has exited (0049, 0051; decision 0035).
+  shop has sent an exit (Refund) box — a packed box can still be cancelled — or has exited (0049, 0051, 0054; decision 0035).

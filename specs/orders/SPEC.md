@@ -77,6 +77,6 @@ and `franchise.fees` (tier, fee paid, limit) — all with `org_id` and row-level
 ## Built (27 Nov 2026) — returns, replace, refund (migration 0021, decision 0016; money code)
 - `orders.returns`; `check_return_piece`, `pack_returns` (one box per brand; `inventory.pack_return_box`), `cancel_return`,
   `send_return` (reverse freight posted if set), `inspect_return` (brand; `inventory.receive_return_box` restocks;
-  missing → `return_missing` discrepancy; exit → `fee_refund`), `replace_credit`, `place_replace` (no money).
+  missing → `return_missing` discrepancy; exit → `fee_refund`), `replace_credit` (accepted MRP less the brand parts of Replace orders not cancelled — 0053), `place_replace` (no money).
   `ledger.balance` for balances read by other modules.
 

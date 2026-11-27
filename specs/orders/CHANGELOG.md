@@ -52,3 +52,6 @@
 - Migration 0053 (money code): `orders.replace_mrp_used`; `replace_credit` and `unspent_fee_credit` subtract only brand
   parts of Replace orders that are not cancelled. Decision 0037. Also in: 0051 (reviewer's fixes L1/L3) and 0052
   (sponsored placements fixes B1/B2/S1/S2/L1).
+
+## Money review of 0051 / 0052 / 0053 — 2026-11-27
+- Migration 0054: `shop_exiting` counts an exit box only once it is sent (M1). SPEC: `replace_credit` by brand part (0053).
