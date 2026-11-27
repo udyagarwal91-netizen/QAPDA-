@@ -16,6 +16,9 @@ export const markPaid = (c: RpcClient, statementId: string, ref: string) => call
 export const recoverDue = (c: RpcClient, statementId: string) => call<Paise>(c, 'recover_due', { statement: statementId });
 export const payDue = (c: RpcClient, statementId: string, method: 'upi' | 'card') =>
   call<{ id: string; test_mode: boolean; gateway_order_id: string }>(c, 'pay_due', { statement: statementId, pay_method: method });
+export const approvePayout = (c: RpcClient, statementId: string) => call<void>(c, 'approve_payout', { statement: statementId });
+/** Payouts above this need a second QAPDA staff member to approve before another one pays (PRD 20.5; decision 0029). */
+export const approvalThreshold = (c: RpcClient) => call<Paise>(c, 'approval_threshold', {});
 export const voidStatement = (c: RpcClient, statementId: string, reason: string) => call<void>(c, 'void_statement', { statement: statementId, reason });
 export const myBalance = (c: RpcClient, orgId: string) => call<MyBalance>(c, 'my_balance', { org: orgId });
 export const STATEMENT_STATUS: Record<Statement['status'], string> = {

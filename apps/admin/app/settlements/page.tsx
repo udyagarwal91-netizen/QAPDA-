@@ -53,7 +53,7 @@ export default async function Settlements() {
                           {x.direction === 'payout' ? <span>QAPDA pays {formatINR(x.amount_paise)}</span> : <span>Owes QAPDA {formatINR(x.amount_paise)} by {x.due_by ? when(x.due_by) : ''}</span>}
                           <Badge tone={x.status === 'open' ? 'warning' : 'success'}>{STATEMENT_STATUS[x.status]}{x.reference && x.reference !== 'gateway' ? ` · ${x.reference}` : ''}</Badge>
                         </span>
-                        {x.direction === 'payout' && x.status === 'open' ? <PayoutAction id={x.id} /> : null}
+                        {x.direction === 'payout' && x.status === 'open' ? <PayoutAction id={x.id} approved={!!(x as Statement & { approved_by?: string | null }).approved_by} /> : null}
                         {x.direction === 'due' && x.status === 'open' && x.due_by && x.due_by < now ? <RecoverAction id={x.id} /> : null}
                       </li>
                     ))}

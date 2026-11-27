@@ -53,3 +53,8 @@
   takes the fee below zero (shortfall → shop's balance); replace pieces paid from left-over refill money first; due
   recovery and exit refunds use only the free fee; refill pieces returned on exit refund the refill price
   (`refillReturned`); `referralShare` removed. Decision 0028.
+
+## Locked rates, payout approval — 2026-11-27
+- Migration 0039 (money code): `b2c.orders.cut_bps / service_bps / rider_paise` locked by trigger; `settle_due` uses them.
+  `settle.approve_payout`, `approval_threshold` (default ₹50,000), `set_approval_threshold` (admin); `mark_paid` needs a
+  different approver above the threshold. Admin → Settlements "Approve (large payout)". Decision 0029.
