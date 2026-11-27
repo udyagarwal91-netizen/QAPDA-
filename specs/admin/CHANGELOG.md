@@ -33,3 +33,6 @@
 ## 0.10.0 — 2026-11-27
 - Orders: decide each receiving / return problem (to the shop, to the brand, written off, no change) with a reason.
   Stock age and Audit log screens. Migration 0024, decision 0019.
+
+## 0.11.0 — 2026-11-27
+- Riders & online orders: approve / reject shop products for online; approve / reject customer returns.

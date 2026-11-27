@@ -6,6 +6,7 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { adjustOwnStock, type OwnItem } from '@qapda/catalog';
+import { ONLINE_STATUS, requestOwnOnline } from '@qapda/b2c';
 import { A4_24, ROLL_50x25, shopLabelPdf } from '@qapda/inventory-qr';
 import { formatINR } from '@qapda/ledger';
 import { loadSession, type ShopSession } from '../../src/session';
@@ -28,7 +29,7 @@ export default function Products() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     void loadSession().then(setS).catch(() => setS(null));
-    void supabase.schema('catalog').from('own_items').select('id, code, colour, size, price_paise, mrp_paise, stock, active, products(name, hsn, gst_bps)')
+    void supabase.schema('catalog').from('own_items').select('id, code, colour, size, price_paise, mrp_paise, stock, active, online_status, online_note, products(name, hsn, gst_bps)')
       .order('created_at', { ascending: false }).then(({ data }) => setItems((data ?? []) as unknown as OwnItem[]));
   }, []);
   useFocusEffect(load);
@@ -77,6 +78,10 @@ export default function Products() {
         <Card key={i.id} title={label(i)}>
           <P>{formatINR(i.price_paise)}{i.mrp_paise ? ` (MRP ${formatINR(i.mrp_paise)})` : ''} · <P bold>{i.stock} in stock</P>{i.active ? '' : ' · hidden from the POS'}</P>
           <P muted size={13}>Code {i.code} · HSN {i.products.hsn} · GST {i.products.gst_bps / 100}%</P>
+          {s.b2cOn ? <P size={14}>Online: <P bold>{ONLINE_STATUS[(i as OwnItem & { online_status?: string }).online_status ?? 'off']}</P>{(i as OwnItem & { online_note?: string | null }).online_note ? ` — ${(i as OwnItem & { online_note?: string | null }).online_note}` : ''}</P> : null}
+          {s.b2cOn && owner ? <Button title={['requested', 'approved'].includes((i as OwnItem & { online_status?: string }).online_status ?? 'off') ? 'Take off online' : 'Sell online (needs QAPDA approval)'} variant="ghost"
+            onPress={() => { const on = !['requested', 'approved'].includes((i as OwnItem & { online_status?: string }).online_status ?? 'off');
+              void requestOwnOnline(rpc(), shop.org_id, i.id, on).then((st) => { setMsg({ tone: 'success', text: `${label(i)}: ${ONLINE_STATUS[st]}` }); load(); }).catch((e: Error) => setMsg({ tone: 'danger', text: e.message })); }} /> : null}
           {open === i.id ? (
             <View style={{ gap: 8 }}>
               <Field label="How many" keyboardType="number-pad" value={count} onChangeText={(v) => setCount(v.replace(/\D/g, ''))} />

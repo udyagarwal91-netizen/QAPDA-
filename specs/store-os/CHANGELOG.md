@@ -45,3 +45,6 @@
 ## 0.11.0 — 2026-11-27
 - Upgrade order: after a tier top-up is confirmed, the cart becomes "Your upgrade order" (2 × top-up at MRP, no payment);
   refill / replace / refund paused until it is placed.
+
+## 0.12.0 — 2026-11-27
+- My products: "Sell online (needs QAPDA approval)" / "Take off online" with status. Online orders: own products need no scan.

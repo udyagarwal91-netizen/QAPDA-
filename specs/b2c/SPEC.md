@@ -21,3 +21,7 @@ SMS / WhatsApp updates, installable Customer and Fleet apps.
 - `request_return` (customer, 12 hours, returnable products), `decide_return` (QAPDA), `rider_return_jobs`,
   `return_pickup` (scan must match), `return_received` (shop scan → restock, refund `reversal`, rider pickup `reverse_freight`,
   credit note). `settle_due` waits for open returns and settles only kept items.
+
+## Built (27 Nov 2026) — own products online (migration 0027, decision 0022; money code)
+- `catalog.request_own_online` (owner, cap 25), `catalog.decide_own_online` (QAPDA), `b2c.nearby_own`; orders take
+  `{own_item_id, qty}` lines (to that shop); pick takes own items from own stock; settlement adds the 5% service charge.

@@ -94,10 +94,10 @@ export default function Online() {
             ) : null}
             {o.status === 'accepted' ? (
               <View style={{ gap: 8 }}>
-                <P>Scan one piece for each item ({scanned.length} of {o.order_lines.length}):</P>
+                <P>Scan one piece for each brand item ({scanned.length} of {o.order_lines.filter((l) => l.sku_id).length}){o.order_lines.some((l) => !l.sku_id) ? ' — your own products just go in the bag' : ''}:</P>
                 <Scanner label="Piece code" onScan={(t) => { const c = parseScan(t); if (c?.type === 'piece') setPicks((x) => ({ ...x, [o.id]: [...new Set([...(x[o.id] ?? []), c.serial])] })); }} />
                 {scanned.map((p) => <P key={p} size={14}>{p}</P>)}
-                <Button title="Packed" busy={busy} disabled={scanned.length !== o.order_lines.length} onPress={() => void act(() => pickOrder(rpc(), o.id, scanned), 'Packed. Choose who delivers.')} />
+                <Button title="Packed" busy={busy} disabled={scanned.length !== o.order_lines.filter((l) => l.sku_id).length} onPress={() => void act(() => pickOrder(rpc(), o.id, scanned), 'Packed. Choose who delivers.')} />
                 <Button title="Start again" variant="ghost" onPress={() => setPicks((x) => ({ ...x, [o.id]: [] }))} />
               </View>
             ) : null}

@@ -19,3 +19,8 @@
 9. The customer taps "Return items (within 12 hours)", ticks the other, reason "Too small" → Admin → Riders & online orders
    → "Approve — arrange pickup" → Store OS: scan → Collected → scan again at the shop → "Back in stock. The customer is
    refunded." → the customer sees a credit note. Both pieces are back on the shelf; ₹1,198 refunded.
+
+## Shop products online (database-tested 27 Nov 2026)
+10. Store OS → My products → "Sell online" → Admin → Riders & online orders → "Approve". The customer app shows the item
+    under "From shops near you", "Sold by Demo Shop". Order it with a brand item: the shop scans only the brand piece.
+11. After settlement QAPDA keeps 15% of the brand item and 5% of the shop product; the shop gets the rest less the gateway fee.

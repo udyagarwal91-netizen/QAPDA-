@@ -57,8 +57,8 @@ export default function Fleet() {
               <>
                 <p>At the shop, scan each piece in the parcel:</p>
                 <Scanner label="Scan a piece" onScan={(t) => { const p = parseScan(t); if (p?.type === 'piece') setScans((s) => ({ ...s, [o.id]: [...new Set([...(s[o.id] ?? []), p.serial])] })); }} />
-                <p>{(scans[o.id] ?? []).length} of {o.order_lines.length} scanned</p>
-                <Button disabled={(scans[o.id] ?? []).length !== o.order_lines.length} onClick={() => void act(() => riderPickup(c(), rider, o.id, scans[o.id] ?? []), 'Picked up. Go to the customer.')}>Picked up</Button>
+                <p>{(scans[o.id] ?? []).length} of {o.order_lines.filter((l) => l.sku_id).length} brand pieces scanned{o.order_lines.some((l) => !l.sku_id) ? ' (plus the shop\'s own products)' : ''}</p>
+                <Button disabled={(scans[o.id] ?? []).length !== o.order_lines.filter((l) => l.sku_id).length} onClick={() => void act(() => riderPickup(c(), rider, o.id, scans[o.id] ?? []), 'Picked up. Go to the customer.')}>Picked up</Button>
               </>
             ) : (
               <div className="flex flex-col gap-2">

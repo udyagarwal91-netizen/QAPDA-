@@ -33,7 +33,7 @@ export default function Cart() {
     if (!data.user) return router.push('/login?next=/cart');
     setBusy(true); setErr(null);
     try {
-      const r = await placeOrder(rpc(browserSupabase()), cart.map((c) => ({ sku_id: c.sku_id, qty: c.qty })), address, spot.lat, spot.lng, 'upi');
+      const r = await placeOrder(rpc(browserSupabase()), cart.map((c) => (c.own_item_id ? { own_item_id: c.own_item_id, qty: c.qty } : { sku_id: c.sku_id, qty: c.qty })), address, spot.lat, spot.lng, 'upi');
       setPaying({ order: r.order, payment: r.payment.id, total: r.total_paise, test: r.payment.test_mode });
     } catch (e) { setErr(e instanceof Error ? e.message : 'Something went wrong'); } finally { setBusy(false); }
   }
@@ -64,10 +64,10 @@ export default function Cart() {
       {cart.length === 0 ? <Notice>Your cart is empty.</Notice> : (
         <Card><CardContent className="flex flex-col gap-3 pt-6">
           {cart.map((c) => (
-            <div key={c.sku_id} className="flex items-center justify-between gap-2 text-sm">
+            <div key={c.own_item_id ?? c.sku_id} className="flex items-center justify-between gap-2 text-sm">
               <span>{c.label} × {c.qty}</span>
               <span className="flex items-center gap-2">{formatINR(c.price_paise * c.qty)}
-                <Button size="sm" variant="ghost" onClick={() => save(cart.flatMap((x) => (x.sku_id !== c.sku_id ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : [])))}>−</Button></span>
+                <Button size="sm" variant="ghost" onClick={() => save(cart.flatMap((x) => (x !== c ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : [])))}>−</Button></span>
             </div>
           ))}
           <p className="text-sm">Items {formatINR(items)} · Delivery {fee === null ? '…' : fee === 0 ? 'free' : formatINR(fee)}</p>

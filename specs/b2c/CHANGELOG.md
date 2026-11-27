@@ -7,3 +7,6 @@
 ## 0.2.0 — 2026-11-27
 - Migration 0025: Try and Buy at the door, customer returns with reverse pickup and refunds, online GST invoice and credit
   notes, settlement on kept items (money code). Decision 0020.
+
+## 0.3.0 — 2026-11-27
+- Migration 0027: own products online (request, approval, catalogue, mixed orders, service charge). Decision 0022.

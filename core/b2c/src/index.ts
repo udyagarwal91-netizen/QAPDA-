@@ -13,13 +13,13 @@ export interface NearbyProduct { product_id: string; name: string; brand: string
 export interface CustomerOrder { id: string; status: OrderStatus; items_paise: Paise; delivery_fee_paise: Paise; total_paise: Paise; address: string; otp: string;
   delivery_by: 'own' | 'qapda' | null; created_at: string; delivered_at: string | null; shop_id: string; customer_phone: string | null; distance_m: number | null;
   invoice_no?: string | null; seller?: { name: string; trade_name: string; gstin: string | null; address: string | null; state_code: string | null } | null; returned_paise?: Paise;
-  order_lines: Array<{ id: string; sku_id: string; label: string; price_paise: Paise; piece_serial: string | null; hsn?: string | null; gst_bps?: number | null;
+  order_lines: Array<{ id: string; sku_id: string | null; own_item_id?: string | null; label: string; price_paise: Paise; piece_serial: string | null; hsn?: string | null; gst_bps?: number | null;
     taxable_paise?: Paise | null; cgst_paise?: Paise | null; sgst_paise?: Paise | null; returned?: 'at_door' | 'after_delivery' | null }> }
 export type OrderStatus = 'awaiting_payment' | 'placed' | 'accepted' | 'packed' | 'ready_for_pickup' | 'out_for_delivery' | 'delivered' | 'completed' | 'cancelled' | 'returned';
 export interface Job { order: string; shop: string; shop_distance_m: number; trip_m: number | null; items: number; earning_paise: Paise }
 
 export const nearby = (c: RpcClient, lat: number, lng: number) => call<NearbyProduct[]>(c, 'nearby', { lat, lng });
-export const placeOrder = (c: RpcClient, lines: Array<{ sku_id: string; qty: number }>, address: string, lat: number, lng: number, method: 'upi' | 'card') =>
+export const placeOrder = (c: RpcClient, lines: Array<{ sku_id: string; qty: number } | { own_item_id: string; qty: number }>, address: string, lat: number, lng: number, method: 'upi' | 'card') =>
   call<{ order: string; items_paise: Paise; delivery_fee_paise: Paise; total_paise: Paise; payment: { id: string; test_mode: boolean } }>(c, 'place_order', { lines, address, lat, lng, pay_method: method });
 export const cancelOrder = (c: RpcClient, orderId: string, reason: string) => call<void>(c, 'cancel', { ord: orderId, reason });
 export const setShop = (c: RpcClient, shopId: string, s: { lat: number; lng: number; pincode: string; online: boolean; own_delivery: boolean; radius_m?: number }) =>
@@ -55,3 +55,17 @@ export const B2C_SWITCH = 'b2c.orders';
 /** A city centre for testing without GPS (Bengaluru MG Road). Maps / address search plug in later. */
 export const TEST_LOCATION = { lat: 12.9756, lng: 77.6066, label: 'Test location — MG Road, Bengaluru' };
 export const km = (m: number | null | undefined) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`);
+
+// Shop's own products online (migration 0027).
+export interface NearbyOwn { own_item_id: string; shop: string; shop_id: string; name: string; colour: string | null; size: string | null; price_paise: Paise; mrp_paise: Paise | null; in_stock: number }
+export const nearbyOwn = (c: RpcClient, lat: number, lng: number) => call<NearbyOwn[]>(c, 'nearby_own', { lat, lng });
+export async function requestOwnOnline(c: RpcClient, shopId: string, itemId: string, online: boolean): Promise<string> {
+  const { data, error } = await c.schema('catalog').rpc('request_own_online', { shop: shopId, item: itemId, on_line: online });
+  if (error) throw new Error(error.message.replace(/^(ERROR:\s*)?(P0001:\s*)?/, ''));
+  return data as string;
+}
+export async function decideOwnOnline(c: RpcClient, itemId: string, approve: boolean, reason?: string): Promise<void> {
+  const { error } = await c.schema('catalog').rpc('decide_own_online', { item: itemId, approve, reason_text: reason ?? null });
+  if (error) throw new Error(error.message.replace(/^(ERROR:\s*)?(P0001:\s*)?/, ''));
+}
+export const ONLINE_STATUS: Record<string, string> = { off: 'Not online', requested: 'Waiting for QAPDA approval', approved: 'Online', rejected: 'Not approved' };
