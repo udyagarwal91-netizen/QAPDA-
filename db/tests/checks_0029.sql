@@ -98,3 +98,19 @@ do $$ begin
            where a.org_id = '10000000-0000-0000-0000-00000000000a' and a.kind = 'wallet') = ledger.balance('10000000-0000-0000-0000-00000000000a', 'wallet'), 'wallet balance';
   raise notice 'ok: wallet ledger matches';
 end $$;
+
+-- A product with no SKUs still gets a description (0030).
+set role authenticated;
+select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', false);
+do $$ begin
+  begin perform engage.ai_run('10000000-0000-0000-0000-00000000000b', '20000000-0000-0000-0000-00000000000b', 'ai_description'); raise exception 'FAIL: brand B has no credits';
+  exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; assert sqlerrm like 'Not enough credits%', sqlerrm; end;
+end $$;
+reset role;
+do $$ begin
+  insert into catalog.products (id, org_id, ownership, base_code, name, hsn, gst_bps) values ('20000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-00000000000b', 'brand', 'BB-EMPTY', 'Empty', '6109', 500);
+  assert catalog.product_facts('20000000-0000-0000-0000-0000000000e1') -> 'colours' = '[]'::jsonb, 'empty colours are a list';
+  delete from catalog.products where id = '20000000-0000-0000-0000-0000000000e1';
+  raise notice 'ok: AI facts for a product with no SKUs are empty lists, not null';
+end $$;
