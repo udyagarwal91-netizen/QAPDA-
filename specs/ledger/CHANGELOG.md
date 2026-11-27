@@ -104,3 +104,8 @@
 ## Unspent Replace credit reserved — 2026-11-27
 - Migration 0049 (money code): `orders.returns.fee_left_paise`, `orders.unspent_fee_credit`; `settle.fee_reserved` adds it;
   released on exit. Decision 0035 (Param chose A for K1).
+
+## Money review of 0049 — 2026-11-27
+- Migration 0051 (money code, needs a short fresh review): a cancelled Refund (exit) box no longer releases unspent
+  Replace credit (L1); the credit reserve is capped at half the MRP Replace credit still open (L3). `orders.shop_exiting`.
+  `checks_0049` now cancels the parent order too, as `cancel_sub_order` does. Open for Param: L2.

@@ -61,3 +61,6 @@ Positive balances paid out (second approval above threshold); a negative franchi
   fee-funded orders not yet dispatched (0045). Left-over refill money for replacement pieces is only the brand cost of
   refill pieces accepted in Replace returns, less what day-30 closes already used (0045).
   Replacement goods are reserved only for the part the left-over refill money does not cover (0047).
+  Replace credit not yet spent keeps the brand cost of its fee-funded pieces reserved until replacements are ordered
+  (replacements use left-over refill money first), never more than half the MRP credit still open; released once the
+  shop has an exit return that is not cancelled, or has exited (0049, 0051; decision 0035).
