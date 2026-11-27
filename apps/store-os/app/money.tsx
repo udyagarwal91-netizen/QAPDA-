@@ -74,8 +74,9 @@ export default function Money() {
         {rows === null ? <P muted>Loading…</P> : rows.length === 0 ? <P muted>No statements yet.</P> : rows.map((x) => (
           <Card key={x.id}>
             <P bold>{x.direction === 'payout' ? `QAPDA pays you ${formatINR(x.amount_paise)}` : `You owe ${formatINR(x.amount_paise)}${x.due_by ? ` — pay by ${new Date(x.due_by).toLocaleDateString('en-IN', { dateStyle: 'medium' })}` : ''}`}</P>
-            <P muted size={14}>{STATEMENT_STATUS[x.status]}{x.reference && x.reference !== 'gateway' ? ` · ${x.reference}` : ''}</P>
-            {x.direction === 'due' && x.status === 'open' && !paying ? <Button title={`Pay ${formatINR(x.amount_paise)} by UPI`} busy={busy} onPress={() => void pay(x)} /> : null}
+            <P muted size={14}>{STATEMENT_STATUS[x.status]}{(x.status === 'recovered' || x.status === 'part_recovered') && x.recovered_paise != null ? ` · ${formatINR(x.recovered_paise)} taken from your fee` : ''}{x.reference && x.reference !== 'gateway' ? ` · ${x.reference}` : ''}</P>
+            {x.direction === 'due' && x.status === 'open' ? <P muted size={13}>If you have sold online since, you pay only what you owe now.</P> : null}
+            {x.direction === 'due' && x.status === 'open' && !paying ? <Button title="Pay by UPI" busy={busy} onPress={() => void pay(x)} /> : null}
           </Card>
         ))}
       </Card>
