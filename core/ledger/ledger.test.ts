@@ -57,7 +57,7 @@ describe("Param's franchisee model — the four steps", () => {
       onlineSale({ ...base(), franchiseeId: 'F1', goods: 'brand', sellingPrice: rupees(200), cutBps: 1500, gatewayFee: 400 }),
       refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 1 }], paidFrom: 'balance' }),
     ]);
-    expect(b.get('franchisee_payable:F1')).toBe(rupees(166) - rupees(120)); // ₹46 left to pay out
+    expect(b.get('franchisee_payable:F1')).toBe(rupees(170) - rupees(120)); // ₹50 left to pay out (QAPDA pays the gateway fee)
   });
 
   it('Step 2: the margin is never below 20%; above the brand-rate floor QAPDA funds the gap (decision 0007)', () => {
@@ -113,15 +113,15 @@ describe('brand rate cap', () => {
 });
 
 describe('online sales — QAPDA holds a configurable cut', () => {
-  it('₹200 sale with a 15% agreed cut: QAPDA ₹30, gateway ₹4, retailer ₹166', () => {
-    expect(splitOnlineSale(rupees(200), 1500, 400)).toEqual({ sellingPrice: 20000, qapdaCut: 3000, gatewayFee: 400, toRetailer: 16600 });
+  it('₹200 sale with a 15% agreed cut: QAPDA ₹30 (pays the ₹4 gateway fee from it), retailer ₹170', () => {
+    expect(splitOnlineSale(rupees(200), 1500, 400)).toEqual({ sellingPrice: 20000, qapdaCut: 3000, gatewayFee: 400, toRetailer: 17000 });
   });
   it('an aggressive offer at ₹150 with a 10% cut still pays the retailer the balance', () => {
     const b = balances([
       customerPayment({ ...base(), gross: rupees(150), gatewayFee: 300 }),
       onlineSale({ ...base(), franchiseeId: 'F1', goods: 'brand', sellingPrice: rupees(150), cutBps: 1000, gatewayFee: 300 }),
     ]);
-    expect(b.get('franchisee_payable:F1')).toBe(rupees(150) - rupees(15) - 300);
+    expect(b.get('franchisee_payable:F1')).toBe(rupees(150) - rupees(15));
     expect(b.get('qapda_online_cut:qapda')).toBe(rupees(15));
     expect(b.get('collections_pending:qapda')).toBe(0);
   });
@@ -130,11 +130,11 @@ describe('online sales — QAPDA holds a configurable cut', () => {
       customerPayment({ ...base(), gross: rupees(500), gatewayFee: 1000 }),
       onlineSale({ ...base(), franchiseeId: 'F1', goods: 'own', sellingPrice: rupees(500), cutBps: 500, gatewayFee: 1000 }),
     ]);
-    expect(b.get('franchisee_payable:F1')).toBe(rupees(465));
+    expect(b.get('franchisee_payable:F1')).toBe(rupees(475));
     expect(b.get('qapda_service_charge:qapda')).toBe(rupees(25));
   });
-  it('shop sales on the QAPDA UPI QR pass to the retailer less the gateway fee; cash sales post nothing', () => {
-    expect(balances([posDigitalPayment({ ...base(), franchiseeId: 'F1', amount: rupees(200), gatewayFee: 400 })]).get('franchisee_payable:F1')).toBe(19600);
+  it('shop sales on the QAPDA UPI QR pass to the retailer in full; QAPDA pays the gateway fee', () => {
+    expect(balances([posDigitalPayment({ ...base(), franchiseeId: 'F1', amount: rupees(200), gatewayFee: 400 })]).get('franchisee_payable:F1')).toBe(20000);
   });
 });
 
@@ -201,7 +201,7 @@ describe('other events', () => {
 describe('weekly settlement', () => {
   const week: JournalEntry[] = [
     franchiseeFeePaid({ ...base(), franchiseeId: 'F1', amount: rupees(10000) }),
-    // F2 sold two pieces online at ₹200 with a 15% cut → owed ₹332
+    // F2 sold two pieces online at ₹200 with a 15% cut → owed ₹340 (QAPDA pays the gateway fee)
     customerPayment({ ...base(), gross: 40000, gatewayFee: 800 }),
     onlineSale({ ...base(), franchiseeId: 'F2', goods: 'brand', sellingPrice: 20000, cutBps: 1500, gatewayFee: 400 }),
     onlineSale({ ...base(), franchiseeId: 'F2', goods: 'brand', sellingPrice: 20000, cutBps: 1500, gatewayFee: 400 }),
@@ -216,7 +216,7 @@ describe('weekly settlement', () => {
   it('pays positive balances, with second approval above the threshold', () => {
     expect(plan.payouts).toEqual([
       { party: 'brand', orgId: 'B1', amount: rupees(10000), needsSecondApproval: true },
-      { party: 'franchisee', orgId: 'F2', amount: 33200, needsSecondApproval: false },
+      { party: 'franchisee', orgId: 'F2', amount: 34000, needsSecondApproval: false },
     ]);
   });
   it('raises a due for a negative franchisee, payable in 3 days', () => {

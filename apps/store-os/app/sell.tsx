@@ -142,7 +142,7 @@ export default function Sell() {
         <Brand subtitle="Sell" />
         <Card title={`Waiting for ${PAY_LABEL[p.method]} payment`} tone="accent">
           <P size={32} bold>{formatINR(waiting.total_paise)}</P>
-          <P muted>The money goes to QAPDA's account and is paid to you weekly, less the gateway fee. The bill completes when the payment gateway confirms it.</P>
+          <P muted>The money goes to QAPDA's account and is paid to you weekly in full (QAPDA pays the gateway fee). The bill completes when the payment gateway confirms it.</P>
           {p.test_mode ? (
             <>
               <Notice tone="warning">TEST PAYMENT GATEWAY — no real money. In the live app the customer pays on the Razorpay screen or by scanning the QAPDA UPI QR.</Notice>

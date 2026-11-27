@@ -249,14 +249,15 @@ This commit landed on the PR branch during the review. It posts no new ledger en
 
 ## Re-review of 0034 / 0035 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
 
-The reviewer wrote neither migration. Reviewed at PR head `39ff7c7`. Also checked 0033.
+The reviewer wrote neither migration. Reviewed at PR head `39ff7c7`; then also `cd2947f` (migration 0036, decision 0027), which landed during the review. Also checked 0033.
+My fix was first numbered 0036; it is now **0037**, because the build session took 0036.
 
 **How it was checked**
 - `pnpm test`: 135 passed. `pnpm typecheck`: clean. `pnpm db:test`: all checks pass, before and after the fix below.
 - Every race was reproduced with two `psql` sessions against a throwaway local Postgres (all migrations + fixtures).
   Nothing was run against qapda-qa.
 
-### Verdict: **OK after fixes.** R1 and R2 below must be fixed before merge. The fix is migration 0036 on branch `review/money-pr2-fixes`.
+### Verdict: **OK after fixes.** R1 and R2 below must be fixed before merge. The fix is migration 0037 on branch `review/money-pr2-fixes`.
 
 ### What the two migrations get right (checked, no change needed)
 
@@ -274,6 +275,25 @@ The reviewer wrote neither migration. Reviewed at PR head `39ff7c7`. Also checke
 | 0033 offline POS | Posts no money | No `post_entry`. The cash path goes `create_sale` → `complete_sale` and only marks stock as sold. |
 
 S3 books the fee as QAPDA's cost. That is how it already worked (QAPDA was bearing it without it showing in the books), so it does not decide "who bears it" for Param.
+
+### Migration 0036: QAPDA pays the gateway fee on every payment (decision 0027)
+
+**It posts what the decision says. No change is needed.**
+- `pos.payment_captured`: a ₹300 card sale credits the shop **₹300**, puts ₹294 in escrow, and books ₹6 to `gateway_fees`. This matches the new `posDigitalPayment`.
+- `b2c.settle_due`: compared line by line with the 0028 version, the only change is that the fee is no longer taken from the shop's share. All the rest (offers, own goods, referral, delivery) is identical. For example, a ₹900 order credits the shop ₹765 (₹900 − 15% cut), and the ₹18.40 fee booked at payment stays QAPDA's cost. This matches `splitOnlineSale` and `onlineSale`.
+- Every entry balances. Idempotency keys are unchanged. Grants are unchanged (`create or replace` keeps them).
+- Earlier versions of `settle_due` that still recover the fee (0025, 0027, 0028) are all replaced by 0036.
+
+**It answers S3** (who bears the gateway fee) and goes further: the fee on online and POS sales also moves from the shop to QAPDA.
+- It also changes a key business rule in CLAUDE.md and the PRD.
+- Decision 0027 quotes Param from the build session. I cannot see that session, so **Param should confirm the wording of decision 0027 before merge** (CLAUDE.md: "do not change without Param").
+
+**Business effect to know**
+- The fee is about 2% of every online and UPI/card payment, delivery fee included.
+- It now comes out of QAPDA's 15% cut, leaving about 13%.
+- On orders where an offer already uses up the cut (a negative cut), QAPDA's loss grows by the fee.
+
+**Nit:** `onlineSale` / `splitOnlineSale` still take a `gatewayFee` argument that no longer affects the split.
 
 ### Findings
 
@@ -295,7 +315,7 @@ S3 books the fee as QAPDA's cost. That is how it already worked (QAPDA was beari
 
 **Seen in the test data:** shop F was owed ₹3.44 net, but it had an open ₹1,124 payout and an open ₹780 due at the same time. `recover_due` took ₹780 from F's fee, and the ₹1,124 payout then became payable.
 
-**Fix (0036)**
+**Fix (0037)**
 - A run never makes a payout bigger than the current balance, or a due bigger than the current debt.
 - `pay_due` and `recover_due` refuse a due that the current balance no longer shows. Staff cancel it ("Cancel statement"), and the next run counts afresh. This is the same rule 0034 gave `mark_paid`.
 
@@ -312,23 +332,23 @@ S3 books the fee as QAPDA's cost. That is how it already worked (QAPDA was beari
 - Both succeeded, and the balance ended at **−₹780**.
 - QAPDA paid out ₹1,124 in cash and also gave ₹780 of goods against the same money.
 
-**Fix (0036):** `mark_paid` and `recover_due` take the same per-shop lock (`shop-balance:<org>`) as `place_refill`.
+**Fix (0037):** `mark_paid` and `recover_due` take the same per-shop lock (`shop-balance:<org>`) as `place_refill`.
 - Re-run after the fix: the payout waited for the refill, then was refused. Balance ₹344.
 - Lock order is safe: the refill never locks statement rows.
 
-#### N1: nit, fixed in 0036. The new `orders.place_refill` wrapper could be run by PUBLIC.
+#### N1: nit, fixed in 0037. The new `orders.place_refill` wrapper could be run by PUBLIC.
 `0035:163-176`. Migration 0020 had removed that permission. `anon` has no access to the `orders` schema, so nobody could actually reach it. Fixed with `revoke … from public`.
 
 #### Notes (no change needed to merge)
 1. **`b2c.decline` can be run by PUBLIC** (0032; `anon` can reach the `b2c` schema). It refuses anyone who is not the shop (`can_act`) and posts no money. Tidy it up later.
-2. **`run_week(cutoff)` with a past cutoff** compares against statements made later. The admin app always passes now(). With 0036's caps, it can no longer pay out or charge too much.
+2. **`run_week(cutoff)` with a past cutoff** compares against statements made later. The admin app always passes now(). With 0037's caps, it can no longer pay out or charge too much.
 3. **Cancelling a due that has a gateway payment in progress** voids that payment, so a late capture is then refused. The customer would have paid: the live gateway needs a refund step (earlier note 3).
 4. Locks use `hashtext`. If two different keys happen to give the same number, two unrelated actions just wait for each other. That is harmless.
 
 ### What is on branch `review/money-pr2-fixes`
-- `supabase/migrations/0036_settlement_balance_rechecks.sql`: R1, R2, N1. This is money code too and needs its own fresh review.
-- `db/tests/checks_0036.sql`: fails on the PR head and passes with 0036. R2 needs two sessions and was tested by hand, as above.
+- `supabase/migrations/0037_settlement_balance_rechecks.sql`: R1, R2, N1. This is money code too and needs its own fresh review.
+- `db/tests/checks_0037.sql`: fails on the PR head and passes with 0037. R2 needs two sessions and was tested by hand, as above.
 - `specs/ledger/SPEC.md`, `specs/ledger/CHANGELOG.md`, and `specs/b2c/SPEC.md:38` (the A1 wording).
 - No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
 
-Still open for Param, unchanged and not pre-empted by these fixes: S1, S2, S3 (who bears the fee), A1, A4. Before live money: S6, S7.
+Still open for Param: S1, S2, A1, A4. S3 is answered by decision 0027; Param should confirm it. Before live money: S6, S7.

@@ -48,4 +48,4 @@ Positive balances paid out (second approval above threshold); a negative franchi
   a payout is refused if the balance no longer covers it; staff can void an open statement (`settle.void_statement`).
   A run never makes a payout larger than the balance or a due larger than the debt; a due the current balance no longer
   shows cannot be paid or recovered from the fee, and a payout cannot be marked paid while the shop spends its balance
-  (same per-shop lock as refill-from-balance) (0036).
+  (same per-shop lock as refill-from-balance) (0037).

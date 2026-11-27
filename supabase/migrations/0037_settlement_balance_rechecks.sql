@@ -1,4 +1,4 @@
--- 0036 Fixes from the re-review of 0034 / 0035 (docs/reviews/money-review-pr2.md, "Re-review of 0034 / 0035"). Additive.
+-- 0037 Fixes from the re-review of 0034 / 0035 (docs/reviews/money-review-pr2.md, "Re-review of 0034 / 0035"). Additive.
 -- MONEY CODE: needs its own fresh review before merge (CLAUDE.md rule 8). No new business rule.
 --
 -- R1: a due made from an earlier balance could still be recovered from the fee (or paid) after the shop's balance had

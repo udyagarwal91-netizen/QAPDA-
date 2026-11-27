@@ -34,7 +34,7 @@ export default function Sales() {
       {err ? <Notice tone="danger">{err}</Notice> : null}
       <Card title={`${formatINR(cash + digital)} today`} tone="accent">
         <P>Cash in the drawer: <P bold>{formatINR(cash)}</P></P>
-        <P>UPI and card (paid by QAPDA weekly, less gateway fee): <P bold>{formatINR(digital)}</P></P>
+        <P>UPI and card (paid by QAPDA weekly, in full): <P bold>{formatINR(digital)}</P></P>
         <P muted size={13}>After returns. {done.length} bill{done.length === 1 ? '' : 's'}.</P>
       </Card>
       {sales === null ? <Card><P muted>Loading…</P></Card> : sales.length === 0 ? <Card><P muted>No bills yet today.</P></Card> : (

@@ -97,7 +97,8 @@ export function customerPayment(b: Base & { gross: Paise; gatewayFee: Paise }): 
 
 /**
  * Online sale, posted when the customer's return window closes. QAPDA keeps its agreed cut
- * (brand goods) or service charge (retailer's own goods) and the gateway fee; the retailer gets the balance.
+ * (brand goods) or service charge (retailer's own goods); the retailer gets the balance. The gateway fee was booked as
+ * QAPDA's cost when the customer paid (customerPayment) — QAPDA pays it (decision 0027).
  */
 export function onlineSale(
   b: Base & { franchiseeId: string; goods: 'brand' | 'own'; sellingPrice: Paise; cutBps: Bps; gatewayFee: Paise },
@@ -106,16 +107,16 @@ export function onlineSale(
   return entry({ ...b, kind: 'online_sale' }, [
     [Q('collections_pending'), 'debit', s.sellingPrice],
     [Q(b.goods === 'brand' ? 'qapda_online_cut' : 'qapda_service_charge'), 'credit', s.qapdaCut],
-    [Q('gateway_fees'), 'credit', s.gatewayFee],
     [O('franchisee_payable', b.franchiseeId), 'credit', s.toRetailer],
   ]);
 }
 
-/** Shop sale paid on the QAPDA UPI QR or card: the money is passed to the retailer, less the gateway fee. */
+/** Shop sale paid on the QAPDA UPI QR or card: the full amount is passed to the retailer; QAPDA pays the gateway fee (decision 0027). */
 export function posDigitalPayment(b: Base & { franchiseeId: string; amount: Paise; gatewayFee: Paise }): JournalEntry {
   return entry({ ...b, kind: 'pos_digital_payment' }, [
     [Q('escrow_cash'), 'debit', b.amount - b.gatewayFee],
-    [O('franchisee_payable', b.franchiseeId), 'credit', b.amount - b.gatewayFee],
+    ...(b.gatewayFee > 0 ? [[Q('gateway_fees'), 'debit', b.gatewayFee] as [AccountRef, 'debit' | 'credit', Paise]] : []),
+    [O('franchisee_payable', b.franchiseeId), 'credit', b.amount],
   ]);
 }
 

@@ -30,7 +30,7 @@ export default async function Payments() {
       <div className="flex flex-col gap-6">
         <div>
           <h1 className="text-2xl font-semibold">Payments</h1>
-          <p className="mt-1 text-muted-foreground">Now: {GATEWAY_LABEL[current.mode]}, fee {(current.fee_bps / 100).toFixed(2)}%. Captured payments post to the ledger; the shop is paid the amount less the gateway fee in the weekly settlement.</p>
+          <p className="mt-1 text-muted-foreground">Now: {GATEWAY_LABEL[current.mode]}, fee {(current.fee_bps / 100).toFixed(2)}%. Captured payments post to the ledger; the shop is paid the full amount in the weekly settlement; QAPDA pays the gateway fee (decision 0027).</p>
         </div>
         <GatewayForm current={current} />
         <FreightForm currentPaise={Number(freight?.value.paise ?? 0)} />

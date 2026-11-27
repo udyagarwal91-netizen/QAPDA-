@@ -65,5 +65,6 @@ export function splitOnlineSale(sellingPrice: Paise, cutBps: Bps, gatewayFee: Pa
   assertPaise(gatewayFee, 'gatewayFee');
   if (cutBps < 0 || cutBps > 10000) throw new Error('cut must be 0–100%');
   const qapdaCut = pctOf(sellingPrice, cutBps);
-  return { sellingPrice, qapdaCut, gatewayFee, toRetailer: sellingPrice - qapdaCut - gatewayFee };
+  // QAPDA pays the gateway fee out of its own cut (Param, 27 Nov 2026; decision 0027): the retailer gets price − cut.
+  return { sellingPrice, qapdaCut, gatewayFee, toRetailer: sellingPrice - qapdaCut };
 }

@@ -104,10 +104,10 @@ end $$;
 reset role;
 do $$ declare o uuid := current_setting('qapda.o1')::uuid; begin
   assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
-          where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable') = 90000 - 13500 - 1840, 'shop gets ₹900 − 15% − ₹18.40 fee';
+          where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable') = 90000 - 13500, 'shop gets ₹900 − 15%; QAPDA pays the ₹18.40 fee';
   assert ledger.balance(current_setting('qapda.rider')::uuid, 'rider_payable') = 3000, 'rider owed ₹30';
   assert ledger.balance(null, 'collections_pending') = 0, 'customer money fully settled';
-  raise notice 'ok: the shop is credited the sale less QAPDA''s cut and the gateway fee; the rider is owed ₹30; nothing left pending';
+  raise notice 'ok: the shop is credited the sale less QAPDA''s cut (QAPDA pays the gateway fee); the rider is owed ₹30; nothing left pending';
 end $$;
 
 -- A paid order cancelled by the customer before the shop accepts is refunded in full.

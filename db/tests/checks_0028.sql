@@ -54,7 +54,7 @@ select catalog.stop_price_rule(current_setting('qapda.rule')::uuid);
 reset role;
 do $$ declare o uuid := current_setting('qapda.o4')::uuid; begin
   assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
-          where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable') = 30000 - 4500 - 620, 'shop paid as if sold at MRP less 15%% and the fee';
+          where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable') = 30000 - 4500, 'shop paid as if sold at MRP less 15%% (QAPDA pays the fee)';
   assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
           where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'qapda_online_cut') = 1500, 'QAPDA''s cut absorbs the ₹30 discount';
   assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id

@@ -38,8 +38,12 @@
   online order: escrow credited the full refund, the gateway keeps its fee), S5 (one balance-spending action per shop /
   wallet at a time), A2 (decline locks the order), A1 (home shop keeps the referral share per PRD 19.6 until Param decides).
 
+## QAPDA pays the gateway fee — 2026-11-27
+- Migration 0036 (money code): online settlement and POS UPI/card credit the shop the full amount; the gateway fee stays
+  QAPDA's cost. `splitOnlineSale.toRetailer` = price − cut; `posDigitalPayment` books the fee to `gateway_fees`. Decision 0027.
+
 ## Re-review of 0034 / 0035 — 2026-11-27
-- Migration 0036 (money code, needs its own fresh review): R1 weekly run caps a payout at the balance and a due at the debt;
+- Migration 0037 (money code, needs its own fresh review): R1 weekly run caps a payout at the balance and a due at the debt;
   `pay_due` / `recover_due` refuse a due the current balance no longer shows (no fee taken for a debt that is gone);
   R2 `mark_paid` and `recover_due` take the per-shop balance lock used by refill-from-balance; N1 `orders.place_refill`
-  not executable by PUBLIC. Checks: db/tests/checks_0036.sql. Report: docs/reviews/money-review-pr2.md.
+  not executable by PUBLIC. Checks: db/tests/checks_0037.sql. Report: docs/reviews/money-review-pr2.md.

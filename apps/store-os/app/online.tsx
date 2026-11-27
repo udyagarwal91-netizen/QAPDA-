@@ -1,7 +1,7 @@
 /**
  * Online orders (PRD 5.2, 16.4, 19.1 "Sell online", "Deliver"). Set the shop's location and go online; accept orders;
  * pick each piece by scanning it; deliver with your own boy (enter the customer's 4-digit code) or call a QAPDA rider.
- * The money comes to you 12 hours after delivery, less QAPDA's cut and the gateway fee.
+ * The money comes to you 12 hours after delivery, less QAPDA's cut (QAPDA pays the gateway fee).
  */
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -77,7 +77,7 @@ export default function Online() {
       <Brand subtitle="Online orders" />
       {owner ? (
         <Card title={prof?.online ? 'Your shop is online' : 'Sell online'} tone={prof?.online ? 'accent' : undefined}>
-          <P muted>Customers within 5 km see your brand stock at QAPDA's price. You deliver with your own boy (the delivery fee is yours) or a QAPDA rider. You get the sale 12 hours after delivery, less QAPDA's cut and the gateway fee.</P>
+          <P muted>Customers within 5 km see your brand stock at QAPDA's price. You deliver with your own boy (the delivery fee is yours) or a QAPDA rider. You get the sale 12 hours after delivery, less QAPDA's cut (QAPDA pays the gateway fee).</P>
           {prof ? <P size={14}>Location {prof.lat.toFixed(4)}, {prof.lng.toFixed(4)}{prof.pincode ? ` · PIN ${prof.pincode}` : ''} · {prof.own_delivery ? 'own delivery boy' : 'QAPDA riders only'}</P> : null}
           <Field label="PIN code" keyboardType="number-pad" maxLength={6} value={pin} onChangeText={setPin} />
           <Button title="Set location from this phone (GPS)" variant="outline" disabled={busy} onPress={() => void gps().then((p) => save(p, prof?.online ?? false, prof?.own_delivery ?? true)).catch((e: Error) => setMsg({ tone: 'danger', text: e.message }))} />
