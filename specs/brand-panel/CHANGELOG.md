@@ -25,3 +25,6 @@
 
 ## 0.8.0 — 2026-11-27
 - Settlements: amount owed now, weekly statements and their payout references.
+
+## 0.9.0 — 2026-11-27
+- Consignment stock: pieces and value at each shop, returnable / closing / past day 30, sold, on the way.

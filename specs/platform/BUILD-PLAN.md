@@ -4,9 +4,9 @@
 |---|---|---|
 | Foundation | 1–2 | Done — database, security, ledger, QR; app setup, login, admin shell (steps 1–3 of NEXT-SLICE-PROMPT) |
 | B2B core | 3–12 | In progress — stickers, box labels, offline scans, receive by box, return boxing; catalog and Brand Panel listing (step 4). franchisee joining + fee by bank transfer, first B2B order split by brand (Store OS web version). packing station with QR scanning, stickers, box labels, dispatch (step 6). receive by box in Store OS (step 7) |
-| Shop: POS, settlement | 13–15 | In progress — POS core (step 8: scan, cash / UPI / card via gateway, GST invoice, returns). own products (step 9), stock and stock count (step 10). Next: offline billing; then refill (Param: POS first) |
+| Shop: POS, settlement | 13–15 | Built on QA — POS (cash / UPI / card via gateway, GST invoice, returns), own products, stock and stock count, refill, replace and refund, day-30 close, weekly settlement (steps 8–13). Not yet: offline billing |
 | Pilot gate: 3 brands, 10 franchisees, one pincode | 15 | |
-| B2C and delivery | 16–23 | |
+| B2C and delivery | 16–23 | Built on QA — customer web app, online orders, pick by scan, own boy or QAPDA rider, delivery code, settlement after the return window (step 14). Not yet: customer returns / reverse pickup, try-and-buy, online GST invoice, own products online, maps and live tracking, WhatsApp |
 | AI and scale | 24–30 | |
 | Full launch | 30 | |
 

@@ -28,3 +28,6 @@
 ## 0.6.0 — 2026-11-26
 - Migration 0019: shop stock view and stock count (pieces not found are treated as sold). `returnWindow`, `auditDue`.
   Decision 0014. Switches `inventory.stock_view`, `inventory.stock_audit`.
+
+## 0.7.0 — 2026-11-27
+- Migration 0024: decision piece moves (to shop, to brand, write off); `consignment` (brand) and `stock_age` (QAPDA).

@@ -28,3 +28,6 @@
 ## 0.7.0 — 2026-11-27
 - Migration 0021: returns to the brand, replace credit and replace orders, exit refund (fee_refund), reverse freight
   (money code). core/orders: returns client. Decision 0016.
+
+## 0.8.0 — 2026-11-27
+- Migration 0024: `orders.decide_discrepancy` (QAPDA). core/orders: `decideDiscrepancy`, `OUTCOME_LABEL`. Decision 0019.

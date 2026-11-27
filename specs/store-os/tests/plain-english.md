@@ -77,3 +77,9 @@ QAPDA Admin: https://qapda-admin.vercel.app with **90000 00001**.
 36. Brand Panel → Settlements: the statement shows "Paid · UTR…". Shop → My money: balance, fee held, statements.
 37. A shop that owes: "Pay ₹… by UPI" (test gateway) → paid; or after 3 days Admin "Recover from fee"; Refill is blocked
     while it is overdue (database tests).
+
+## Problems decided, reports (tested live 27 Nov 2026)
+38. Admin → Orders → an open receiving problem → decision + reason → Decide → it disappears from the open list; the shop
+    and the brand see "Decided".
+39. Admin → Stock age: Demo Shop's pieces by day bands. Admin → Audit log → the decision is listed (filter by action).
+40. Brand Panel → Consignment stock: pieces at Demo Shop, value at the brand's rate, returnable / closing / past 30 / sold.

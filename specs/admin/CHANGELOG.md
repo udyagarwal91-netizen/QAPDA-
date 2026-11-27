@@ -29,3 +29,7 @@
 
 ## 0.9.0 — 2026-11-27
 - Riders & online orders: add riders (they log in at /fleet), online order counts, settle delivered orders now.
+
+## 0.10.0 — 2026-11-27
+- Orders: decide each receiving / return problem (to the shop, to the brand, written off, no change) with a reason.
+  Stock age and Audit log screens. Migration 0024, decision 0019.
