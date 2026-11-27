@@ -23,3 +23,7 @@
 ## 0.3.2 — 2026-11-27
 - Migration 0054 (money code, from the money review of 0051/0052/0053): only today can be charged; a past day (not shown)
   is never charged (P1). `checks_0050` / `checks_0052` no longer bill past days.
+
+## 0.3.3 — 2026-11-27
+- Migration 0055 (money code, from the money review of 0054): the daily job charges nothing while `engage.ads` is switched
+  off (Q1), and a run for a date other than today changes nothing — it no longer ends a placement already paid for today (Q2).

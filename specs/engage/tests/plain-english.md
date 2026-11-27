@@ -21,3 +21,5 @@ Automatic: `db/tests/checks_0029.sql` (run by `pnpm db:test`), `core/engage/enga
 5. Stop a placement → the next morning it is not charged and the wallet does not drop (0052).
 6. A 3-day placement → after day 3 it shows "ended"; the wallet dropped by exactly ₹600 in all (0052).
 7. Staff run the daily job for yesterday (a night it was missed) → nothing is charged; yesterday was not shown (0054).
+8. QAPDA switches sponsored placements off → the next morning no placement is charged and the wallet does not drop; switch on again → it is charged from that day (0055).
+9. A 2-day placement on its last paid day; staff run the daily job for an earlier date → the placement is still shown today (0055).

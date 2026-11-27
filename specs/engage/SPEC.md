@@ -36,5 +36,6 @@ GST invoice on recharge; real AI model; WhatsApp provider sending, templates and
 - Views counted (`count_views`), never charged. Sponsored products listed first with a "Sponsored" label.
 - Guards (0052): one running placement per product (the database refuses a second, even from two clicks at once). A day is
   charged only while the placement is running, only up to the days bought, and only for today (0054: never a past day,
-  which was not shown, nor a future one). A view is skipped (not counted) if the placement is busy being billed or stopped, so the public never waits on
+  which was not shown, nor a future one). The job charges nothing while the switch `engage.ads` is off (nothing is shown then), and a run
+  for any date other than today does nothing at all — it neither charges nor ends a placement (0055). A view is skipped (not counted) if the placement is busy being billed or stopped, so the public never waits on
   money work. Lock order: product → campaign → wallet.

@@ -1299,3 +1299,60 @@ down is still charged; a stopped ad disappears at once although today's ₹200 s
 - `db/tests/checks_0049.sql` and `checks_0051.sql` (the exit box is sent). `checks_0050.sql` and `checks_0052.sql` (no past-day billing).
 - `specs/{ledger,engage,orders}/SPEC.md`, the CHANGELOGs, the plain-English tests, and this report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0054 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0054_money_review_0051_0053_fixes.sql`, `checks_0054.sql` or the changed `checks_0049`–`0052`.
+Reviewed at PR head `65cca25`, against decisions 0034–0037 and findings M1 and P1 of "Review of 0051 / 0052 / 0053".
+Param's decisions were not reopened. **L2** (Replace after an exit has started) is still open for Param and was not decided here.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass) at `65cca25`, and again with 0055.
+- A throwaway local Postgres with every migration and check as fixtures, plus new scenarios (below). Nothing was run against qapda-qa.
+- `checks_0055.sql` fails on 0054 alone (both scenarios reproduced first) and passes with 0055.
+
+### Verdict: **OK to merge.** 0054 closes M1 and P1 and needs no change.
+Two should-fix items in the ads job were found (Q1 pre-existing since 0050, Q2 from 0052). Neither is caused by 0054.
+The fix is migration **0055** on branch `review/money-pr2-0054`. Recommended before the `engage.ads` switch is first
+turned on. 0055 is money code, so it needs its own short fresh review (rule 8).
+
+### What is right (checked, no change needed)
+| Check | Result |
+|---|---|
+| M1: packed then cancelled box | `checks_0054` repeats the review's example: fee ₹300, pieces A (Replace) and B. Exit box with B packed: credit still reserved (₹120), so a ₹180 due recovers **₹60**. After the cancel, reserve ₹240 = fee ₹240. Day 30 has no gap. |
+| A sent box cannot be cancelled | `orders.cancel_return` (`0021_returns.sql:197`) refuses anything not `packed`. Nothing redefines it later. No code sets a `sent` or `inspected` return back to `packed` (only `inspect_return` updates status, sent → inspected). Ran it: "This return is already sent". |
+| `shop_exiting` only goes from false to true | Before 0054, cancelling a packed box could flip it back to false and *raise* the reserve. That is the M1 harm. Now only packed → sent (and org → `exited`) change it, and both only *lower* the reserve. `send_return` takes no `shop-balance` lock. That is safe: a due recovery running at the same moment sees the old, higher reserve and takes less, never more. |
+| Exit refund still right | Scenario: fee ₹300, A (MRP ₹300, brand ₹120) accepted for Replace, B kept. Packed exit box: reserved ₹240, free ₹60. Sent: credit released, reserved ₹120 (B, still open), free ₹180. Inspected: refund **₹150** (half of B's ₹300 MRP, below the free ₹180). Fee left ₹150, reserve ₹0. Unused Replace credit is not refunded (0034 §3). Refill pieces still get their refill price back (0049 path, unchanged). The refund is computed while the box is `sent`, so `shop_exiting` is already true. Same result as under 0051. |
+| P1: today only | `charge_ad_day:29` refuses `d <> engage.today()`. `engage.today()` is `now()` in IST, and `now()` is fixed for the whole transaction. So `start_ad` and the 00:20 job (one transaction each, default `d = today()`) always pass exactly the day that the check compares against, even when the call crosses midnight. A `start_ad` at 23:59 IST charges that day. The 00:20 job then finds the next day unpaid and charges it once. A start between 00:00 and 00:20 charges today, and the job sees the `ad_days` row and skips. Nothing can be charged twice: the row lock, the `ad_days` primary key and the key `ad:<campaign>:<date>` are all unchanged. |
+| Changed checks | `checks_0049`/`0051` now send the exit box (inserted as `sent` in 0049, via `send_return` in 0051). `checks_0050`/`0052` insert test `ad_days` rows for earlier nights with no money moved, and count ledger entries directly. They test the same things as before. |
+| Entries, keys, grants, locks | 0054 posts nothing. `shop_exiting` and `charge_ad_day`: only `postgres` and `service_role` (`pg_proc.proacl`). 0054 adds no lock. Lock order is unchanged: shop-balance → reads; product → campaign → wallet. All journal lines net to 0 after every check and scenario. |
+
+### Findings
+
+#### Q1: should fix, pre-existing since 0050 (fixed in 0055). With ads switched off, the 00:20 job still charges every running placement
+`0052_sponsored_placements_fixes.sql:61-77` (`bill_ads`) never checks the switch `engage.ads`. `sponsored()` (`0050:130`) does, so nothing is shown.
+- **Reproduced:** a 5-day ₹200/day placement is running. QAPDA turns `engage.ads` off (to pause the feature, or because of a problem). The next night the job takes **₹200** from the brand's wallet and uses up one of its 5 days. `sponsored()` returns nothing. With 30 running placements and the switch off for 5 days, that is **₹30,000** charged for ads nobody saw. This is the same harm P1 fixed (a charge for a day not shown).
+- **Fix (0055):** the job charges nothing while the global switch is off. The placement stays `active` and unbilled, and no bought day is used up. It is charged again from the day the switch is back on. No money moves, so no rule is invented. If Param would rather *pause* placements when ads are switched off, that is a one-line change.
+
+#### Q2: should fix, small (fixed in 0055). A staff run of `bill_ads(<another date>)` can end a placement that is paid for today
+`0052:68-71`: when every bought day is paid, a run for date `d` ends the placement if no day `d` is recorded. For any date other than today this is wrong.
+- **Reproduced:** a 2-day placement, paid for yesterday and today (₹400). Staff re-run the job for an earlier date (the "missed night" case from P1). The placement is set `ended` and disappears for the rest of today, which was **₹200 paid and not shown**. A run for tomorrow does the same.
+- **Fix (0055):** only today can be charged (0054), so `bill_ads` now does nothing at all for any other date (returns 0).
+
+#### N1: nit, no change. A paid day is not shown from 00:00 to 00:20 IST
+`sponsored()` needs today's `ad_days` row, and the job writes it at 00:20. Each paid day shows for about 23 h 40 min. This is harmless (the night is low traffic). Worth knowing if a brand asks.
+
+#### N2: nit, no change. The `created_at` test in `charge_ad_day:29` is now redundant
+Today is never before the start day, so `d < created_at date` can no longer be true once `d = today`. It is harmless.
+
+#### N3: nit, housekeeping. `apps/customer/tsconfig.tsbuildinfo` is tracked in git and changed in `65cca25`
+It is a build cache (412 KB), not code. Suggest untracking it and adding `*.tsbuildinfo` to `.gitignore` in a later
+commit. It has no effect on money.
+
+Still open for Param (unchanged): **L2** (refuse Replace once an exit box is sent?). From 0050: **N1** (a product taken
+down is still charged) and **N2** (a stopped ad disappears at once, although today's ₹200 stays).
+
+### What is on branch `review/money-pr2-0054` (from PR head `65cca25`)
+- `supabase/migrations/0055_money_review_0054_fixes.sql` (Q1, Q2) and `db/tests/checks_0055.sql`.
+- `specs/engage/SPEC.md`, `specs/engage/CHANGELOG.md`, `specs/engage/tests/plain-english.md` (tests 8 and 9), and this report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
