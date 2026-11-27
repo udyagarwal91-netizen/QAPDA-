@@ -46,9 +46,10 @@ Positive balances paid out (second approval above threshold); a negative franchi
   or recovered from the fee after 3 days (`due_recovered_from_fee`); Refill blocked while overdue.
 - One day-30 close and one weekly run at a time (0034); a weekly run counts only money not covered by open statements;
   a payout is refused if the balance no longer covers it; staff can void an open statement (`settle.void_statement`).
-  A run never makes a payout larger than the balance or a due larger than the debt; a due the current balance no longer
-  shows cannot be paid or recovered from the fee, and a payout cannot be marked paid while the shop spends its balance
-  (same per-shop lock as refill-from-balance) (0037).
+  A run never makes a payout larger than the balance or a due larger than the debt, and a payout cannot be marked paid
+  while the shop spends its balance (same per-shop lock as refill-from-balance) (0037). A due is paid or recovered for
+  the smaller of the statement and the shop's current debt (recovery only from the free fee); only a due the balance no
+  longer shows at all is refused, and staff cancel it (0048).
   An open statement counts as cover only in its own direction: an open payout reduces the next payout, an open due
   the next due; a stale statement in the other direction is left for staff to void (0043).
 - Payouts are started before the bank transfer ("Start payout", status `processing`; refill-from-balance cannot spend a

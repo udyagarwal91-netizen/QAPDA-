@@ -15,6 +15,8 @@ Each line is a situation and the result you should see. Every one is also an aut
 11. He returns all ₹20,000 of goods within 30 days → gets ₹10,000 back. Returns ₹5,000 → ₹2,500.
 12. Weekly run: brand owed ₹10,000 with a ₹5,000 approval threshold → waits for a second approver.
 13. He owes ₹80 reverse freight → due in 3 days; unpaid by day 4 → taken from his fee.
+    If a ₹100 online sale comes in first (he now owes ₹2,900 of a ₹3,000 due), paying charges ₹2,900 and recovery takes
+    ₹2,900 (only from the free fee); Refill opens again. If he owes nothing any more, Pay and Recover are refused.
 14. Try to edit or delete any ledger line → refused by the database. Same payment notice twice → posted once.
 15. His fee holds ₹240 for two first-stock pieces (₹120 brand each). He sent a refill piece back for Replace (₹120 left
     over) and ordered a ₹120 replacement. On exit he returns one first-stock piece (MRP ₹300) → gets ₹120 back (not ₹0);
