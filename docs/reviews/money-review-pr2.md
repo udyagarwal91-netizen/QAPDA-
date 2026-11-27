@@ -696,4 +696,4 @@ The reviewer wrote none of `0045_fee_reserve_refill_money_payout_record.sql`, `d
 - **Note 1 of the review of 0038–0044 (replacement of a refill piece on exit):** the shop gets back only the fee. The
   replacement is refunded at half its MRP from the free fee, and the refill money left over stays with QAPDA. Unused
   replace credit is not refunded either. This is what 0045 and 0047 already do, so no change is needed.
-- **The ₹50,000 cap (note 4):** Param asked whether a payout limit is needed at all. Not decided yet. No change was made, and PRD 20.5 still stands.
+- **The ₹50,000 cap (note 4):** keep the second approval, with no cap on the threshold. No change: PRD 20.5 and decision 0029 stand.

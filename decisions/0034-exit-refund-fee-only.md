@@ -18,4 +18,7 @@ No code change: migrations 0045 and 0047 already behave this way.
 Unchanged: a refill piece itself, returned on exit within 30 days, still gets back the refill price paid (0028 §2,
 "A"). Fee-funded pieces still get half their MRP. The fee never goes negative.
 
-Open: whether to keep the second approval for large payouts (PRD 20.5, decision 0029). See the review, note N6.
+4. **Second approval for large payouts: keep it, no cap.** "Keep the second approval, no cap." Payouts above the
+   approval threshold still need a second staff member (PRD 20.5, decisions 0029 and 0033). There is no ceiling on
+   how high an admin may set the threshold. Every change to it is audited. This closes note 4 of the review of
+   0038–0044. No code change.
