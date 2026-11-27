@@ -76,3 +76,9 @@
   of refill pieces not yet delivered; G2 the fee reserve also covers fee-funded goods ordered or on the way; G3 a started
   payout is always recorded by "Mark paid". Checks: db/tests/checks_0045.sql (fails on the PR head, passes with 0045).
   Report: docs/reviews/money-review-pr2.md ("Review of 0038 / 0039 / 0043 / 0044").
+
+## Review of 0038–0044 — 2026-11-27
+- Migration 0045 = the fresh reviewer's fixes G1 (left-over refill money counted exactly), G2 (fee reserve also covers
+  fee-funded goods ordered or on the way — Param to confirm), G3 (a started payout is always recorded; an overdraw
+  becomes a due). Needs its own fresh review. 0046: settlement functions closed to PUBLIC (note 6). Admin asks before
+  cancelling a started payout (note 7).

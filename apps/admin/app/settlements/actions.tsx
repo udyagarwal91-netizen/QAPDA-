@@ -46,7 +46,7 @@ export function PayoutAction({ id, approved, processing }: { id: string; approve
         {approved ? <span className="text-xs text-muted-foreground">Approved — another staff member pays</span>
           : <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(async () => { await approvePayout(rpc(browserSupabase()), id); return 'Approved. A different staff member now starts and records the payment.'; })}>Approve (large payout)</Button>}
       </>)}
-      <VoidButton id={id} busy={busy} act={act} />
+      <VoidButton id={id} busy={busy} act={act} started={processing} />
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
     </div>
   );
@@ -64,8 +64,10 @@ export function RecoverAction({ id }: { id: string }) {
 }
 
 /** Cancel an open statement that is out of date; the next weekly run counts the balance afresh (money review B2). */
-function VoidButton({ id, busy, act }: { id: string; busy: boolean; act: (f: () => Promise<string>) => Promise<void> }) {
+function VoidButton({ id, busy, act, started = false }: { id: string; busy: boolean; act: (f: () => Promise<string>) => Promise<void>; started?: boolean }) {
   return <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
+    // A started payout may already have been transferred: cancelling it would leave money out of the books (review note 7).
+    if (started && !window.confirm('This payout was started. Cancel it ONLY if the bank transfer did NOT happen. Did the transfer NOT happen?')) return;
     const why = window.prompt('Why cancel this statement? (it is counted again in the next weekly run)');
     if (why && why.trim().length >= 3) void act(async () => { await voidStatement(rpc(browserSupabase()), id, why.trim()); return 'Statement cancelled.'; });
   }}>Cancel statement</Button>;
