@@ -49,3 +49,5 @@ Positive balances paid out (second approval above threshold); a negative franchi
   A run never makes a payout larger than the balance or a due larger than the debt; a due the current balance no longer
   shows cannot be paid or recovered from the fee, and a payout cannot be marked paid while the shop spends its balance
   (same per-shop lock as refill-from-balance) (0037).
+  An open statement counts as cover only in its own direction: an open payout reduces the next payout, an open due
+  the next due; a stale statement in the other direction is left for staff to void (0043).

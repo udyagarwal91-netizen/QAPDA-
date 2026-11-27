@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { rpc } from '@qapda/auth-ui';
-import { approvePayout, formatINR, markPaid, recoverDue, runDay30, runWeek, voidStatement } from '@qapda/ledger';
+import { approvePayout, formatINR, markPaid, startPayout, recoverDue, runDay30, runWeek, voidStatement } from '@qapda/ledger';
 import { browserSupabase } from '@qapda/supabase';
 import { Button, Input, Notice } from '@qapda/ui';
 
@@ -32,15 +32,20 @@ export function RunButtons() {
   );
 }
 
-export function PayoutAction({ id, approved }: { id: string; approved: boolean }) {
+export function PayoutAction({ id, approved, processing }: { id: string; approved: boolean; processing: boolean }) {
   const { busy, msg, act } = useAct();
   const [ref, setRef] = useState('');
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Input aria-label="Bank reference (UTR)" placeholder="Bank reference (UTR)" value={ref} onChange={(e) => setRef(e.target.value)} className="h-9 w-48" />
-      <Button size="sm" disabled={busy || !ref.trim()} onClick={() => void act(async () => { await markPaid(rpc(browserSupabase()), id, ref); return 'Recorded as paid.'; })}>Mark paid</Button>
-      {approved ? <span className="text-xs text-muted-foreground">Approved — another staff member pays</span>
-        : <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(async () => { await approvePayout(rpc(browserSupabase()), id); return 'Approved. A different staff member now records the payment.'; })}>Approve (large payout)</Button>}
+      {processing ? (<>
+        <span className="text-xs text-muted-foreground">Started — make the bank transfer, then record it</span>
+        <Input aria-label="Bank reference (UTR)" placeholder="Bank reference (UTR)" value={ref} onChange={(e) => setRef(e.target.value)} className="h-9 w-48" />
+        <Button size="sm" disabled={busy || !ref.trim()} onClick={() => void act(async () => { await markPaid(rpc(browserSupabase()), id, ref); return 'Recorded as paid.'; })}>Mark paid</Button>
+      </>) : (<>
+        <Button size="sm" disabled={busy} onClick={() => void act(async () => { await startPayout(rpc(browserSupabase()), id); return 'Started. Make the bank transfer now, then record its reference.'; })}>Start payout</Button>
+        {approved ? <span className="text-xs text-muted-foreground">Approved — another staff member pays</span>
+          : <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(async () => { await approvePayout(rpc(browserSupabase()), id); return 'Approved. A different staff member now starts and records the payment.'; })}>Approve (large payout)</Button>}
+      </>)}
       <VoidButton id={id} busy={busy} act={act} />
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
     </div>

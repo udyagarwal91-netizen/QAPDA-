@@ -31,16 +31,17 @@ set role authenticated;
 select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', false);
 do $$ declare st uuid := current_setting('qapda.st39')::uuid; begin
-  begin perform settle.mark_paid(st, 'UTR39A'); raise exception 'FAIL: paid ₹60,000 without approval';
+  begin perform settle.start_payout(st); raise exception 'FAIL: paid ₹60,000 without approval';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
   perform settle.approve_payout(st);
-  begin perform settle.mark_paid(st, 'UTR39A'); raise exception 'FAIL: approver paid it';
+  begin perform settle.start_payout(st); raise exception 'FAIL: approver paid it';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c2', false);
 do $$ declare st uuid := current_setting('qapda.st39')::uuid; begin
   begin perform settle.set_approval_threshold(0); raise exception 'FAIL: ops changed the threshold';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  perform settle.start_payout(st);   -- 0044
   perform settle.mark_paid(st, 'UTR39A');
   raise notice 'ok: a payout above ₹50,000 needs one staff member to approve and a different one to pay';
 end $$;

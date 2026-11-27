@@ -31,12 +31,13 @@ end $$;
 set role authenticated;
 do $$ declare a constant uuid := '10000000-0000-0000-0000-00000000000a'; st uuid := (select id from settle.statements where run_id = current_setting('qapda.r1')::uuid and org_id = a);
               r3 uuid; begin
-  begin perform settle.mark_paid(st, 'UTR0034'); raise exception 'FAIL: paid more than the balance';
+  begin perform settle.start_payout(st); raise exception 'FAIL: paid more than the balance';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
   perform settle.void_statement(st, 'Balance changed');
   assert (select status from settle.statements where id = st) = 'void', 'voided';
   r3 := settle.run_week(now());
   assert (select amount_paise from settle.statements where run_id = r3 and org_id = a) = (settle.my_balance(a) ->> 'balance_paise')::bigint, 'new run pays the new balance';
+  perform settle.start_payout((select id from settle.statements where run_id = r3 and org_id = a));   -- 0044
   perform settle.mark_paid((select id from settle.statements where run_id = r3 and org_id = a), 'UTR0034B');
   assert (settle.my_balance(a) ->> 'balance_paise')::bigint = 0, 'brand paid exactly once';
   raise notice 'ok: a payout the balance no longer covers is refused; voided and re-run, the brand is paid exactly once';

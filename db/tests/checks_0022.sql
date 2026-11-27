@@ -44,6 +44,7 @@ do $$ declare r uuid; br bigint := (settle.my_balance('10000000-0000-0000-0000-0
   assert s.direction = 'due' and s.amount_paise = 5000 and s.due_by > now() + interval '2 days', 'shop G owes ₹50 within 3 days';
   begin perform settle.mark_paid((select id from settle.statements where run_id = r and org_id = '10000000-0000-0000-0000-00000000000a'), ''); raise exception 'FAIL: payout without reference';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  perform settle.start_payout((select id from settle.statements where run_id = r and org_id = '10000000-0000-0000-0000-00000000000a'));   -- 0044: start before the bank transfer
   perform settle.mark_paid((select id from settle.statements where run_id = r and org_id = '10000000-0000-0000-0000-00000000000a'), 'UTR0000TEST1');
   begin perform settle.mark_paid((select id from settle.statements where run_id = r and org_id = '10000000-0000-0000-0000-00000000000a'), 'again'); raise exception 'FAIL: paid twice';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;

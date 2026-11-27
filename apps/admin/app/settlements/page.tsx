@@ -41,7 +41,7 @@ export default async function Settlements() {
             <Card key={r.id}>
               <CardHeader>
                 <CardTitle>Week to {when(r.cutoff)}</CardTitle>
-                <CardDescription>Payouts {formatINR(pay.reduce((a, x) => a + x.amount_paise, 0))} ({pay.filter((x) => x.status === 'open').length} open) · Dues {formatINR(due.reduce((a, x) => a + x.amount_paise, 0))}</CardDescription>
+                <CardDescription>Payouts {formatINR(pay.reduce((a, x) => a + x.amount_paise, 0))} ({pay.filter((x) => x.status === 'open' || x.status === 'processing').length} open) · Dues {formatINR(due.reduce((a, x) => a + x.amount_paise, 0))}</CardDescription>
               </CardHeader>
               <CardContent>
                 {rows.length === 0 ? <p className="text-sm text-muted-foreground">Nothing to settle.</p> : (
@@ -53,7 +53,7 @@ export default async function Settlements() {
                           {x.direction === 'payout' ? <span>QAPDA pays {formatINR(x.amount_paise)}</span> : <span>Owes QAPDA {formatINR(x.amount_paise)} by {x.due_by ? when(x.due_by) : ''}</span>}
                           <Badge tone={x.status === 'open' ? 'warning' : 'success'}>{STATEMENT_STATUS[x.status]}{x.reference && x.reference !== 'gateway' ? ` · ${x.reference}` : ''}</Badge>
                         </span>
-                        {x.direction === 'payout' && x.status === 'open' ? <PayoutAction id={x.id} approved={!!(x as Statement & { approved_by?: string | null }).approved_by} /> : null}
+                        {x.direction === 'payout' && (x.status === 'open' || x.status === 'processing') ? <PayoutAction id={x.id} processing={x.status === 'processing'} approved={!!(x as Statement & { approved_by?: string | null }).approved_by} /> : null}
                         {x.direction === 'due' && x.status === 'open' && x.due_by && x.due_by < now ? <RecoverAction id={x.id} /> : null}
                       </li>
                     ))}

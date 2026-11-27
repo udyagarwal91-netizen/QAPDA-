@@ -58,3 +58,14 @@
 - Migration 0039 (money code): `b2c.orders.cut_bps / service_bps / rider_paise` locked by trigger; `settle_due` uses them.
   `settle.approve_payout`, `approval_threshold` (default ₹50,000), `set_approval_threshold` (admin); `mark_paid` needs a
   different approver above the threshold. Admin → Settlements "Approve (large payout)". Decision 0029.
+
+## Review of 0037 — 2026-11-27
+- Migration 0043 (money code, needs its own fresh review; posts no money): a weekly run counts only open statements in
+  the same direction as the balance (a payout covers a payout, a due covers a due), so a stale open statement no longer
+  makes every later run issue another statement for the same money. Checks: db/tests/checks_0043.sql.
+  Report: docs/reviews/money-review-pr2.md ("Review of 0037").
+
+## Start payout — 2026-11-27
+- Migration 0044 (money code): statement status `processing`; `settle.start_payout`; `mark_paid` only after start;
+  void releases a started payout; run_week counts started payouts; refill from balance cannot spend a started payout.
+  Admin → Settlements: Start payout → Mark paid. Decision 0033.

@@ -57,7 +57,7 @@ select pg_temp.move_f(-1300);   -- the balance falls below the open ₹3 payout:
 
 set role authenticated;
 do $$ declare f constant uuid := '10000000-0000-0000-0000-00000000000f'; r uuid; begin
-  begin perform settle.mark_paid(current_setting('qapda.pay37')::uuid, 'UTR0037'); raise exception 'FAIL: paid a stale payout';
+  begin perform settle.start_payout(current_setting('qapda.pay37')::uuid); raise exception 'FAIL: paid a stale payout';
   exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; end;
   r := settle.run_week(now() + interval '10 years');
   assert (select amount_paise from settle.statements where run_id = r and org_id = f and direction = 'due') = 1000,
