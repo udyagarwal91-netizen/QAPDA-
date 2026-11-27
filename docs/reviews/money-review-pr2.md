@@ -600,3 +600,93 @@ and pieces dispatched but not yet received.
 
 Still open for Param: confirm G2's reading of the reserve, note 1 (the replacement of a refill piece on exit), the
 ₹50,000 threshold (note 4). (Decisions 0027 and 0028 were confirmed by Param in the build session.)
+
+## Review of 0045 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0045_fee_reserve_refill_money_payout_record.sql`, `db/tests/checks_0045.sql` or
+`0046_settle_grants.sql`. Reviewed at PR head `151ced2`. Decisions 0027 and 0028 were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass, on the PR head and with 0047 below).
+- A throwaway local Postgres: one copy with every migration up to 0044 and every existing check as fixtures, and one
+  with 0045 and 0046 added. Nothing was run against qapda-qa.
+- The 0045 backfill was run on data made under 0038's rules. The fee reserve was traced through each step of an order.
+  One race was run with two `psql` sessions.
+
+### Verdict
+
+| Migration | Verdict |
+|---|---|
+| 0045 G1 left-over refill money | **OK.** It is counted exactly and the backfill is correct |
+| 0045 G2 fee reserve covers goods ordered or on the way | **OK after fixes.** Nothing is reserved twice and cancelling releases the reserve. H1 must be fixed: replacement goods are reserved twice over, once by the fee and once by the refill money |
+| 0045 G3 a started payout is always recorded | **OK** |
+| 0046 grants | **OK to merge** |
+
+**Overall: OK after fixes.** The fix is migration **0047** on branch `review/money-pr2-0045`
+(`db/tests/checks_0047.sql` fails on the PR head and passes with 0047). 0047 is money code and needs its own fresh review.
+
+### What is right (checked, no change needed)
+
+| Check | Result |
+|---|---|
+| G1: exact left-over | Left-over = brand cost of refill pieces accepted in **Replace** returns (`refill_left_paise`, set at inspection under the return-row and shop locks) − day-30 uses, capped by stock clearing. Exit returns, refill pieces not yet delivered, and missing pieces never count. The `checks_0045` G1 case: the replacement piece is paid from the fee, and stock clearing ends at ₹0, not −₹120. |
+| G1: backfill | On data made under 0038: one Replace return holding a refill piece (₹120) and a first-stock piece. The brand later re-packed the refill piece for another shop's order. A replacement piece then closed at day 30 from stock clearing. After 0045: `refill_left_paise` = ₹120 (the refill piece only, costed by its pack *before* the inspection, so the later re-pack is ignored). One use of ₹120 was recorded, and the free left-over is ₹0. Correct. |
+| G2: no double reservation | Shop with an upgrade order of 2 pieces (₹120 each) and the reserve at each step. Placed: ₹240. Packing, one box sealed: ₹240. Dispatched: ₹240. One box received: ₹240. Last box received, with one piece reported missing: ₹120 (see note N1). Missing piece decided "with the shop": ₹240. Replace order of 3 placed: ₹600. Cancelled: ₹240. Refill order placed: ₹240 (refills are not the fee's). First order cancelled while packing: ₹240. A received piece keeps its box serial, but its status is `received`, so `unreceived_in_boxes` skips it. Each transition is one transaction, and the reserve is read in one snapshot (all helpers are `stable`), so no reader sees a half-moved order. |
+| G2: who waits | Only `refill` orders use `awaiting_payment`, so no unpaid order can hold the fee reserved forever. A Replace order can only be placed after inspection, by which time the slow pieces have already left the reserve. |
+| G3 | `mark_paid` always posts `payout:<statement>` (debit payable, credit escrow cash) and audits the balance before and the amount overdrawn. Only `franchisee_payable` can be charged between Start and Mark paid. Brand and rider payables are debited only by payouts. So the overdraw becomes a due at `run_week`'s `balance < 0` branch. Approval is enforced at Start (0044), before the money moves. |
+| Entries balance; accounts, signs | No new kind of entry. The day-30 lines are unchanged from 0038: credit `brand_payable` = stock clearing + fee + shop. `inspect_return`'s postings are unchanged. |
+| Idempotency | No new keys. One `refill_money_uses` row per (run, shop, brand) replace group, written in the same transaction as its `day30:<run>:…:replace` entry. Every run has a fresh run id. |
+| Grants / isolation | 0045's helpers are closed to PUBLIC. `refill_money_uses` has RLS (staff select only), and apps can only select from `orders.returns`, so a shop cannot set `refill_left_paise`. 0046 closes `start_payout`, `approve_payout`, `set_approval_threshold`, `approval_threshold` and `my_fee` to PUBLIC and grants them to `authenticated`. |
+| Lock order | 0045 adds no lock. The paths are unchanged: statement row → `shop-balance` (`mark_paid`, `start_payout`, `recover_due`); return row → `shop-balance` (`inspect_return`); day-30 lock → `shop-balance` per shop in shop order. No path holds a `shop-balance` lock and then waits on a statement row, and the week and wallet locks are never combined with these. No cycle. |
+| Race (two `psql` sessions) | Session A inspected a Replace return of a refill piece (₹120) and held the shop lock for 3 s. Session B started the day-30 close with a replacement piece due. B waited for A's commit, then paid the replacement from the new ₹120 left-over, with the fee untouched and stock clearing at ₹0. |
+| Decisions 0027 / 0028 | No gateway-fee lines and no referral share. Refund rules unchanged: half MRP from the free fee; the refill price for refill pieces on exit. |
+
+### Findings
+
+#### H1 — should fix (fixed in 0047). Replacement goods are reserved from the fee although the refill money pays for them; an exit refund is cut
+`0045_fee_reserve_refill_money_payout_record.sql:79-84` (`settle.fee_reserved`), with `:70-76`.
+
+**What is wrong**
+- At day 30, replacement pieces are paid first from left-over refill money and only the rest from the fee (0038, 0045).
+- But the reserve counts them at their full brand cost against the fee. This is true when they are held (since 0038)
+  and, since 0045, also when they are ordered or on the way.
+- So the fee is over-reserved by up to the left-over refill money.
+- An exit refund is cut. Because it is worked out once, at inspection, the cut part stays in the fee after day 30, and nothing refunds it.
+- A due recovery takes less than the free fee.
+- QAPDA does not lose money. The shop does.
+
+**Example** (reproduced at these amounts)
+1. A shop's fee holds ₹240. It has two first-stock pieces (brand ₹120 each, MRP ₹300).
+2. It sent a refill piece (brand ₹120) back for Replace, and placed a ₹120 replacement order. The ₹120 left-over refill money will pay for that order.
+3. On exit it returns one first-stock piece. The refund should be ₹120: half the MRP is ₹150, capped by the free fee of ₹240 − ₹120 still needed.
+4. Today the refund is **₹0**, because the reserve is ₹120 + ₹120 for the replacement.
+5. Later the replacement is paid from the refill money and the other piece from the fee. The fee still holds **₹120 that is never refunded**.
+
+**Fix (0047)**
+- The replacement part of the reserve = its brand cost − the left-over refill money (never below ₹0). This is exactly what day 30 will take from the fee for it.
+- Other kinds are unchanged.
+- With 0047: refund ₹120, fee ₹0 after day 30, brands fully paid, stock clearing ₹0.
+
+### Notes (no change needed to merge)
+- **N1. A piece reported missing from a delivered box leaves the reserve until QAPDA decides.**
+  - When the last box of an order is received, the order becomes `received`, and a piece reported missing is no longer counted.
+  - If QAPDA then decides "with the shop", the piece is reserved again with a fresh 30 days.
+  - In between, a due recovery could take its fee. At day 30 the shortfall would come back as a due.
+  - Pieces missing from a *return* box stay reserved (note 3 above). Small; track.
+- **N2. The backfill does not repair what the old G1 bug already did.**
+  - If, before 0045, a replacement piece was paid from the money of refill pieces not yet delivered, stock clearing is
+    still short by that amount. When those refill pieces reach day 30 it goes negative.
+  - Later genuine left-over refill money offsets it, because the past use is counted against it.
+  - Before real money flows, run a read-only check on qapda-qa (stock clearing below the brand cost of open refill pieces) and correct any case with a reversing entry.
+- **N3. Nit: two rules for "refill piece".** `inspect_return` counts a refill piece only if it has a refill price; the
+  backfill does not check this. Every refill line carries a refill price, so there is no effect.
+- **N4. Nit: no link from a use row to its entry.** `refill_money_uses` rows are linked to their run and shop, not to
+  the journal entry. They can be matched through `day30:<run>:…:<shop>:replace`.
+- **N5. `orders.fee_goods_not_received` (0045) is no longer called after 0047.** It is left in place: migrations are additive, and it is harmless.
+- **N6. Param: please confirm G2's reading.** It is still open: the fee is reserved for fee-funded goods ordered and on the way, not only those on the shelf, sold or in a return box.
+
+### What is on branch `review/money-pr2-0045`
+- `supabase/migrations/0047_fee_reserve_replace_covered.sql`: fixes H1. This is money code and needs its own fresh review.
+- `db/tests/checks_0047.sql`: fails on the PR head and passes with 0047.
+- `specs/ledger/SPEC.md`, `specs/ledger/CHANGELOG.md`, and this report.
+- No PR was opened, nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

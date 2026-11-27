@@ -16,3 +16,6 @@ Each line is a situation and the result you should see. Every one is also an aut
 12. Weekly run: brand owed ₹10,000 with a ₹5,000 approval threshold → waits for a second approver.
 13. He owes ₹80 reverse freight → due in 3 days; unpaid by day 4 → taken from his fee.
 14. Try to edit or delete any ledger line → refused by the database. Same payment notice twice → posted once.
+15. His fee holds ₹240 for two first-stock pieces (₹120 brand each). He sent a refill piece back for Replace (₹120 left
+    over) and ordered a ₹120 replacement. On exit he returns one first-stock piece (MRP ₹300) → gets ₹120 back (not ₹0);
+    after day 30 his fee is ₹0 and every brand is paid (0047).

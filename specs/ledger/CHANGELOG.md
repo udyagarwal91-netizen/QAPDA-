@@ -82,3 +82,8 @@
   fee-funded goods ordered or on the way — Param to confirm), G3 (a started payout is always recorded; an overdraw
   becomes a due). Needs its own fresh review. 0046: settlement functions closed to PUBLIC (note 6). Admin asks before
   cancelling a started payout (note 7).
+
+## Review of 0045 — 2026-11-27
+- Migration 0047 (money code, needs its own fresh review): H1 the fee reserve counts replacement goods only for the part
+  left-over refill money does not cover, so an exit refund is no longer cut. Checks: db/tests/checks_0047.sql (fails
+  on the PR head, passes with 0047). Report: docs/reviews/money-review-pr2.md ("Review of 0045").

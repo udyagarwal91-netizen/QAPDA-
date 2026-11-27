@@ -59,3 +59,4 @@ Positive balances paid out (second approval above threshold); a negative franchi
   shop's fee-funded goods not yet past day 30 — pieces held (shelf, sold, in a return box), pieces on the way, and
   fee-funded orders not yet dispatched (0045). Left-over refill money for replacement pieces is only the brand cost of
   refill pieces accepted in Replace returns, less what day-30 closes already used (0045).
+  Replacement goods are reserved only for the part the left-over refill money does not cover (0047).
