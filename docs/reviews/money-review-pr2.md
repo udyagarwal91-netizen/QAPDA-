@@ -1356,3 +1356,66 @@ down is still charged) and **N2** (a stopped ad disappears at once, although tod
 - `supabase/migrations/0055_money_review_0054_fixes.sql` (Q1, Q2) and `db/tests/checks_0055.sql`.
 - `specs/engage/SPEC.md`, `specs/engage/CHANGELOG.md`, `specs/engage/tests/plain-english.md` (tests 8 and 9), and this report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0055 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0055_money_review_0054_fixes.sql` or `checks_0055.sql`. Reviewed at PR head `a116c0a`,
+against decision 0036 and findings Q1 and Q2 of "Review of 0054". Param's decisions were not reopened. **L2**, and
+ads **N1** (a product taken down is still charged) and **N2** (a stopped ad disappears at once), are still open for Param
+and were not decided here.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass) at `a116c0a`, and again with 0056.
+- A throwaway local Postgres with every migration and check as fixtures. Scenarios ran inside rolled-back transactions,
+  with `engage.today()` replaced for the transaction so that several nights could be played in a row. Nothing was run
+  against qapda-qa.
+- `checks_0056.sql` fails on 0055 alone (R1 reproduced first) and passes with 0056.
+
+### Verdict: **OK to merge.** 0055 closes Q1 and Q2 and needs no change.
+One should-fix gap was found next to it, in `start_ad` (R1, pre-existing since 0050, not caused by 0055). The fix is
+migration **0056** on branch `review/money-pr2-0055`. Recommended before `engage.ads` is turned on for anyone, including a
+single pilot brand. 0056 is money code, so it needs its own short fresh review (rule 8).
+
+### What is right (checked, no change needed)
+| Check | Result |
+|---|---|
+| Q1: switch off → no charge | `0055:19` reads the global `engage.ads` row directly (not `config.switch_on`, which would let the staff member's or cron's own org rows count). The job returns 0 before it touches any placement: no charge, nothing ended, no `ad_days` row. Played 10 nights: a 5-day ₹200/day placement, paid day 1 and day 2, switch off on day 2 at 10:00, back on day 6 at 09:00. Nights 3–6 charged nothing. Nights 7, 8, 9 charged one day each. Night 10 ended it. Total **₹1,000 = exactly the 5 days bought**. Paid days are 1, 2, 7, 8, 9, and each was shown on the day it was paid for. |
+| No back-charging, no lost day | Only today can be charged (0054), so the off days are never charged later. Bought days are counted from paid `ad_days` rows, not from the calendar, so no bought day is used up while off. A placement whose days are all paid stays `active` while ads are off and ends at the first night after they are back on. |
+| Switch back on in the day | The 00:20 job had already returned 0, so today is unpaid and `sponsored()` hides it (no charge, nothing shown). If staff run `bill_ads()` after switching on, today is charged once (₹200) and shown at once. A second run charges nothing. Checked. |
+| Q2: another date | `0055:18` returns 0 for any date that is not today, `null` included, before anything else. A 2-day placement paid for yesterday and today stays `active` and is still shown after runs for 3 days ago and tomorrow. The "end a finished placement" branch now only runs for today, and then only if today is unpaid. |
+| Nothing charged twice | Unchanged: the campaign row lock in `charge_ad_day`, the `ad_days` primary key (campaign, day) and the unique ledger key `ad:<campaign>:<date>` (`journal_entries_idempotency_key_key`). Two runs at once: the second waits on the row lock, then sees today's row and charges nothing. |
+| Entries, keys, grants, locks | 0055 posts nothing itself. Every journal entry nets to 0 after every check and scenario. `bill_ads`: `postgres`, `authenticated` (staff-only check inside), `service_role`; not `anon`, not `public`. `charge_ad_day` stays `postgres` + `service_role` only. 0055 takes no new lock. It reads one config row and keeps the order product → campaign row → wallet. The "ended" update locks only the campaign row. |
+
+### Findings
+
+#### R1: should fix, pre-existing since 0050 (fixed in 0056). A brand switched on by itself pays day 1 for an ad customers cannot see
+`0052_sponsored_placements_fixes.sql:45` (`start_ad`) asks `config.switch_on('engage.ads')`. That is true for a brand
+QAPDA has switched on by itself (a per-organisation row, `0007_b2b_inventory.sql:35-42`), even while ads are off for everyone.
+- **Reproduced:** ads off for everyone; QAPDA switches them on for brand A only (for example, to let one brand try them
+  first). The brand owner buys a 5-day "Customer app" placement. **₹200 leaves the wallet at once.** Customers see nothing,
+  because `sponsored()` (`0050:129`) uses the global switch for them. After 0055 the 00:20 job never charges a later day
+  while ads are off for everyone. The placement freezes on day 1 and blocks that product from a new placement. With 10
+  pilot brands that is **₹2,000 for ads nobody saw**. This is the same harm as Q1 and P1, a charge for a day not shown.
+- **Fix (0056):** `start_ad` also needs the global `engage.ads` row on, the same test the job uses since 0055. A brand
+  switched off by itself is still refused (unchanged). No money moves, so no rule is invented.
+
+#### N1: nit, for Param with ads N2. Switching ads off in the middle of a day keeps that day's charge
+The day was paid at 00:20 and is hidden from the moment the switch goes off. In the 10-night scenario, day 2 (₹200) was
+shown only from 00:20 to 10:00. This is the same question as ads N2 (a stopped ad keeps today's ₹200). Not decided here.
+
+#### N2: nit, no change. One shop switched off by itself still sees nothing, while the brand pays the full day
+With ads on for everyone and one shop switched off (a per-organisation row), that shop's Store OS shows no sponsored
+products, but customers and every other shop do. A "Shop" or "Both" placement is still charged ₹200 a day. This is only
+a risk if QAPDA switches shops off one by one. It is worth knowing before using per-shop switches for ads.
+
+#### N3: nit, no change. After ads are switched back on, today is shown only after the job runs
+Today is unpaid, so nothing shows until the next 00:20 night, unless staff run the job once (`bill_ads()`). Written into
+the SPEC so operations know.
+
+Still open for Param (unchanged): **L2** (refuse Replace once an exit box is sent?). Ads **N1** (a product taken down is
+still charged) and **N2** (a stopped ad disappears at once, although today's ₹200 stays). 0055's N1 above belongs with N2.
+
+### What is on branch `review/money-pr2-0055` (from PR head `a116c0a`)
+- `supabase/migrations/0056_money_review_0055_fixes.sql` (R1) and `db/tests/checks_0056.sql`.
+- `specs/engage/SPEC.md`, `specs/engage/CHANGELOG.md`, `specs/engage/tests/plain-english.md` (test 10), and this report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

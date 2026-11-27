@@ -27,3 +27,7 @@
 ## 0.3.3 — 2026-11-27
 - Migration 0055 (money code, from the money review of 0054): the daily job charges nothing while `engage.ads` is switched
   off (Q1), and a run for a date other than today changes nothing — it no longer ends a placement already paid for today (Q2).
+
+## 0.3.4 — 2026-11-27
+- Migration 0056 (money code, from the money review of 0055): a placement can be bought only while `engage.ads` is on for
+  everyone. A brand switched on by itself no longer pays day 1 for a placement customers cannot see (R1).
