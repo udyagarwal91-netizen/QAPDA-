@@ -244,3 +244,91 @@ This commit landed on the PR branch during the review. It posts no new ledger en
   S2 (replace / refund of refilled pieces), S3 (who bears gateway fees on refills, dues, recharges), A1 (referral when the
   home shop missed), A4 (how the 20% floor is measured online).
 - **Before live money:** S6 (lock online rates on the order), S7 (second approval for large payouts), notes 1–8.
+
+---
+
+## Re-review of 0034 / 0035 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote neither migration. Reviewed at PR head `39ff7c7`. Also checked 0033.
+
+**How it was checked**
+- `pnpm test`: 135 passed. `pnpm typecheck`: clean. `pnpm db:test`: all checks pass, before and after the fix below.
+- Every race was reproduced with two `psql` sessions against a throwaway local Postgres (all migrations + fixtures).
+  Nothing was run against qapda-qa.
+
+### Verdict: **OK after fixes.** R1 and R2 below must be fixed before merge. The fix is migration 0036 on branch `review/money-pr2-fixes`.
+
+### What the two migrations get right (checked, no change needed)
+
+| Finding | Fixed? | Evidence |
+|---|---|---|
+| B1 day-30 close twice | Yes | Two sessions closed the same 17 pieces (₹2,020 brand cost). The second waited, then closed **0**; brand credited once. |
+| B2 weekly run re-counting open statements | Yes for payouts | Second run makes no new payout; `mark_paid` refuses a payout above the balance; `void_statement` posts no money and voids an open gateway payment. **The due side is not closed: see R1.** |
+| S3 gateway fee on refill / due / wallet | Yes | ₹1,560 refill → escrow +₹1,528.80, `gateway_fees` +₹31.20. ₹1,000 recharge → ₹980 / ₹20. ₹50 due → ₹49 / ₹1. Same lines as `gatewayFee` in `core/ledger/src/postings.ts`. Key `gw-fee:<payment>` is unique and posted once (capture locks the payment and returns early if it is already captured). POS and online orders are not double-charged (they still book the fee themselves). |
+| S4 cancel books full refund | Yes | ₹340 order cancelled: collections_pending nets 0, escrow −₹6.80, `gateway_fees` keeps ₹6.80 as QAPDA's cost. |
+| S5 refill-from-balance race | Yes | Balance ₹1,124, two ₹780 refills at once: the second waited, then was refused ("balance is ₹344"). The free-limit check is now serialised too. |
+| S5 wallet race | Yes | Wallet ₹994, two ₹596.40 AI charges at once: the second was refused; wallet ended at ₹397.60. |
+| `*_unlocked` grants | Yes | `place_refill_unlocked` and `place_refill_like_unlocked` can be run by `service_role` only, not `authenticated` or `anon`. `place_replace` and `place_upgrade` now call the locking wrapper (checks_0021 / 0026 pass after 0035). |
+| A2 decline vs accept | Yes | `decline` and `accept` both lock the order row (`for update`) before they read its status. So whichever runs second sees the other's result and is refused. |
+| A1 referral share | Restores the PRD wording | This does not decide anything for Param: it is the default the first report recommended. `specs/b2c/SPEC.md:38` still said the opposite; that line is corrected on this branch. |
+| 0033 offline POS | Posts no money | No `post_entry`. The cash path goes `create_sale` → `complete_sale` and only marks stock as sold. |
+
+S3 books the fee as QAPDA's cost. That is how it already worked (QAPDA was bearing it without it showing in the books), so it does not decide "who bears it" for Param.
+
+### Findings
+
+#### R1: must fix. A stale due can still take money from the shop's fee and then be paid back out as cash. This is the half of B2 that is still open.
+`0034_settlement_run_once.sql:44-51` (`run_week`), `0022_settlement.sql:158` (`pay_due`), `:186` (`recover_due`).
+
+**What is wrong**
+- `run_week` nets open statements in both directions.
+- But a due is never checked again once it exists. `recover_due` and `pay_due` charge the full due even when the shop's balance has since turned positive.
+- A payout that has become stale (the balance fell below it) makes the next run issue a due for the gap, instead of leaving the payout to be refused.
+
+**Example**
+1. A shop owes ₹3,000, so run 1 issues a ₹3,000 due.
+2. ₹5,000 of online sales come in. QAPDA now owes the shop ₹2,000.
+3. Run 2 issues a **₹5,000** payout (₹2,000 + the stale ₹3,000).
+4. After 3 days, staff press "Recover": **₹3,000 is taken from the fee**.
+5. The ₹5,000 payout now passes the balance check and is paid in cash.
+6. Result: the shop's fee is ₹3,000 short (money day 30 still needs, see S1), and the shop got it as cash.
+
+**Seen in the test data:** shop F was owed ₹3.44 net, but it had an open ₹1,124 payout and an open ₹780 due at the same time. `recover_due` took ₹780 from F's fee, and the ₹1,124 payout then became payable.
+
+**Fix (0036)**
+- A run never makes a payout bigger than the current balance, or a due bigger than the current debt.
+- `pay_due` and `recover_due` refuse a due that the current balance no longer shows. Staff cancel it ("Cancel statement"), and the next run counts afresh. This is the same rule 0034 gave `mark_paid`.
+
+#### R2: must fix. A payout marked paid at the same moment as a refill paid from the balance: both go through.
+`0034_settlement_run_once.sql:58-69` (`mark_paid`) against `0035_money_review_fixes.sql:163` (`place_refill`).
+
+**What is wrong**
+- `mark_paid` locks the statement row, but not the shop's balance.
+- So a refill from the balance and a payout can both read the old balance.
+
+**Reproduced in two sessions**
+- The balance was ₹1,124, with an open ₹1,124 payout.
+- The shop placed a ₹780 refill from its balance while staff marked the payout paid.
+- Both succeeded, and the balance ended at **−₹780**.
+- QAPDA paid out ₹1,124 in cash and also gave ₹780 of goods against the same money.
+
+**Fix (0036):** `mark_paid` and `recover_due` take the same per-shop lock (`shop-balance:<org>`) as `place_refill`.
+- Re-run after the fix: the payout waited for the refill, then was refused. Balance ₹344.
+- Lock order is safe: the refill never locks statement rows.
+
+#### N1: nit, fixed in 0036. The new `orders.place_refill` wrapper could be run by PUBLIC.
+`0035:163-176`. Migration 0020 had removed that permission. `anon` has no access to the `orders` schema, so nobody could actually reach it. Fixed with `revoke … from public`.
+
+#### Notes (no change needed to merge)
+1. **`b2c.decline` can be run by PUBLIC** (0032; `anon` can reach the `b2c` schema). It refuses anyone who is not the shop (`can_act`) and posts no money. Tidy it up later.
+2. **`run_week(cutoff)` with a past cutoff** compares against statements made later. The admin app always passes now(). With 0036's caps, it can no longer pay out or charge too much.
+3. **Cancelling a due that has a gateway payment in progress** voids that payment, so a late capture is then refused. The customer would have paid: the live gateway needs a refund step (earlier note 3).
+4. Locks use `hashtext`. If two different keys happen to give the same number, two unrelated actions just wait for each other. That is harmless.
+
+### What is on branch `review/money-pr2-fixes`
+- `supabase/migrations/0036_settlement_balance_rechecks.sql`: R1, R2, N1. This is money code too and needs its own fresh review.
+- `db/tests/checks_0036.sql`: fails on the PR head and passes with 0036. R2 needs two sessions and was tested by hand, as above.
+- `specs/ledger/SPEC.md`, `specs/ledger/CHANGELOG.md`, and `specs/b2c/SPEC.md:38` (the A1 wording).
+- No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+Still open for Param, unchanged and not pre-empted by these fixes: S1, S2, S3 (who bears the fee), A1, A4. Before live money: S6, S7.

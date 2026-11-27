@@ -37,3 +37,9 @@
 - Migration 0035: S3 (gateway fee booked on refills, dues, wallet recharges — QAPDA bears it, as before), S4 (cancelled
   online order: escrow credited the full refund, the gateway keeps its fee), S5 (one balance-spending action per shop /
   wallet at a time), A2 (decline locks the order), A1 (home shop keeps the referral share per PRD 19.6 until Param decides).
+
+## Re-review of 0034 / 0035 — 2026-11-27
+- Migration 0036 (money code, needs its own fresh review): R1 weekly run caps a payout at the balance and a due at the debt;
+  `pay_due` / `recover_due` refuse a due the current balance no longer shows (no fee taken for a debt that is gone);
+  R2 `mark_paid` and `recover_due` take the per-shop balance lock used by refill-from-balance; N1 `orders.place_refill`
+  not executable by PUBLIC. Checks: db/tests/checks_0036.sql. Report: docs/reviews/money-review-pr2.md.

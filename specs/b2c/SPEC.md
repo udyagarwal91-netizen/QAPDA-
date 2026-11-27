@@ -35,7 +35,7 @@ SMS / WhatsApp updates, installable Customer and Fleet apps.
   `b2c.expire_offers` moves it to the nearest other online shop that can fill every brand line. Own-goods orders never move.
 - `b2c.decline(ord, reason)`: the shop passes the order on; with no other shop it is cancelled and refunded.
 - Nobody can take it → `escalated_at` is set and Admin → Riders lists it.
-- A home shop that missed or declined the order loses the referral share on it.
+- A home shop that missed or declined the order keeps the referral share on it (PRD 19.6 as written; migration 0035 — decision 0025 §3 on hold for Param, money review A1).
 - `b2c.acceptance(days)`: staff only.
 
 ## Return photos (migration 0032)
