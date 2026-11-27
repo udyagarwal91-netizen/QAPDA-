@@ -19,3 +19,10 @@ Each line is a situation and the result you should see. Every one is also an aut
 15. His fee holds ₹240 for two first-stock pieces (₹120 brand each). He sent a refill piece back for Replace (₹120 left
     over) and ordered a ₹120 replacement. On exit he returns one first-stock piece (MRP ₹300) → gets ₹120 back (not ₹0);
     after day 30 his fee is ₹0 and every brand is paid (0047).
+16. Fee ₹300, two first-stock pieces (₹120 brand each). One goes back for Replace and is accepted; a ₹180 due is
+    then recovered → only ₹60 is taken from the fee (₹120 stays for the replacement). He orders the ₹120 replacement;
+    after day 30 his fee is ₹0, every brand is paid and no new due appears (0049, decision 0035).
+17. Same shop packs a Refund (exit) box and then cancels it → he is not leaving, so the ₹120 stays reserved (0051).
+    Once a Refund box is really on its way, unused Replace credit is released (decision 0034 §3).
+18. He returns ₹600 MRP (₹300 brand) for Replace and uses the whole ₹600 credit on goods with a ₹240 brand cost →
+    nothing more stays reserved for Replace (0051; before, ₹60 stayed locked until he left).

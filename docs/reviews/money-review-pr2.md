@@ -916,3 +916,112 @@ amounts are those of K1. This is pre-existing, and 0047 makes it smaller.
 - No migration was needed, so there is no 0048. No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam` or `review/money-pr2-0045`.
 
 Open for Param: K1 (should the fee stay reserved for Replace credit not yet spent?).
+
+## Review of 0049 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0049_reserve_unspent_replace_credit.sql` or `db/tests/checks_0049.sql`. Reviewed at PR head
+`186f126`. Decisions 0028, 0034 and 0035 were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass, before and after 0051).
+- A throwaway local Postgres with every migration and every existing check as fixtures. Each scenario ran end to end
+  through the real `pack_returns` / `send_return` / `inspect_return` / `recover_due` / `run_day30`, in a rolled-back
+  transaction.
+- qapda-qa: one **read-only** query (`begin transaction read only … rollback`) to check the backfill. Nothing was
+  changed there, and `remote-qa.sh` was not run.
+
+### Verdict: **OK after fixes.**
+- 0049 closes K1 for the normal case. Two gaps bring K1 back, and the fixes are in migration **0051** on branch
+  `review/money-pr2-0049`:
+  - L1: a cancelled Refund box.
+  - L3: a Replace credit spent on goods with a lower brand rate.
+- 0051 is money code, so it needs its own short fresh review.
+- L2 is open for Param. He has to choose a rule (rule 9), so no code was changed for it.
+
+### What is right (checked, no change needed)
+| Check | Result |
+|---|---|
+| K1's example (fee ₹300, two ₹120 pieces, one accepted for Replace, ₹180 due, replacement, day 30) | Reserve ₹240 after the Replace. The due recovery takes **₹60, not ₹180**, and ₹120 stays a due on the balance. Day 30 takes ₹240, the fee ends at ₹0, and the **shortfall due is ₹0**. |
+| Credit → ordered → dispatched → received → day 30 | Reserve is ₹240 at every step: unspent ₹120, then the order ₹120, then the piece on the way ₹120, then the piece held ₹120. Each is counted once, because credit used is counted against all replace orders that are not cancelled, in whatever state they are. |
+| Left-over refill money used first | Credit used = max(replace orders' brand cost − refill money left, 0). This is the same order as `run_day30` and 0047. Refill-only credit shows unspent ₹0, and day 30 takes nothing from the fee. |
+| Cancelled replacement | The credit comes back (sub-order `cancelled`). |
+| Exit | When an exit return exists, or the shop has exited, unspent = ₹0, so the exit refund can use that fee (0034 §3). Replacements already ordered or on the way stay reserved through `fee_goods_not_received_by_kind`, so an exit refund cannot take fee they need. |
+| `inspect_return` re-created | The diff against 0045 adds only the `fee_brand` sum, the `fee_left_paise` column and the audit field. Unchanged: exit refund, refill reversal, `refill_left_paise`, keys `return-refund:` / `return-refill:`, `for update` and the `shop-balance` lock. |
+| Backfill | Accepted brand cost − refill part, Replace returns only. On qapda-qa (one past return) `fee_left` = ₹1,000. The ₹2,396 MRP credit is fully spent, so unspent = ₹0. Correct. |
+| Grants / locks | `unspent_fee_credit` is executable only by `postgres` and `service_role`. `fee_reserved` and `fee_free` stay closed, and `inspect_return` keeps `authenticated`. No new lock: the helpers are `stable` reads inside one statement, so there is no lock cycle. |
+| Decisions | No entry is posted, so 0027 (gateway) and 0028 (no referral) are untouched. Payout approval is untouched (0034 §4). |
+
+### Findings
+
+#### L1 — must fix (fixed in 0051). A cancelled Refund box releases the Replace credit for good
+`0049:24`: `exists (… purpose = 'exit')` also counts an exit return that is `cancelled`.
+- Example (reproduced):
+  1. Fee ₹300, two ₹120 pieces A and B.
+  2. A is accepted for Replace.
+  3. The shop packs a Refund box with B, then cancels it. Unspent credit is now ₹0, so ₹180 is free.
+  4. A ₹180 due is recovered from the fee. The fee is now ₹120.
+  5. The ₹120 replacement arrives.
+  6. Day 30: B ₹120 + replacement ₹120 = ₹240, but the fee has ₹120. **A new ₹120 due.**
+- Fix (0051): `orders.shop_exiting` ignores cancelled exit returns. In the same example the recovery takes ₹60 and the shortfall is ₹0.
+
+#### L2 — should fix, **Param to decide**. A shop can still place a Replace order after its exit has started
+`0026_upgrade.sql:143` (`place_replace` has no exit check). 0049 releases the credit when an exit starts, but the
+shop can still spend it.
+- Example (reproduced):
+  1. Fee ₹300. A is accepted for Replace, and B is on its way back in a Refund box.
+  2. A ₹180 due is recovered (it may: the credit is released). The fee is now ₹120.
+  3. B is inspected and the exit refund is ₹120. The fee is now ₹0.
+  4. The shop still has ₹300 of Replace credit and orders a ₹120-brand replacement.
+  5. **Day 30: a new ₹120 due.**
+- Options:
+  - (a) Refuse Replace once an exit return is open (not cancelled) or the shop has exited (recommended). This fits
+    0034 §3: unused credit is lost on exit. Note that `checks_0021` has a shop that sends a Refund box and then places
+    a Replace order, so today's tests allow it.
+  - (b) Keep the credit reserved until the shop's status is `exited`. This cuts exit refunds, which works against 0034 §3.
+  - (c) Accept it: day 30 turns the gap into a due.
+
+#### L3 — should fix (fixed in 0051). Credit is spent in MRP but reserved in brand cost, so part of the fee stays locked with nothing left to buy
+`0049:27-31`. `place_replace` limits orders by MRP credit (`replace_credit`). 0049 counts what is left by brand cost.
+- Example (reproduced):
+  1. Three ₹200 MRP pieces (₹100 brand each) are accepted for Replace: ₹600 MRP credit, ₹300 brand cost.
+  2. The shop orders two ₹300 MRP pieces (₹120 brand each). That uses all ₹600 of credit, but only ₹240 of brand cost.
+  3. **₹60 stays reserved until the shop leaves.** A due recovery cannot use it, and "My fee" shows ₹60 less free.
+- The same happens when one brand cancels its part of a multi-brand Replace order (see L4).
+- Fix (0051): unspent is capped at half the MRP credit still open. A brand rate is at most 50% of MRP (`brand_rate_cap`),
+  so no replacement the shop can still order needs more. With the cap, ₹0 stays reserved.
+- `checks_0049` cancelled only the sub-order and left the parent order `placed`. It now cancels the parent too, as
+  `cancel_sub_order` does for the last sub-order.
+
+#### L4 — pre-existing, should fix in orders (no change here). One brand cancelling its part of a Replace order does not give back the MRP credit
+`0021_returns.sql:257-258`: `replace_credit` counts `b2b_orders.total_mrp_paise` for orders that are not cancelled.
+`cancel_sub_order` cancels the parent order only when its last sub-order is cancelled.
+- Example: a ₹600 Replace order split across two brands, ₹300 each. One brand cancels. The shop's credit stays at ₹0
+  instead of ₹300.
+- Fix: count the MRP of sub-orders that are not cancelled.
+
+#### L5 — nit, no change. A replacement piece sent back for Replace is counted as fee-funded
+`0049:16` (the `else` branch). A replacement that left-over refill money would pay for becomes `fee_left` when it
+comes back.
+- Example: ₹120 is over-reserved until the next replacement is ordered. Day 30 still takes ₹0 from the fee.
+- This errs on the safe side and matches how 0034 §2 treats a replacement on exit.
+
+#### L6 — nit, no change (Param's rule). A replacement with a higher brand rate than the returned pieces is not fully covered before it is ordered
+- Decision 0035 reserves the returned pieces' brand cost.
+- Example: a ₹120 piece is replaced by a ₹150 one. Between acceptance and ordering, a due recovery can take fee that
+  the extra ₹30 needs. At day 30 that becomes a ₹30 due.
+- Same size of risk as K3 (orders are placed without the shop lock).
+
+#### L7 — nit, no change. The backfill uses the catalog brand rate, not `piece_cost`
+`0049:16-19`. The backfill uses the current catalog brand rate, while the rest uses the locked rate from `piece_cost`.
+On qapda-qa both give ₹1,000 for the one past return, so nothing differs.
+
+Rule 2: 0049 did not update `specs/ledger/SPEC.md` or the plain-English tests. Added on this branch.
+
+### What is on branch `review/money-pr2-0049`
+- `supabase/migrations/0051_replace_credit_exit_fixes.sql` (L1, L3) and `db/tests/checks_0051.sql`. The checks fail
+  without 0051 and pass with it.
+- `db/tests/checks_0049.sql`: the parent order is cancelled too (see L3).
+- `specs/ledger/SPEC.md`, `specs/ledger/CHANGELOG.md`, `specs/ledger/tests/plain-english.md` (lines 16–18), and this report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`. 0050 was not used.
+
+Open for Param: L2 (once a shop has started to leave, should Replace orders be refused?).
