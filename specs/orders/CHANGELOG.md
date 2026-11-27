@@ -36,3 +36,6 @@
 - Migration 0026: tier upgrade — `orders.upgrade_due`, `orders.place_upgrade` (95%–105% of 2 × top-up, no money);
   refill / replace / refund paused while due; `refill_room` shows what is due. core/orders: `placeUpgrade`, `upgradeCheck`.
   Decision 0021.
+
+## 0.10.0 — 2026-11-27
+- Migration 0028: `orders.negotiations`, `ask_terms`, `decide_terms` (accept / counter / reject). Decision 0023.

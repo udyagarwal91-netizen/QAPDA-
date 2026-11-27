@@ -25,3 +25,7 @@ SMS / WhatsApp updates, installable Customer and Fleet apps.
 ## Built (27 Nov 2026) — own products online (migration 0027, decision 0022; money code)
 - `catalog.request_own_online` (owner, cap 25), `catalog.decide_own_online` (QAPDA), `b2c.nearby_own`; orders take
   `{own_item_id, qty}` lines (to that shop); pick takes own items from own stock; settlement adds the 5% service charge.
+
+## Built (27 Nov 2026) — territories and offers (migration 0028, decision 0023; money code)
+- `b2c.territories`, `set_territory` (QAPDA, no overlaps), `home_shop`; orders route to the home shop first; `home_shop_id`
+  on the order; settlement posts the 3% `referral_share`; shop-specific online cut; offers credited at MRP basis.

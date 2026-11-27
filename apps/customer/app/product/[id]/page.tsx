@@ -53,7 +53,9 @@ export default function Product() {
             </div>
           </div>
         ))}
-        {chosen && <p className="text-lg font-semibold">{formatINR(chosen.price_paise)} <span className="text-sm font-normal text-muted-foreground">MRP, incl. of all taxes · {chosen.in_stock} nearby</span></p>}
+        {chosen && <p className="text-lg font-semibold">{formatINR(chosen.price_paise)} {chosen.price_paise < chosen.mrp_paise
+          ? <span className="text-sm font-normal text-muted-foreground"><span className="line-through">MRP {formatINR(chosen.mrp_paise)}</span> · offer · incl. of all taxes · {chosen.in_stock} nearby</span>
+          : <span className="text-sm font-normal text-muted-foreground">MRP, incl. of all taxes · {chosen.in_stock} nearby</span>}</p>}
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={() => setQty(Math.max(1, qty - 1))} aria-label="One less">−</Button><span aria-label="Quantity">{qty}</span>
           <Button variant="outline" onClick={() => setQty(qty + 1)} aria-label="One more">+</Button>

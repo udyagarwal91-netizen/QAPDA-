@@ -15,3 +15,7 @@
 ## 0.4.0 — 2026-11-26
 - Migration 0018: the shop's own products (`own_items`, `own_stock_moves`, `save_own_item`, `adjust_own_stock`).
   core/catalog: own-item checks, rupees → paise. Decision 0013. Switch `pos.own_products`.
+
+## 0.5.0 — 2026-11-27
+- Migration 0028: `catalog.price_rules`, `selling_price` (MRP less the biggest live offer), `set_price_rule`, `stop_price_rule`;
+  POS and customer prices use it.

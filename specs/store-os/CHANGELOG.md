@@ -48,3 +48,6 @@
 
 ## 0.12.0 — 2026-11-27
 - My products: "Sell online (needs QAPDA approval)" / "Take off online" with status. Online orders: own products need no scan.
+
+## 0.13.0 — 2026-11-27
+- Prices and terms: QAPDA offers (current and coming), ask for a better refill margin or a lower online cut, request history.

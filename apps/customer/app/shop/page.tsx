@@ -45,7 +45,8 @@ export default function Shop() {
             ) : <div className="flex aspect-square w-full items-center justify-center rounded-md bg-muted text-xs text-muted-foreground">No photo</div>}
             <p className="mt-2 text-sm font-medium">{p.name}</p>
             <p className="text-xs text-muted-foreground">{p.brand}</p>
-            <p className="text-sm font-semibold">{formatINR(Math.min(...p.skus.map((s) => s.price_paise)))}</p>
+            <p className="text-sm font-semibold">{formatINR(Math.min(...p.skus.map((s) => s.price_paise)))}
+              {p.skus.some((s) => s.price_paise < s.mrp_paise) && <span className="ml-1 text-xs font-normal text-muted-foreground line-through">{formatINR(Math.min(...p.skus.map((s) => s.mrp_paise)))}</span>}</p>
             <p className={`text-xs ${p.in_stock ? 'text-success' : 'text-danger'}`}>{p.in_stock ? 'In stock nearby' : 'Out of stock'}</p>
           </Link>
         ))}

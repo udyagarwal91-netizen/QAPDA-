@@ -36,3 +36,6 @@
 
 ## 0.11.0 — 2026-11-27
 - Riders & online orders: approve / reject shop products for online; approve / reject customer returns.
+
+## 0.12.0 — 2026-11-27
+- Prices & territories: offers (all / category / brand, dates, stop), shop territories, shop requests (accept / counter / reject).

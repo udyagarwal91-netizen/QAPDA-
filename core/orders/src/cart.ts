@@ -224,3 +224,20 @@ export function upgradeCheck(total: Paise, due: Paise, free: Paise): { ok: boole
   if (total > free) return { ok: false, message: `Only ${r(free)} free in your limit` };
   return { ok: true, message: 'Ready to place your upgrade order' };
 }
+
+// Negotiation and QAPDA offers (migration 0028).
+export interface Negotiation { id: string; org_id: string; kind: 'refill_margin' | 'online_cut'; asked_bps: number; current_bps: number | null; reason: string | null;
+  status: 'open' | 'accepted' | 'countered' | 'rejected' | 'withdrawn'; final_bps: number | null; note: string | null; created_at: string }
+export interface PriceRule { id: string; name: string; scope: 'all' | 'category' | 'brand'; scope_ref: string; discount_bps: number; starts_at: string; ends_at: string | null; stopped_at: string | null }
+export const askTerms = (c: RpcClient, shopId: string, kind: Negotiation['kind'], bps: number, reason: string) =>
+  call<string>(c, 'orders', 'ask_terms', { shop: shopId, what: kind, bps, why: reason });
+export const decideTerms = (c: RpcClient, id: string, decision: 'accept' | 'counter' | 'reject', finalBps: number | null, reason: string) =>
+  call<void>(c, 'orders', 'decide_terms', { req: id, decision, final_bps: finalBps, reason_text: reason });
+export const setPriceRule = (c: RpcClient, name: string, scope: PriceRule['scope'], ref: string, bps: number, starts: string | null, ends: string | null) =>
+  call<string>(c, 'catalog', 'set_price_rule', { rule_name: name, rule_scope: scope, ref, bps, starts, ends });
+export const stopPriceRule = (c: RpcClient, id: string) => call<void>(c, 'catalog', 'stop_price_rule', { rule: id });
+export const setTerritory = (c: RpcClient, shopId: string, lat: number, lng: number, radiusM: number, cityType: 'metro' | 'tier2' | 'tier3') =>
+  call<void>(c, 'b2c', 'set_territory', { shop: shopId, lat, lng, radius_m: radiusM, city_type: cityType });
+export const TERMS_LABEL: Record<Negotiation['kind'], string> = { refill_margin: 'Refill margin', online_cut: 'QAPDA online cut' };
+/** Default protected catchment by city type (PRD 19.6). */
+export const TERRITORY_RADIUS_M: Record<'metro' | 'tier2' | 'tier3', number> = { metro: 2000, tier2: 3000, tier3: 5000 };

@@ -10,3 +10,6 @@
 
 ## 0.3.0 — 2026-11-27
 - Migration 0027: own products online (request, approval, catalogue, mixed orders, service charge). Decision 0022.
+
+## 0.4.0 — 2026-11-27
+- Migration 0028: territories and routing, referral share, QAPDA offers funded from the cut, agreed online cut. Decision 0023.
