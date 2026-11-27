@@ -100,3 +100,7 @@
   can still pay and refills unblock. Store OS shows the amount actually charged. Needs a fresh review.
 - Decision 0034 (Param): fee reserved until the return period ends, incl. goods ordered / on the way; on exit a
   replacement piece and unused replace credit give back only fee; second payout approval kept, no cap.
+
+## Unspent Replace credit reserved — 2026-11-27
+- Migration 0049 (money code): `orders.returns.fee_left_paise`, `orders.unspent_fee_credit`; `settle.fee_reserved` adds it;
+  released on exit. Decision 0035 (Param chose A for K1).
