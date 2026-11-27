@@ -6,7 +6,7 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
-import { acceptOrder, cancelOrder, deliver, handover, km, pickOrder, setShop, STATUS_LABEL, TEST_LOCATION, type CustomerOrder } from '@qapda/b2c';
+import { acceptOrder, cancelOrder, deliver, handover, km, pickOrder, RETURN_STATUS, returnPickup, returnReceived, setShop, STATUS_LABEL, TEST_LOCATION, type CustomerOrder, type CustomerReturn } from '@qapda/b2c';
 import { parseScan } from '@qapda/inventory-qr';
 import { formatINR } from '@qapda/ledger';
 import { Scanner } from '../src/scanner';
@@ -22,6 +22,9 @@ export default function Online() {
   const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
   const [picks, setPicks] = useState<Record<string, string[]>>({});
   const [code, setCode] = useState<Record<string, string>>({});
+  const [door, setDoor] = useState<Record<string, string[]>>({});
+  const [rets, setRets] = useState<CustomerReturn[]>([]);
+  const [rscan, setRscan] = useState<Record<string, string[]>>({});
   const [pin, setPin] = useState('');
   const [msg, setMsg] = useState<{ tone: 'danger' | 'success' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,6 +36,8 @@ export default function Online() {
         .then(({ data }) => { setProf((data as Profile | null) ?? null); setPin((data as Profile | null)?.pincode ?? ''); });
       void supabase.schema('b2c').from('orders').select('*, order_lines(*)').eq('shop_id', x.shop.org_id).neq('status', 'awaiting_payment')
         .order('created_at', { ascending: false }).limit(50).then(({ data }) => setOrders((data ?? []) as CustomerOrder[]));
+      void supabase.schema('b2c').from('returns').select('*').eq('shop_id', x.shop.org_id).in('status', ['approved', 'picked_up'])
+        .order('created_at').then(({ data }) => setRets((data ?? []) as CustomerReturn[]));
     }).catch(() => setS(null));
   }, []);
   useFocusEffect(load);
@@ -56,8 +61,8 @@ export default function Online() {
     if (Platform.OS !== 'web' || !navigator.geolocation) return fail(new Error('Location is not available here'));
     navigator.geolocation.getCurrentPosition((x) => ok({ lat: x.coords.latitude, lng: x.coords.longitude }), () => fail(new Error('Location was not shared')), { timeout: 10000 });
   });
-  const open = (orders ?? []).filter((o) => !['completed', 'cancelled', 'delivered'].includes(o.status));
-  const done = (orders ?? []).filter((o) => ['completed', 'cancelled', 'delivered'].includes(o.status));
+  const open = (orders ?? []).filter((o) => !['completed', 'cancelled', 'delivered', 'returned'].includes(o.status));
+  const done = (orders ?? []).filter((o) => ['completed', 'cancelled', 'delivered', 'returned'].includes(o.status));
 
   return (
     <Screen>
@@ -105,11 +110,35 @@ export default function Online() {
             {o.status === 'ready_for_pickup' ? <Notice>Waiting for a QAPDA rider to collect it.</Notice> : null}
             {o.status === 'out_for_delivery' && o.delivery_by === 'own' ? (
               <View style={{ gap: 8 }}>
+                <P muted size={13}>Try and Buy: tick anything the customer hands back at the door (refunded at once).</P>
+                {o.order_lines.map((l) => <Choice key={l.id} label={`Handed back: ${l.label}`} selected={(door[o.id] ?? []).includes(l.id)}
+                  onPress={() => setDoor((d) => ({ ...d, [o.id]: (d[o.id] ?? []).includes(l.id) ? (d[o.id] ?? []).filter((x) => x !== l.id) : [...(d[o.id] ?? []), l.id] }))} />)}
                 <Field label="Customer's 4-digit code" keyboardType="number-pad" maxLength={4} value={code[o.id] ?? ''} onChangeText={(v) => setCode((x) => ({ ...x, [o.id]: v }))} />
-                <Button title="Delivered" busy={busy} onPress={() => void act(() => deliver(rpc(), o.id, code[o.id] ?? ''), 'Delivered. The money comes to you after the 12-hour return window.')} />
+                <Button title="Delivered" busy={busy} onPress={() => void act(() => deliver(rpc(), o.id, code[o.id] ?? '', door[o.id] ?? []), 'Delivered. The GST invoice is in the customer\'s app; the money comes to you after the 12-hour return window.')} />
               </View>
             ) : null}
             {o.status === 'out_for_delivery' && o.delivery_by === 'qapda' ? <Notice>With the QAPDA rider.</Notice> : null}
+          </Card>
+        );
+      })}
+      {rets.map((r) => {
+        const o = (orders ?? []).find((x) => x.id === r.order_id);
+        const pieces = (o?.order_lines ?? []).filter((l) => r.line_ids.includes(l.id));
+        const sc = rscan[r.id] ?? [];
+        return (
+          <Card key={r.id} title={`Customer return · ${formatINR(r.refund_paise)}`}>
+            <P bold>{RETURN_STATUS[r.status]}</P>
+            <P size={14}>{pieces.map((l) => `${l.label} (${l.piece_serial})`).join(', ')} · reason: {r.reason}</P>
+            {o ? <P muted size={13}>From: {o.address}</P> : null}
+            {(r.status === 'approved' && r.pickup_by === 'own') || r.status === 'picked_up' ? (
+              <View style={{ gap: 8 }}>
+                <P>{r.status === 'approved' ? 'Collect from the customer: scan the returned pieces' : 'Back at the shop: scan the pieces to put them back in stock (refunds the customer)'} ({sc.length} of {pieces.length})</P>
+                <Scanner label="Piece code" onScan={(t) => { const c = parseScan(t); if (c?.type === 'piece') setRscan((x) => ({ ...x, [r.id]: [...new Set([...(x[r.id] ?? []), c.serial])] })); }} />
+                <Button title={r.status === 'approved' ? 'Collected' : 'Received — refund the customer'} busy={busy} disabled={sc.length !== pieces.length}
+                  onPress={() => void act(() => (r.status === 'approved' ? returnPickup(rpc(), r.id, null, sc) : returnReceived(rpc(), r.id, sc)).then(() => setRscan((x) => ({ ...x, [r.id]: [] }))),
+                    r.status === 'approved' ? 'Collected. Scan it again at the shop.' : 'Back in stock. The customer is refunded.')} />
+              </View>
+            ) : <Notice>A QAPDA rider is collecting it.</Notice>}
           </Card>
         );
       })}

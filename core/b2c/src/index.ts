@@ -12,8 +12,10 @@ export interface NearbySku { sku_id: string; colour: string | null; size: string
 export interface NearbyProduct { product_id: string; name: string; brand: string; category: string | null; image: string | null; skus: NearbySku[]; in_stock: boolean }
 export interface CustomerOrder { id: string; status: OrderStatus; items_paise: Paise; delivery_fee_paise: Paise; total_paise: Paise; address: string; otp: string;
   delivery_by: 'own' | 'qapda' | null; created_at: string; delivered_at: string | null; shop_id: string; customer_phone: string | null; distance_m: number | null;
-  order_lines: Array<{ id: string; sku_id: string; label: string; price_paise: Paise; piece_serial: string | null }> }
-export type OrderStatus = 'awaiting_payment' | 'placed' | 'accepted' | 'packed' | 'ready_for_pickup' | 'out_for_delivery' | 'delivered' | 'completed' | 'cancelled';
+  invoice_no?: string | null; seller?: { name: string; trade_name: string; gstin: string | null; address: string | null; state_code: string | null } | null; returned_paise?: Paise;
+  order_lines: Array<{ id: string; sku_id: string; label: string; price_paise: Paise; piece_serial: string | null; hsn?: string | null; gst_bps?: number | null;
+    taxable_paise?: Paise | null; cgst_paise?: Paise | null; sgst_paise?: Paise | null; returned?: 'at_door' | 'after_delivery' | null }> }
+export type OrderStatus = 'awaiting_payment' | 'placed' | 'accepted' | 'packed' | 'ready_for_pickup' | 'out_for_delivery' | 'delivered' | 'completed' | 'cancelled' | 'returned';
 export interface Job { order: string; shop: string; shop_distance_m: number; trip_m: number | null; items: number; earning_paise: Paise }
 
 export const nearby = (c: RpcClient, lat: number, lng: number) => call<NearbyProduct[]>(c, 'nearby', { lat, lng });
@@ -25,7 +27,19 @@ export const setShop = (c: RpcClient, shopId: string, s: { lat: number; lng: num
 export const acceptOrder = (c: RpcClient, orderId: string) => call<void>(c, 'accept', { ord: orderId });
 export const pickOrder = (c: RpcClient, orderId: string, serials: string[]) => call<void>(c, 'pick', { ord: orderId, serials });
 export const handover = (c: RpcClient, orderId: string, by: 'own' | 'qapda') => call<void>(c, 'handover', { ord: orderId, by_whom: by });
-export const deliver = (c: RpcClient, orderId: string, code: string) => call<void>(c, 'deliver', { ord: orderId, code });
+export const deliver = (c: RpcClient, orderId: string, code: string, doorReturns: string[] = []) =>
+  call<{ invoice_no: string | null; refund_paise: Paise; returned_at_door: number }>(c, 'deliver', { ord: orderId, code, door_returns: doorReturns });
+export interface CustomerReturn { id: string; order_id: string; shop_id: string; line_ids: string[]; reason: string; status: 'requested' | 'approved' | 'rejected' | 'picked_up' | 'received';
+  pickup_by: 'own' | 'qapda' | null; rider_org: string | null; refund_paise: Paise; cost_paise: Paise; credit_note_no: string | null; note: string | null; created_at: string }
+export interface ReturnJob { return: string; address: string; items: number; shop: string; earning_paise: Paise; mine: boolean }
+export const requestReturn = (c: RpcClient, orderId: string, lineIds: string[], reason: string) => call<string>(c, 'request_return', { ord: orderId, lines: lineIds, reason });
+export const decideReturn = (c: RpcClient, returnId: string, approve: boolean, reason?: string) => call<void>(c, 'decide_return', { ret: returnId, approve, reason_text: reason ?? null });
+export const riderReturnJobs = (c: RpcClient, riderOrg: string) => call<ReturnJob[]>(c, 'rider_return_jobs', { rider: riderOrg });
+export const returnPickup = (c: RpcClient, returnId: string, riderOrg: string | null, serials: string[]) => call<void>(c, 'return_pickup', { ret: returnId, rider: riderOrg, serials });
+export const returnReceived = (c: RpcClient, returnId: string, serials: string[]) =>
+  call<{ refund_paise: Paise; pickup_cost_paise: Paise; credit_note_no: string | null }>(c, 'return_received', { ret: returnId, serials });
+export const RETURN_STATUS: Record<CustomerReturn['status'], string> = { requested: 'Return requested — QAPDA is checking', approved: 'Return approved — pickup coming',
+  rejected: 'Return not accepted', picked_up: 'Picked up — refund after the shop checks it', received: 'Refunded' };
 export const riderJobs = (c: RpcClient, riderOrg: string, lat: number, lng: number) => call<Job[]>(c, 'rider_jobs', { rider: riderOrg, lat, lng });
 export const riderAccept = (c: RpcClient, riderOrg: string, orderId: string) => call<{ shop: string; shop_address: string | null; drop_address: string }>(c, 'rider_accept', { rider: riderOrg, ord: orderId });
 export const riderPickup = (c: RpcClient, riderOrg: string, orderId: string, serials: string[]) => call<void>(c, 'rider_pickup', { rider: riderOrg, ord: orderId, serials });
@@ -35,7 +49,7 @@ export const settleDue = (c: RpcClient) => call<number>(c, 'settle_due', {});
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   awaiting_payment: 'Waiting for payment', placed: 'Order placed — waiting for the shop', accepted: 'Shop is getting it ready', packed: 'Packed',
-  ready_for_pickup: 'Waiting for the delivery partner', out_for_delivery: 'On the way', delivered: 'Delivered', completed: 'Delivered', cancelled: 'Cancelled',
+  ready_for_pickup: 'Waiting for the delivery partner', out_for_delivery: 'On the way', delivered: 'Delivered', completed: 'Delivered', cancelled: 'Cancelled', returned: 'Returned',
 };
 export const B2C_SWITCH = 'b2c.orders';
 /** A city centre for testing without GPS (Bengaluru MG Road). Maps / address search plug in later. */

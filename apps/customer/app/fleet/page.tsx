@@ -4,7 +4,7 @@
  * enter the customer's 4-digit code; earnings. The installable Fleet app with live GPS tracking comes later.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { deliver, km, riderAccept, riderEarnings, riderJobs, riderPickup, TEST_LOCATION, type CustomerOrder, type Job } from '@qapda/b2c';
+import { deliver, km, returnPickup, riderAccept, riderEarnings, riderJobs, riderPickup, riderReturnJobs, TEST_LOCATION, type CustomerOrder, type Job, type ReturnJob } from '@qapda/b2c';
 import { parseScan } from '@qapda/inventory-qr';
 import { formatINR } from '@qapda/ledger';
 import { myLoginState } from '@qapda/auth';
@@ -21,6 +21,8 @@ export default function Fleet() {
   const [earn, setEarn] = useState<{ balance_paise: number; deliveries: number } | null>(null);
   const [scans, setScans] = useState<Record<string, string[]>>({});
   const [code, setCode] = useState<Record<string, string>>({});
+  const [door, setDoor] = useState<Record<string, string[]>>({});
+  const [rjobs, setRjobs] = useState<ReturnJob[]>([]);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const c = () => rpc(browserSupabase());
   const load = useCallback((r: string) => {
@@ -28,6 +30,7 @@ export default function Fleet() {
     void browserSupabase().schema('b2c').from('orders').select('*, order_lines(*)').eq('rider_org', r).in('status', ['ready_for_pickup', 'out_for_delivery'])
       .then(({ data }) => setMine((data ?? []) as CustomerOrder[]));
     riderEarnings(c(), r).then(setEarn).catch(() => setEarn(null));
+    riderReturnJobs(c(), r).then(setRjobs).catch(() => setRjobs([]));
   }, []);
   useEffect(() => {
     void (async () => {
@@ -58,14 +61,35 @@ export default function Fleet() {
                 <Button disabled={(scans[o.id] ?? []).length !== o.order_lines.length} onClick={() => void act(() => riderPickup(c(), rider, o.id, scans[o.id] ?? []), 'Picked up. Go to the customer.')}>Picked up</Button>
               </>
             ) : (
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
+                {o.order_lines.map((l) => (
+                  <label key={l.id} className="flex items-center gap-2"><input type="checkbox" checked={(door[o.id] ?? []).includes(l.id)}
+                    onChange={() => setDoor((d) => ({ ...d, [o.id]: (d[o.id] ?? []).includes(l.id) ? (d[o.id] ?? []).filter((x) => x !== l.id) : [...(d[o.id] ?? []), l.id] }))} />
+                    Try and Buy — customer handed back: {l.label}</label>
+                ))}
+                <div className="flex gap-2">
                 <Input aria-label="Customer's 4-digit code" placeholder="Customer's code" inputMode="numeric" maxLength={4} value={code[o.id] ?? ''} onChange={(e) => setCode((x) => ({ ...x, [o.id]: e.target.value }))} />
-                <Button onClick={() => void act(() => deliver(c(), o.id, code[o.id] ?? ''), 'Delivered. Thank you!')}>Delivered</Button>
+                <Button onClick={() => void act(() => deliver(c(), o.id, code[o.id] ?? '', door[o.id] ?? []), 'Delivered. Thank you!')}>Delivered</Button>
+                </div>
               </div>
             )}
           </CardContent>
         </Card>
       ))}
+      {rjobs.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Return pickups</CardTitle></CardHeader>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            {rjobs.map((j) => (
+              <div key={j.return} className="flex flex-col gap-2 rounded-md border border-border p-2">
+                <span>From {j.address} → {j.shop} · {j.items} item(s) · earn {formatINR(j.earning_paise)}</span>
+                <Scanner label={`Scan returned piece (${j.return.slice(0, 4)})`} onScan={(t) => { const p = parseScan(t); if (p?.type === 'piece') setScans((s) => ({ ...s, [j.return]: [...new Set([...(s[j.return] ?? []), p.serial])] })); }} />
+                <Button size="sm" disabled={(scans[j.return] ?? []).length !== j.items} onClick={() => void act(() => returnPickup(c(), j.return, rider, scans[j.return] ?? []), 'Collected. Take it to the shop; the shop scans it in.')}>Collected from customer</Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader><CardTitle>{jobs.length ? `${jobs.length} order${jobs.length > 1 ? 's' : ''} waiting for a rider` : 'No orders waiting'}</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-2 text-sm">
