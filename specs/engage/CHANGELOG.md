@@ -9,3 +9,8 @@
 ## 0.2.0 — 2026-11-27
 - Migration 0032: daily WhatsApp summary to each shop owner at 9:05 pm IST (outbox), `engage.my_summary` on Store OS
   → My money. Switch `engage.daily_summary`. Decision 0025.
+
+## 0.3.0 — 2026-11-27
+- Migration 0050 (money code): sponsored placements — `engage.ad_campaigns`, `ad_days`, `start_ad`, `stop_ad`, daily
+  `bill_ads` (cron), `sponsored`, `count_views`; rate `ad_day`. Brand Panel Wallet & AI card; customer app and Store OS
+  catalogue show sponsored products first. Decision 0036.

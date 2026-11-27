@@ -28,3 +28,9 @@ outbox). Customer site /whatsapp (test chat).
 
 ## Not built yet
 GST invoice on recharge; real AI model; WhatsApp provider sending, templates and opt-out; ordering inside WhatsApp chat.
+
+## Sponsored placements (migration 0050, decision 0036)
+- Brand owner: product + where (customer app / Store OS catalogue / both) + 1–60 days; charged per day from the wallet
+  (`wallet_usage`, product `ads`, key `ad:<campaign>:<date>`); day 1 at once, later days by the 00:20 IST job.
+- Wallet short on a day → campaign paused, nothing owed. Stop any time.
+- Views counted (`count_views`), never charged. Sponsored products listed first with a "Sponsored" label.

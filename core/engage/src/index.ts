@@ -11,7 +11,7 @@ async function call<T>(c: RpcClient, fn: string, args: Record<string, unknown>):
 }
 
 export type AiAction = 'ai_description' | 'ai_attributes' | 'ai_model_image' | 'ai_background';
-export type RateKey = AiAction | 'whatsapp_message' | 'low_balance_paise';
+export type RateKey = AiAction | 'whatsapp_message' | 'ad_day' | 'low_balance_paise';
 export type Rates = Record<RateKey, Paise>;
 export interface Wallet { balance_paise: Paise; rates: Rates; low: boolean }
 export interface AiResult { job: string; status: 'done' | 'failed'; cost_paise: Paise;
@@ -23,7 +23,7 @@ export const AI_LABEL: Record<AiAction, string> = {
   ai_model_image: 'Model photo from a flat-lay',
   ai_background: 'Clean white background',
 };
-export const RATE_LABEL: Record<RateKey, string> = { ...AI_LABEL, whatsapp_message: 'WhatsApp message (each)', low_balance_paise: 'Low-balance alert below' };
+export const RATE_LABEL: Record<RateKey, string> = { ...AI_LABEL, whatsapp_message: 'WhatsApp message (each)', ad_day: 'Sponsored placement (per day)', low_balance_paise: 'Low-balance alert below' };
 export const MIN_RECHARGE: Paise = 50000;
 
 export const rates = (c: RpcClient) => call<Rates>(c, 'rates', {});
@@ -58,3 +58,14 @@ export const AI_SWITCH = 'engage.ai';
 export const WHATSAPP_SWITCH = 'engage.whatsapp';
 /** Today's WhatsApp summary text for the shop owner (also queued to WhatsApp each evening). */
 export const mySummary = (c: RpcClient, shopId: string) => call<string>(c, 'my_summary', { shop: shopId });
+
+// Sponsored placements (PRD 14.4; decision 0036): charged per day from the wallet; views counted, never charged.
+export type AdPlace = 'customer' | 'shop' | 'both';
+export const AD_PLACE_LABEL: Record<AdPlace, string> = { customer: 'Customer app', shop: 'Shops\' Store OS catalogue', both: 'Both' };
+export const ADS_SWITCH = 'engage.ads';
+export interface AdCampaign { id: string; product_id: string; placement: AdPlace; days: number; day_rate_paise: Paise; status: 'active' | 'paused' | 'ended' | 'stopped'; impressions: number; note: string | null; created_at: string }
+export const startAd = (c: RpcClient, orgId: string, productId: string, place: AdPlace, days: number) =>
+  call<{ campaign: string; day_rate_paise: Paise; days: number }>(c, 'start_ad', { org: orgId, product: productId, placement: place, days });
+export const stopAd = (c: RpcClient, campaignId: string) => call<void>(c, 'stop_ad', { campaign: campaignId });
+export const sponsored = (c: RpcClient, place: 'customer' | 'shop') => call<Array<{ campaign: string; product_id: string }>>(c, 'sponsored', { place });
+export const countViews = (c: RpcClient, campaignIds: string[]) => (campaignIds.length ? call<void>(c, 'count_views', { campaigns: campaignIds.slice(0, 20) }) : Promise.resolve());

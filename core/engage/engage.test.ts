@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { costBefore, rechargeProblem, type Wallet } from './src/index';
 
 const w: Wallet = { balance_paise: 1000, low: false,
-  rates: { ai_description: 500, ai_attributes: 300, ai_model_image: 2000, ai_background: 1000, whatsapp_message: 50, low_balance_paise: 20000 } };
+  rates: { ai_description: 500, ai_attributes: 300, ai_model_image: 2000, ai_background: 1000, whatsapp_message: 50, ad_day: 20000, low_balance_paise: 20000 } };
 
 describe('engage', () => {
   it('shows the cost before an action', () => {

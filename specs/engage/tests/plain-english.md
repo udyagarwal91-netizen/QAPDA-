@@ -12,3 +12,8 @@ Automatic: `db/tests/checks_0029.sql` (run by `pnpm db:test`), `core/engage/enga
    Send a QAPDA campaign → free; outbox lists the messages as queued.
 8. A shop owner cannot send campaigns (no screen; the database refuses).
 9. Customer site /whatsapp: "hi" → asks for location; Share location → list of nearby goods with the app link.
+
+## Sponsored placements (0050)
+1. Brand owner → Wallet & AI → Sponsored placement: pick a live product, "Both", 3 days → confirm the cost → wallet drops by ₹200.
+2. Customer app /shop: that product is first and says "Sponsored". Store OS → Buy from brands: same.
+3. Stop → status stopped; no more days charged.

@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { rpc } from '@qapda/auth-ui';
-import { AI_LABEL, aiRun, costBefore, recharge, rechargeProblem, sendCampaign, testPay, type AiAction, type AiResult, type Wallet } from '@qapda/engage';
+import { AD_PLACE_LABEL, AI_LABEL, aiRun, costBefore, recharge, rechargeProblem, sendCampaign, startAd, stopAd, testPay, type AdPlace, type AiAction, type AiResult, type Wallet } from '@qapda/engage';
 import { formatINR } from '@qapda/ledger';
 import { browserSupabase } from '@qapda/supabase';
 import { Button, Field, Input, Notice, Select } from '@qapda/ui';
@@ -107,4 +107,36 @@ export function Campaign({ orgId, rate }: { orgId: string; rate: number }) {
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
     </div>
   );
+}
+
+export function Sponsor({ orgId, products, rate, wallet }: { orgId: string; products: Array<{ id: string; name: string; base_code: string }>; rate: number; wallet: number }) {
+  const router = useRouter();
+  const [product, setProduct] = useState(products[0]?.id ?? '');
+  const [place, setPlace] = useState<AdPlace>('both');
+  const [days, setDays] = useState('7');
+  const [msg, setMsg] = useState<Msg>(null);
+  const [busy, setBusy] = useState(false);
+  const d = Math.min(60, Math.max(1, Number(days) || 0));
+  if (!products.length) return <p className="text-sm text-muted-foreground">Make a product live first.</p>;
+  async function go() {
+    if (!window.confirm(`${formatINR(rate)} per day for ${d} days (up to ${formatINR(rate * d)}). Today is charged now; each later day is charged that morning. Stop any time — days not started are not charged.`)) return;
+    setBusy(true); setMsg(null);
+    try { await startAd(rpc(browserSupabase()), orgId, product, place, d); setMsg({ tone: 'success', text: 'Your product is now shown first.' }); router.refresh(); }
+    catch (e) { setMsg({ tone: 'danger', text: err(e) }); } finally { setBusy(false); }
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <Field label="Product"><Select value={product} onChange={(e) => setProduct(e.target.value)}>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.base_code})</option>)}</Select></Field>
+      <Field label="Where"><Select value={place} onChange={(e) => setPlace(e.target.value as AdPlace)}>{(Object.keys(AD_PLACE_LABEL) as AdPlace[]).map((k) => <option key={k} value={k}>{AD_PLACE_LABEL[k]}</option>)}</Select></Field>
+      <Field label="Days (1–60)"><Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ''))} /></Field>
+      <p className="text-sm">{formatINR(rate)} per day · up to <b>{formatINR(rate * d)}</b> · you have {formatINR(wallet)}</p>
+      <div><Button disabled={busy || wallet < rate} onClick={() => void go()}>{wallet < rate ? 'Not enough credits — recharge first' : 'Start sponsored placement'}</Button></div>
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+    </div>
+  );
+}
+
+export function StopAd({ id }: { id: string }) {
+  const router = useRouter();
+  return <Button size="sm" variant="outline" onClick={() => { if (window.confirm('Stop this placement? Today stays charged; later days are not.')) void stopAd(rpc(browserSupabase()), id).then(() => router.refresh()); }}>Stop</Button>;
 }
