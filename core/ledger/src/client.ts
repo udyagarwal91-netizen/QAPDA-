@@ -15,7 +15,7 @@ export const runWeek = (c: RpcClient) => call<string>(c, 'run_week', {});
 export const markPaid = (c: RpcClient, statementId: string, ref: string) => call<void>(c, 'mark_paid', { statement: statementId, ref });
 export const recoverDue = (c: RpcClient, statementId: string) => call<Paise>(c, 'recover_due', { statement: statementId });
 export const payDue = (c: RpcClient, statementId: string, method: 'upi' | 'card') =>
-  call<{ id: string; test_mode: boolean; gateway_order_id: string }>(c, 'pay_due', { statement: statementId, pay_method: method });
+  call<{ id: string; amount_paise: number; test_mode: boolean; gateway_order_id: string }>(c, 'pay_due', { statement: statementId, pay_method: method });
 /** Before the bank transfer: reserves the money so the shop cannot spend it on a refill meanwhile (decision 0033). */
 export const startPayout = (c: RpcClient, statementId: string) => call<void>(c, 'start_payout', { statement: statementId });
 export const approvePayout = (c: RpcClient, statementId: string) => call<void>(c, 'approve_payout', { statement: statementId });

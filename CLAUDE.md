@@ -55,7 +55,7 @@ Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
 - The retailer controls price only on his own products (online and in his shop).
 - Shop cash sales post no money; every brand piece sold must still be scanned (stock).
 - Only QR-intact pieces within 30 days of receipt can be returned.
-- The fee is reserved for the brand cost of fee-funded pieces until their 30 days pass; refunds and due recovery use only the free part; the fee never goes negative. Refill pieces returned on exit refund the refill price paid. No territory referral share (decision 0028).
+- The fee is reserved for the brand cost of fee-funded pieces until their 30 days pass; refunds and due recovery use only the free part; the fee never goes negative. Refill pieces returned on exit refund the refill price paid; a replacement piece or unused replace credit gives back only fee (decision 0034). No territory referral share (decision 0028). Payouts above the threshold need a second staff member; no cap on the threshold (decision 0034).
 - Freight: B2B forward QAPDA; B2B and B2C reverse franchisee; B2C forward customer delivery fee by price slab.
 
 ## Commands

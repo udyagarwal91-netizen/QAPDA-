@@ -17,7 +17,7 @@ export default function Money() {
   const [s, setS] = useState<ShopSession | null | undefined>(undefined);
   const [bal, setBal] = useState<MyBalance | null>(null);
   const [rows, setRows] = useState<Statement[] | null>(null);
-  const [paying, setPaying] = useState<{ st: Statement; id: string; test: boolean } | null>(null);
+  const [paying, setPaying] = useState<{ st: Statement; id: string; amount: number; test: boolean } | null>(null);
   const [msg, setMsg] = useState<{ tone: 'danger' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export default function Money() {
   const fail = (e: unknown) => setMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Something went wrong' });
   async function pay(st: Statement) {
     setBusy(true); setMsg(null);
-    try { const p = await payDue(rpc(), st.id, 'upi'); setPaying({ st, id: p.id, test: p.test_mode }); } catch (e) { fail(e); } finally { setBusy(false); }
+    try { const p = await payDue(rpc(), st.id, 'upi'); setPaying({ st, id: p.id, amount: p.amount_paise, test: p.test_mode }); } catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function decide(paid: boolean) {
     if (!paying) return;
@@ -63,7 +63,7 @@ export default function Money() {
         {bal?.refill_blocked ? <Notice tone="danger">Refill is blocked until your overdue amount is paid.</Notice> : null}
       </Card>
       {paying ? (
-        <Card title={`Pay ${formatINR(paying.st.amount_paise)}`}>
+        <Card title={`Pay ${formatINR(paying.amount)}`}>
           {paying.test ? <Notice tone="warning">TEST PAYMENT GATEWAY — no real money.</Notice> : null}
           <Button title="I have paid (test)" busy={busy} onPress={() => void decide(true)} />
           <Button title="Payment failed (test)" variant="outline" disabled={busy} onPress={() => void decide(false)} />

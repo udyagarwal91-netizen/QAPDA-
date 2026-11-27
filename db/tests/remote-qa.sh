@@ -27,6 +27,7 @@ out = ["begin;",
 for f in sorted(glob.glob("db/tests/checks*.sql")):
     s = open(f).read()
     s = re.sub(r'(?m)^begin;\s*$', 'savepoint chk;', s); s = re.sub(r'(?m)^commit;\s*$', 'release savepoint chk;', s)
+    s = re.sub(r'(?m)^rollback;\s*$', 'rollback to savepoint chk; release savepoint chk;', s)
     s = s.replace("insert into auth.sessions (user_id, user_agent, ip) values", "insert into auth.sessions (id, user_id, user_agent, ip) values")
     s = re.sub(r"\('(00000000-0000-0000-0000-0000000000[ab]1)', '(Chrome|Safari)", r"(gen_random_uuid(), '\1', '\2", s)
     s = s.replace("assert (select count(*) from auth.users where phone is not null and email is null) = 0, 'every phone user has a label';", "")

@@ -93,3 +93,10 @@
   replacement only partly covered by left-over refill money, one piece still on the way, the free fee taken out before
   each of two day-30 closes; the fee still pays every brand cost and nothing is charged to the shop (fails without
   0047). Report: docs/reviews/money-review-pr2.md ("Review of 0047").
+
+## Second review of 0037; Param's decision 0034 — 2026-11-27
+- Migration 0048 (money code, ported from branch review/money-0037-fixes where it was 0038): pay_due and recover_due
+  take the smaller of the due and the current debt (recovery still only from the free fee), so a shop whose debt shrank
+  can still pay and refills unblock. Store OS shows the amount actually charged. Needs a fresh review.
+- Decision 0034 (Param): fee reserved until the return period ends, incl. goods ordered / on the way; on exit a
+  replacement piece and unused replace credit give back only fee; second payout approval kept, no cap.
