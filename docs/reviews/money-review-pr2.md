@@ -443,7 +443,7 @@ Not done on this branch: it needs a new statement status and an Admin screen cha
 5. `mark_paid` also takes `shop-balance:<org>` for brand and rider payouts. This is harmless.
 
 ### What is on branch `review/money-pr2-0037`
-- `supabase/migrations/0039_settlement_stale_statement_cover.sql`: F1. (First numbered 0038; renumbered because the build session took 0038 in `3038bc3`. It does not touch any function that 0038 changes.) It posts no money, but it is settlement code and needs its own fresh review.
+- `supabase/migrations/0039_settlement_stale_statement_cover.sql`: F1. (First numbered 0038, then 0039. The build session has since taken both numbers (`3038bc3`, `7386698`), so give it the next free number when it is taken into the PR. It replaces only `settle.run_week`, which neither of those migrations changes.) It posts no money, but it is settlement code and needs its own fresh review.
 - `db/tests/checks_0039.sql`: fails on the PR head and passes with 0039.
 - `specs/ledger/SPEC.md` and `specs/ledger/CHANGELOG.md`.
 - No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
