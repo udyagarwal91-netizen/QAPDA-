@@ -12,3 +12,10 @@
    ₹599 − ₹89.85 (15%) − ₹12.38 (2% of ₹619) = ₹496.77; the rider is owed ₹30.
 7. Database tests also check: far-away customers see nothing; wrong sizes refused at pick; wrong pieces refused at pickup;
    cancelled paid order refunded in full; customers see only their own orders.
+
+## Returns (tested live 27 Nov 2026)
+8. Order 2 × White M; the shop's boy delivers; at the door the customer hands one back (Try and Buy) → refunded at once;
+   the customer's order page shows a TAX INVOICE for the one kept.
+9. The customer taps "Return items (within 12 hours)", ticks the other, reason "Too small" → Admin → Riders & online orders
+   → "Approve — arrange pickup" → Store OS: scan → Collected → scan again at the shop → "Back in stock. The customer is
+   refunded." → the customer sees a credit note. Both pieces are back on the shelf; ₹1,198 refunded.

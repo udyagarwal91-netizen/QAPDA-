@@ -15,3 +15,9 @@ Migration 0023, decision 0018. Switch `b2c.orders`. Apps: customer (web), Store 
 ## Next
 Customer returns and reverse pickup, try-and-buy, online GST invoice, own products online, maps and live tracking,
 SMS / WhatsApp updates, installable Customer and Fleet apps.
+
+## Built (27 Nov 2026) — customer returns and invoices (migration 0025, decision 0020; money code)
+- `b2c.deliver(order, code, door_returns)`: Try and Buy hand-backs refunded at once; GST invoice for the rest.
+- `request_return` (customer, 12 hours, returnable products), `decide_return` (QAPDA), `rider_return_jobs`,
+  `return_pickup` (scan must match), `return_received` (shop scan → restock, refund `reversal`, rider pickup `reverse_freight`,
+  credit note). `settle_due` waits for open returns and settles only kept items.

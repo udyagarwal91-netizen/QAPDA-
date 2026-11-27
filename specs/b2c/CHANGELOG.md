@@ -3,3 +3,7 @@
 ## 0.1.0 — 2026-11-27
 - Migration 0023 (money code — fresh review before merge): online orders end to end. core/b2c client. Customer web app.
   Decision 0018.
+
+## 0.2.0 — 2026-11-27
+- Migration 0025: Try and Buy at the door, customer returns with reverse pickup and refunds, online GST invoice and credit
+  notes, settlement on kept items (money code). Decision 0020.

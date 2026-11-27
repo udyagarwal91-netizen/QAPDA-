@@ -32,9 +32,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Day-30 close (daily job) and weekly settlement: statements, payouts, dues (step 13) | Done, tested live; money code awaits review | `apps/admin`, `apps/brand-panel`, `apps/store-os`, migration 0022 |
 | Online orders: customer web app, shop fulfilment by scan, own boy or QAPDA rider, delivery code, settlement (step 14) | Done, tested live; money code awaits review | `apps/customer`, `apps/store-os`, `core/b2c`, migration 0023 |
 | QAPDA decides problems; Admin stock age and audit log; Brand consignment stock (step 15) | Done, tested live | `apps/admin`, `apps/brand-panel`, migration 0024 |
+| Customer returns: Try and Buy at the door, returns within 12 hours with reverse pickup, online GST invoice (step 16) | Done, tested live; money code awaits review | `apps/customer`, `apps/store-os`, migration 0025 |
 | WhatsApp bot, installable Customer / Fleet apps, maps | Next phases (test stand-ins in place) | `apps/` |
 
-Test results: 124 unit tests and 155 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 124 unit tests and 162 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app
