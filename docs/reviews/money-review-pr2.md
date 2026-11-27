@@ -1419,3 +1419,56 @@ still charged) and **N2** (a stopped ad disappears at once, although today's ₹
 - `supabase/migrations/0056_money_review_0055_fixes.sql` (R1) and `db/tests/checks_0056.sql`.
 - `specs/engage/SPEC.md`, `specs/engage/CHANGELOG.md`, `specs/engage/tests/plain-english.md` (test 10), and this report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0056 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0056_money_review_0055_fixes.sql` or `checks_0056.sql`. Reviewed at PR head `2478638`,
+against decision 0036 and finding R1 of "Review of 0055". Param's open questions were not reopened: **L2**, and ads
+**N1** / **N2**, are still for Param.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass, including `checks_0056.sql`).
+- A throwaway local Postgres with every migration and check. `checks_0056.sql` **fails on 0055 alone** (R1 reproduced)
+  and passes with 0056. Nothing was run against qapda-qa.
+- The `start_ad` body in 0056 was compared line by line with the 0052 version (the last one before it).
+- Six switch combinations, each a brand owner starting a 3-day ₹200/day placement, before and after 0056, in a
+  rolled-back transaction:
+
+| Ads for everyone | Brand's own row | Before 0056 | After 0056 |
+|---|---|---|---|
+| off | none | refused, ₹0 | refused, ₹0 |
+| **off** | **on** | **started, ₹200 charged (R1)** | **refused, ₹0** |
+| on | on | started, ₹200 | started, ₹200 |
+| on | **off** | refused, ₹0 | refused, ₹0 |
+| on | none | started, ₹200 | started, ₹200 |
+| row missing | none | refused, ₹0 | refused, ₹0 |
+
+  Every journal entry still balanced after every case.
+
+### Verdict: **OK to merge.** 0056 closes R1 and needs no change.
+
+### What is right (checked, no change needed)
+| Check | Result |
+|---|---|
+| R1 closed | `0056:14-16`: `start_ad` now also needs the global `engage.ads` row (`org_id is null`) to be on. That is the same test `bill_ads` uses since 0055 (`0055:19`), and the same switch customers see through `sponsored()`. A missing global row counts as off (`coalesce(..., false)`). |
+| Brand switched off by itself | Still refused, because `config.switch_on` stays in the test and is kept with `or not`. Checked: ads on for everyone, brand row off → refused, ₹0. |
+| Nothing else changed | The only difference from 0052 is the switch test (plus a shorter comment on the lock line). Owner check, live product, placement, 1–60 days, the per-product advisory lock (0052 B1), one running placement per product, the rate locked into the row at start, day 1 charged through `charge_ad_day` → `engage.spend`, "not enough credits" message, audit and result are the same. |
+| Grants | Before and after: `postgres`, `authenticated`, `service_role`. Not `anon`, not `public`. `create or replace` keeps them anyway; the restated lines change nothing. |
+| Locks | The new test is a plain read of one config row, taken before the product lock. No new lock and no new lock order, so no cycle. The order stays product lock → campaign row → wallet. |
+| Specs | `specs/engage/SPEC.md`, `CHANGELOG.md` and plain-English test 10 already describe the change (rule 2). |
+
+### Findings
+
+#### S1: nit, pre-existing since 0050, no change. A person in two brands uses either brand's own row
+`config.switch_on` (`0007_b2b_inventory.sql:35-42`) looks at the per-organisation rows of every organisation the caller
+belongs to, not just the brand named in `start_ad`. So someone who is owner of brand A (switched off by itself) and brand B
+(switched on) could still start a placement for A. Ads are on for everyone in that case (0056 makes sure of it), so the
+placement is shown and the ₹200 a day buys what it says. No money is lost. It only matters if QAPDA uses a brand's own
+"off" row to keep that brand out of ads. Worth fixing only if that is ever how ads are run.
+
+Still open for Param (unchanged): **L2** (refuse Replace once an exit box is sent?). Ads **N1** (a product taken down is
+still charged) and **N2** (a stopped ad disappears at once, although today's ₹200 stays).
+
+### What is on branch `review/money-pr2-0056` (from PR head `2478638`)
+- This report only. No new migration was needed. No PR was opened. Nothing was approved or merged, and nothing was
+  pushed to `claude/keen-tesla-679xam`.
