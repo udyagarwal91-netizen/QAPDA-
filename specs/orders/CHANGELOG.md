@@ -47,3 +47,8 @@
 ## Returns money — 2026-11-27
 - Migration 0038: exit refund = half MRP of fee-funded pieces (from the free fee) + the refill price of refill pieces
   (refill posting reversed). Decision 0028.
+
+## Replace credit by brand part — 2026-11-27
+- Migration 0053 (money code): `orders.replace_mrp_used`; `replace_credit` and `unspent_fee_credit` subtract only brand
+  parts of Replace orders that are not cancelled. Decision 0037. Also in: 0051 (reviewer's fixes L1/L3) and 0052
+  (sponsored placements fixes B1/B2/S1/S2/L1).
