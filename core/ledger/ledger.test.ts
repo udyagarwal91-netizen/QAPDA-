@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   rupees, pctOf, formatINR, validateBrandRate, goodsLimit, refillPrice, splitOnlineSale,
   franchiseeFeePaid, pieceDay30Close, refillPaid, refillCancelled, customerPayment, onlineSale, posDigitalPayment,
-  deliveryFee, reverseFreight, referralShare, feeRefund, walletRecharge, walletUsage, gatewayFee,
+  deliveryFee, reverseFreight, feeRefund, refillReturned, walletRecharge, walletUsage, gatewayFee,
   balances, reverse, assertBalanced, entry, planWeeklySettlement, recoverOverdueDue, JournalEntry,
 } from './src';
 
@@ -175,10 +175,18 @@ describe('other events', () => {
   it('reverse freight is charged to the franchisee', () => {
     expect(balances([reverseFreight({ ...base(), franchiseeId: 'F1', amount: 8000 })]).get('franchisee_payable:F1')).toBe(-8000);
   });
-  it('territory referral: 3% of ₹200 moves from fulfilling to home franchisee', () => {
-    const b = balances([referralShare({ ...base(), fulfillingId: 'F2', homeId: 'F1', sellingPrice: 20000, shareBps: 300 })]);
-    expect(b.get('franchisee_payable:F1')).toBe(600);
-    expect(b.get('franchisee_payable:F2')).toBe(-600);
+  it('exit refund comes only from the free fee (decision 0028)', () => {
+    const b = balances([feeRefund({ ...base(), franchiseeId: 'F1', returnedMrp: rupees(2000), feeHeld: rupees(1500), feeReserved: rupees(800) })]);
+    expect(b.get('franchisee_payable:F1')).toBe(rupees(700));
+  });
+  it('a refilled piece returned on exit gives back the refill price and reverses the refill', () => {
+    const b = balances([
+      refillPaid({ ...base(), franchiseeId: 'F1', lines: [{ ...PIECE, qty: 1 }], paidFrom: 'balance' }),
+      refillReturned({ ...base(), franchiseeId: 'F1', refillPrice: rupees(120), brandRate: PIECE.brandRate }),
+    ]);
+    expect(b.get('franchisee_payable:F1')).toBe(0);
+    expect(b.get('stock_clearing:F1') ?? 0).toBe(0);
+    expect(b.get('qapda_b2b_margin:qapda') ?? 0).toBe(0);
   });
   it('wallet: recharge then AI usage', () => {
     const b = balances([

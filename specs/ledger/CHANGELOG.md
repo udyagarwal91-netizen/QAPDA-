@@ -47,3 +47,9 @@
   `pay_due` / `recover_due` refuse a due the current balance no longer shows (no fee taken for a debt that is gone);
   R2 `mark_paid` and `recover_due` take the per-shop balance lock used by refill-from-balance; N1 `orders.place_refill`
   not executable by PUBLIC. Checks: db/tests/checks_0037.sql. Report: docs/reviews/money-review-pr2.md.
+
+## Fee reserve, refill returns, no referral — 2026-11-27
+- Migration 0038 (money code): `settle.fee_reserved` / `fee_free` / `refill_money_free` / `my_fee`; day-30 close never
+  takes the fee below zero (shortfall → shop's balance); replace pieces paid from left-over refill money first; due
+  recovery and exit refunds use only the free fee; refill pieces returned on exit refund the refill price
+  (`refillReturned`); `referralShare` removed. Decision 0028.

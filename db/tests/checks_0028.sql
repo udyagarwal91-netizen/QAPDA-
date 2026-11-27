@@ -57,10 +57,9 @@ do $$ declare o uuid := current_setting('qapda.o4')::uuid; begin
           where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable') = 30000 - 4500, 'shop paid as if sold at MRP less 15%% (QAPDA pays the fee)';
   assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
           where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'qapda_online_cut') = 1500, 'QAPDA''s cut absorbs the ₹30 discount';
-  assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
-          where e.idempotency_key = 'b2c-referral:' || o and a.org_id = '10000000-0000-0000-0000-0000000000f3' and l.side = 'credit') = 810, 'home shop G earns 3%% of ₹270';
+  assert not exists (select 1 from ledger.journal_entries where idempotency_key = 'b2c-referral:' || o), 'no referral share (removed by Param, decision 0028)';
   assert catalog.selling_price((select m from ck)) = 30000, 'offer stopped: back to MRP';
-  raise notice 'ok: the offer is funded from QAPDA''s cut; the home shop earns 3%%; stopping the offer restores MRP';
+  raise notice 'ok: the offer is funded from QAPDA''s cut; no territory referral share; stopping the offer restores MRP';
 end $$;
 
 -- Negotiation

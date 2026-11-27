@@ -147,21 +147,13 @@ export function reverseFreight(b: Base & { franchiseeId: string; amount: Paise }
   ]);
 }
 
-/** Territory referral share: from the franchisee who fulfilled to the home franchisee (PRD 19.6). */
-export function referralShare(
-  b: Base & { fulfillingId: string; homeId: string; sellingPrice: Paise; shareBps: Bps },
-): JournalEntry {
-  const amount = pctOf(b.sellingPrice, b.shareBps);
-  return entry({ ...b, kind: 'referral_share' }, [
-    [O('franchisee_payable', b.fulfillingId), 'debit', amount],
-    [O('franchisee_payable', b.homeId), 'credit', amount],
-  ]);
-}
-
-/** Step 4 — refund: half the MRP of goods returned (all goods returned → full fee), never more than the fee held. */
-export function feeRefund(b: Base & { franchiseeId: string; returnedMrp: Paise; feeHeld: Paise }): JournalEntry {
+/**
+ * Step 4 — refund: half the MRP of fee-funded goods returned (all goods returned → full fee), never more than the free fee:
+ * the fee held less the brand cost still reserved for the shop's other open fee-funded pieces (decision 0028).
+ */
+export function feeRefund(b: Base & { franchiseeId: string; returnedMrp: Paise; feeHeld: Paise; feeReserved?: Paise }): JournalEntry {
   assertPaise(b.returnedMrp, 'returnedMrp');
-  const refund = Math.min(Math.floor(b.returnedMrp / 2), b.feeHeld);
+  const refund = Math.min(Math.floor(b.returnedMrp / 2), Math.max(b.feeHeld - (b.feeReserved ?? 0), 0));
   return entry({ ...b, kind: 'fee_refund' }, [
     [O('franchisee_fee_held', b.franchiseeId), 'debit', refund],
     [O('franchisee_payable', b.franchiseeId), 'credit', refund],
@@ -190,5 +182,16 @@ export function gatewayFee(b: Base & { amount: Paise }): JournalEntry {
   return entry({ ...b, kind: 'gateway_fee' }, [
     [Q('gateway_fees'), 'debit', b.amount],
     [Q('escrow_cash'), 'credit', b.amount],
+  ]);
+}
+
+/** A refilled piece returned on exit: the shop gets back the refill price it paid; the refill posting is reversed (decision 0028). */
+export function refillReturned(b: Base & { franchiseeId: string; refillPrice: Paise; brandRate: Paise }): JournalEntry {
+  const share = b.refillPrice - b.brandRate;
+  return entry({ ...b, kind: 'reversal' }, [
+    [O('franchisee_payable', b.franchiseeId), 'credit', b.refillPrice],
+    [O('stock_clearing', b.franchiseeId), 'debit', b.brandRate],
+    ...(share > 0 ? [[Q('qapda_b2b_margin'), 'debit', share] as [AccountRef, 'debit' | 'credit', Paise]] : []),
+    ...(share < 0 ? [[Q('qapda_b2b_margin'), 'credit', -share] as [AccountRef, 'debit' | 'credit', Paise]] : []),
   ]);
 }

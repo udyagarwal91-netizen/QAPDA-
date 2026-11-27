@@ -32,7 +32,7 @@ PRD Sections 17, 18, 20 and Architecture Section 7.
 | Shop sale on QAPDA UPI QR | `posDigitalPayment` |
 | Delivery fee | `deliveryFee` |
 | Reverse freight / pickup | `reverseFreight` |
-| Territory referral | `referralShare` |
+| Refill piece returned on exit | `refillReturned` (decision 0028; the territory referral share was removed) |
 | Refund | `feeRefund` |
 | Wallet recharge / usage | `walletRecharge`, `walletUsage` |
 

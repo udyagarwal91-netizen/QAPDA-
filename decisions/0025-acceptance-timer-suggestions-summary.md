@@ -22,3 +22,5 @@ Migration 0032. No new ledger postings.
    connected; also shown in Store OS → My money. Switch `engage.daily_summary`.
 7. **Return photos:** the customer must add at least one photo (up to 4, 5 MB each) when asking for a return. Photos are
    private; QAPDA staff see them through 10-minute links, and the shop can read its own returns' photos.
+
+**Superseded (27 Nov 2026):** the territory referral share was removed by Param — decision 0028.

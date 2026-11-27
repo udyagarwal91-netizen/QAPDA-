@@ -15,3 +15,5 @@ brand goods; offers funded from the online cut; negotiation of refill margin and
    comes from the shop's margin, as the PRD says shops see before a campaign starts.
 5. Negotiation: the shop asks; QAPDA accepts, counters (applies at once) or rejects with a reason; refill margin goes into the
    retailer-level rate rule, online cut into the shop's terms. Campaign opt-in for own goods is not built yet.
+
+**Superseded (27 Nov 2026):** the territory referral share was removed by Param — decision 0028.

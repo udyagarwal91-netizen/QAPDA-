@@ -17,3 +17,6 @@
 ## 0.5.0 — 2026-11-27
 - Migration 0032: 5-minute acceptance timer with re-routing to the next shop with stock, shop decline with reason,
   acceptance rate for QAPDA, photos on customer returns (private bucket `return-photos`). Decision 0025.
+
+## 0.6.0 — 2026-11-27
+- Migration 0038: no territory referral share at settlement (Param, decision 0028). Routing unchanged.

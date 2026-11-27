@@ -43,3 +43,7 @@
 ## Refill suggestions — 2026-11-27
 - Migration 0032: `orders.refill_suggestions(shop)` — sold in the shop and online plus missed online in 14 days, less
   shelf stock. Shown in the Store OS refill cart and the daily summary. Decision 0025.
+
+## Returns money — 2026-11-27
+- Migration 0038: exit refund = half MRP of fee-funded pieces (from the free fee) + the refill price of refill pieces
+  (refill posting reversed). Decision 0028.

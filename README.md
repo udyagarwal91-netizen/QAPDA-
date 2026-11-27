@@ -41,7 +41,7 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Offline cash billing at the POS, synced when the network returns; Store OS opens offline (step 22) | Done, database-tested | `apps/store-os`, `apps/admin`, `core/pos`, migration 0033 |
 | Real AI model, WhatsApp provider, installable Customer / Fleet apps, maps | Next phases (test stand-ins in place) | `apps/` |
 
-Test results: 134 unit tests and 205 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 136 unit tests and 219 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app

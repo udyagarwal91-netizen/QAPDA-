@@ -28,14 +28,14 @@ SMS / WhatsApp updates, installable Customer and Fleet apps.
 
 ## Built (27 Nov 2026) — territories and offers (migration 0028, decision 0023; money code)
 - `b2c.territories`, `set_territory` (QAPDA, no overlaps), `home_shop`; orders route to the home shop first; `home_shop_id`
-  on the order; settlement posts the 3% `referral_share`; shop-specific online cut; offers credited at MRP basis.
+  on the order; settlement posts no referral share (removed, decision 0028); shop-specific online cut; offers credited at MRP basis.
 
 ## Acceptance timer and re-routing (migration 0032, decision 0025)
 - Every paid order is offered to one shop (`b2c.offers`). Not accepted within `accept_minutes` (default 5) → the minute job
   `b2c.expire_offers` moves it to the nearest other online shop that can fill every brand line. Own-goods orders never move.
 - `b2c.decline(ord, reason)`: the shop passes the order on; with no other shop it is cancelled and refunded.
 - Nobody can take it → `escalated_at` is set and Admin → Riders lists it.
-- A home shop that missed or declined the order keeps the referral share on it (PRD 19.6 as written; migration 0035 — decision 0025 §3 on hold for Param, money review A1).
+- There is no territory referral share (Param removed it, decision 0028; migration 0038). The home shop still gets the order first.
 - `b2c.acceptance(days)`: staff only.
 
 ## Return photos (migration 0032)

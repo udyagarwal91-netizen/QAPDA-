@@ -39,7 +39,7 @@ export default async function Pricing() {
           </ul></CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Shop territories</CardTitle><CardDescription>Protected catchments (PRD 19.6): online orders from inside go to the home shop first; if another shop fulfils, the home shop earns 3%. Catchments may not overlap. Map drawing and PIN-code lists come with the maps integration.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Shop territories</CardTitle><CardDescription>Protected catchments (PRD 19.6): online orders from inside go to the home shop first (no referral share — removed, decision 0028). Catchments may not overlap. Map drawing and PIN-code lists come with the maps integration.</CardDescription></CardHeader>
           <CardContent className="flex flex-col gap-4">
             <TerritoryForm shops={all.filter((o) => o.kind === 'franchisee')} />
             <ul className="text-sm">{((terr ?? []) as Array<{ org_id: string; lat: number; lng: number; radius_m: number; city_type: string }>).map((t) => (

@@ -1361,12 +1361,12 @@ Each franchisee gets a **protected territory**, as is standard in franchise mode
 | 1        | Customer's delivery address is matched to the **home franchisee** whose territory contains it                                                                                                                                                         |
 | 2        | If the home franchisee has the piece in stock and is open, the order goes to him. He must accept within 5 minutes (configurable)                                                                                                                      |
 | 3        | If he has no stock, does not accept in time, or is closed, the order goes to the **nearest franchisee with stock** within delivery range                                                                                                              |
-| 4        | The home franchisee earns a **territory referral share** (default 3% of selling price, configurable) on orders from his territory fulfilled by another franchisee — paid from the fulfilling franchisee's margin, never taking it below the 20% floor |
+| 4        | ~~Territory referral share~~ — **removed by Param, 27 Nov 2026** (decision 0028). No share is paid between franchisees; routing (steps 1–3) stays |
 | 5        | Repeated stock-outs in a territory trigger a refill suggestion to the home franchisee                                                                                                                                                                 |
 
-- If a customer deliberately picks a specific store from "nearby stores", that choice is respected; the referral share still applies when the store is outside the customer's territory
+- If a customer deliberately picks a specific store from "nearby stores", that choice is respected
 
-- **Own goods** are routed only to the retailer who owns them and are shown only within his delivery radius; no referral share
+- **Own goods** are routed only to the retailer who owns them and are shown only within his delivery radius
 
 - WhatsApp orders follow the same routing
 
@@ -1399,7 +1399,7 @@ The engine keeps one running account per party. Every money event posts a line t
 
 | **Account** | **Credited With**                                                                                                                                    | **Debited With**                                                                                        |
 |-------------|------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
-| Retailer    | Online sales (balance after QAPDA cut; QAPDA pays the gateway fee), shop UPI sales on the QAPDA QR, delivery fees for his own boy, fee refund on exit            | Refill orders paid from his balance, reverse freight and B2C reverse pickups, territory referral shares |
+| Retailer    | Online sales (balance after QAPDA cut; QAPDA pays the gateway fee), shop UPI sales on the QAPDA QR, delivery fees for his own boy, fee refund on exit            | Refill orders paid from his balance, reverse freight and B2C reverse pickups |
 | Brand       | Full brand rate on every piece not returned within its 30-day window                                                                                 | AI / WhatsApp / ad credits (if not prepaid), return reversals                                           |
 | Rider       | Per-delivery earnings, incentives                                                                                                                    | Cash shortfalls (should be none under the UPI-only rule)                                                |
 | QAPDA       | Refill share (refill price − brand rate), online cut, service charge on own products, delivery fees, franchisee fee held, AI / WhatsApp / ad credits | Rider payouts, gateway costs, refunds                                                                   |
