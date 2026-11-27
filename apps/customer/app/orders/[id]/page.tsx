@@ -1,7 +1,7 @@
 'use client';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { cancelOrder, requestReturn, RETURN_STATUS, STATUS_LABEL, type CustomerOrder, type CustomerReturn } from '@qapda/b2c';
+import { addReturnPhotos, cancelOrder, requestReturn, returnPhotoPath, RETURN_STATUS, STATUS_LABEL, type CustomerOrder, type CustomerReturn } from '@qapda/b2c';
 import { formatINR } from '@qapda/ledger';
 import { rupeesInWords } from '@qapda/pos';
 import { rpc } from '@qapda/auth-ui';
@@ -19,6 +19,7 @@ export default function Order() {
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState<string[]>([]);
   const [reason, setReason] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const load = useCallback(() => {
     void browserSupabase().schema('b2c').from('orders').select('*, order_lines(*)').eq('id', id).maybeSingle().then(({ data }) => setO((data as CustomerOrder | null) ?? null));
@@ -33,7 +34,22 @@ export default function Order() {
   const inWindow = o.status === 'delivered' && o.delivered_at && Date.now() - Date.parse(o.delivered_at) < 12 * 3600e3;
   const returnable = kept.filter((l) => !rets.some((r) => r.status !== 'rejected' && r.line_ids.includes(l.id)));
   async function sendReturn() {
-    try { await requestReturn(rpc(browserSupabase()), o!.id, pick, reason); setPicking(false); setPick([]); setReason(''); setMsg({ tone: 'success', text: 'Return requested. QAPDA will check it and send someone to collect it.' }); load(); }
+    try {
+      const sb = browserSupabase();
+      const ret = await requestReturn(rpc(sb), o!.id, pick, reason);
+      if (files.length) {
+        const { data: u } = await sb.auth.getUser();
+        const paths: string[] = [];
+        for (const [i, f] of files.slice(0, 4).entries()) {
+          const path = returnPhotoPath(u.user!.id, ret, i + 1, f.name);
+          const { error } = await sb.storage.from('return-photos').upload(path, f, { contentType: f.type, upsert: false });
+          if (error) throw new Error(`Photo ${i + 1} did not upload: ${error.message}`);
+          paths.push(path);
+        }
+        await addReturnPhotos(rpc(sb), ret, paths);
+      }
+      setPicking(false); setPick([]); setReason(''); setFiles([]); setMsg({ tone: 'success', text: 'Return requested. QAPDA will check it and send someone to collect it.' }); load();
+    }
     catch (e) { setMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Something went wrong' }); }
   }
   return (
@@ -62,7 +78,12 @@ export default function Order() {
               </label>
             ))}
             <Input aria-label="Reason" placeholder="Why are you returning it?" value={reason} onChange={(e) => setReason(e.target.value)} />
-            <Button disabled={!pick.length || !reason.trim()} onClick={() => void sendReturn()}>Request return</Button>
+            <label className="flex flex-col gap-1 text-sm">Photos of the item (up to 4)
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple capture="environment"
+                onChange={(e) => setFiles(Array.from(e.target.files ?? []).filter((f) => f.size <= 5 * 1024 * 1024).slice(0, 4))} />
+            </label>
+            {files.length > 0 && <p className="text-xs text-muted-foreground">{files.length} photo{files.length > 1 ? 's' : ''} ready (max 5 MB each)</p>}
+            <Button disabled={!pick.length || !reason.trim() || !files.length} onClick={() => void sendReturn()}>Request return</Button>
           </div>
         )}
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

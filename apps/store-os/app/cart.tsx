@@ -7,7 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, View } from 'react-native';
 import { formatINR } from '@qapda/ledger';
-import { cartTotal, cancelMyOrder, firstOrderCheck, placeFirstOrder, placeRefill, placeReplace, placeUpgrade, refillCheck, refillPay, refillPrices, refillRoom, replaceCredit, upgradeCheck,
+import { cartTotal, cancelMyOrder, firstOrderCheck, placeFirstOrder, placeRefill, placeReplace, placeUpgrade, refillCheck, refillPay, refillPrices, refillRoom, refillSuggestions, type RefillSuggestion, replaceCredit, upgradeCheck,
   type RefillMethod, type RefillPrice, type RefillResult, type RefillRoom } from '@qapda/orders';
 import { testPaymentDecision } from '@qapda/pos';
 import { clearCart, readCart, writeCart, type StoredLine } from '../src/cart';
@@ -23,6 +23,7 @@ export default function Cart() {
   const [prices, setPrices] = useState<Record<string, RefillPrice>>({});
   const [waiting, setWaiting] = useState<RefillResult | null>(null);
   const [credit, setCredit] = useState(0);
+  const [sug, setSug] = useState<RefillSuggestion[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useFocusEffect(useCallback(() => {
@@ -32,6 +33,7 @@ export default function Cart() {
         setS(x);
         if (x?.shop && x.hasOrder && x.refillOn) {
           void refillRoom(rpc(), x.shop.org_id).then(setRoom).catch(() => setRoom(null));
+          void refillSuggestions(rpc(), x.shop.org_id).then(setSug).catch(() => setSug([]));
           if (x.returnsOn) void replaceCredit(rpc(), x.shop.org_id).then(setCredit).catch(() => setCredit(0));
           const skus = [...new Set(ls.flatMap((l) => l.contents.map((c) => c.sku_id)))];
           if (skus.length) void refillPrices(rpc(), x.shop.org_id, skus).then(setPrices).catch(() => setPrices({}));
@@ -159,6 +161,12 @@ export default function Cart() {
             ? <Button title={`Pay from my QAPDA balance (${formatINR(room.balance_paise)})`} variant="outline" disabled={busy || !check.ok} onPress={() => void order('balance')} /> : null}
         </>
       ) : <Button title="Place order" busy={busy} disabled={!s || !check.ok || !lines.length} onPress={() => void placeFirst()} />}
+      {refill && sug.length ? (
+        <Card title="Suggested for your refill">
+          <P muted size={14}>Sold in your shop or online, or missed online for want of stock, in the last 14 days — more than you have on the shelf.</P>
+          {sug.slice(0, 8).map((x) => <P key={x.sku_id} size={14}>{x.label}: <P bold>{x.suggest}</P> (sold {x.sold}{x.missed ? `, missed ${x.missed}` : ''}, on shelf {x.in_stock})</P>)}
+        </Card>
+      ) : null}
       <Button title="Add more" variant="outline" onPress={() => router.push('/catalogue')} />
       <Button title="Back" variant="ghost" onPress={() => router.replace('/')} />
     </Screen>

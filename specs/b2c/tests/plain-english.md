@@ -24,3 +24,10 @@
 10. Store OS → My products → "Sell online" → Admin → Riders & online orders → "Approve". The customer app shows the item
     under "From shops near you", "Sold by Demo Shop". Order it with a brand item: the shop scans only the brand piece.
 11. After settlement QAPDA keeps 15% of the brand item and 5% of the shop product; the shop gets the rest less the gateway fee.
+
+## Acceptance timer, decline, photos (0032)
+1. Customer orders; the shop sees "Accept within 4:59" counting down. Wait 5 minutes without accepting → the order leaves
+   this shop and appears at the next shop with stock (or under "No shop has accepted" in Admin → Riders).
+2. Shop taps "Decline — piece not on the shelf" → the order moves on; if no shop can take it, it is cancelled and refunded.
+3. Admin → Riders shows each shop's acceptance rate (red below 90%).
+4. Customer return: "Request return" stays disabled until a photo is added; Admin sees the photo next to the request.

@@ -4,9 +4,9 @@
  * The money comes to you 12 hours after delivery, less QAPDA's cut and the gateway fee.
  */
 import { Redirect, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
-import { acceptOrder, cancelOrder, deliver, handover, km, pickOrder, RETURN_STATUS, returnPickup, returnReceived, setShop, STATUS_LABEL, TEST_LOCATION, type CustomerOrder, type CustomerReturn } from '@qapda/b2c';
+import { acceptOrder, acceptSecondsLeft, declineOrder, deliver, handover, km, pickOrder, RETURN_STATUS, returnPickup, returnReceived, setShop, STATUS_LABEL, TEST_LOCATION, type CustomerOrder, type CustomerReturn } from '@qapda/b2c';
 import { parseScan } from '@qapda/inventory-qr';
 import { formatINR } from '@qapda/ledger';
 import { Scanner } from '../src/scanner';
@@ -41,6 +41,14 @@ export default function Online() {
     }).catch(() => setS(null));
   }, []);
   useFocusEffect(load);
+  // Tick every second while an order waits for acceptance; reload every 20 s so moved or new orders show.
+  const [, setTick] = useState(0);
+  const waitingNew = (orders ?? []).some((o) => o.status === 'placed');
+  useEffect(() => {
+    if (!waitingNew) return;
+    const t = setInterval(() => setTick((n) => n + 1), 1000); const r = setInterval(load, 20000);
+    return () => { clearInterval(t); clearInterval(r); };
+  }, [waitingNew, load]);
 
   if (s === null) return <Redirect href="/login?next=/online" />;
   if (s === undefined) return <Screen><Brand subtitle="Online orders" /><ActivityIndicator /></Screen>;
@@ -88,8 +96,11 @@ export default function Online() {
             <P muted size={13}>To: {o.address}{o.customer_phone ? ` · +${o.customer_phone.slice(0, 2)} ${o.customer_phone.slice(2)}` : ''}</P>
             {o.status === 'placed' ? (
               <View style={{ gap: 8 }}>
+                {(() => { const left = acceptSecondsLeft(o as CustomerOrder & { offered_at?: string | null; paid_at?: string | null });
+                  return <Notice tone={left > 60 ? 'info' : 'danger'}>{left > 0 ? `Accept within ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} — after that the order goes to another shop.` : 'Time is up — the order is moving to another shop.'}</Notice>; })()}
                 <Button title="Accept" busy={busy} onPress={() => void act(() => acceptOrder(rpc(), o.id), 'Accepted. Pick the pieces.')} />
-                <Button title="Cannot fulfil — cancel (customer refunded)" variant="ghost" disabled={busy} onPress={() => void act(() => cancelOrder(rpc(), o.id, 'The shop could not fulfil it'), 'Cancelled. The customer gets a full refund.')} />
+                <Button title="Decline — piece not on the shelf" variant="ghost" disabled={busy} onPress={() => void act(() => declineOrder(rpc(), o.id, 'Piece not on the shelf').then((r) => { if (r === 'cancelled') throw new Error('No other shop could take it — the order is cancelled and the customer refunded.'); }), 'Declined. The order went to another shop.')} />
+                <Button title="Decline — shop closed" variant="ghost" disabled={busy} onPress={() => void act(() => declineOrder(rpc(), o.id, 'Shop closed').then(() => undefined), 'Declined.')} />
               </View>
             ) : null}
             {o.status === 'accepted' ? (

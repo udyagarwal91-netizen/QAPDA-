@@ -51,3 +51,6 @@
 
 ## 0.13.0 — 2026-11-27
 - Prices and terms: QAPDA offers (current and coming), ask for a better refill margin or a lower online cut, request history.
+
+## Timer, suggestions, summary, photos — 2026-11-27
+- Online orders: accept countdown, decline with reason. Refill cart: suggestions. My money: today's summary. Migration 0032, decision 0025.

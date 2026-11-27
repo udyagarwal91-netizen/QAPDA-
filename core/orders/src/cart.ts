@@ -241,3 +241,7 @@ export const setTerritory = (c: RpcClient, shopId: string, lat: number, lng: num
 export const TERMS_LABEL: Record<Negotiation['kind'], string> = { refill_margin: 'Refill margin', online_cut: 'QAPDA online cut' };
 /** Default protected catchment by city type (PRD 19.6). */
 export const TERRITORY_RADIUS_M: Record<'metro' | 'tier2' | 'tier3', number> = { metro: 2000, tier2: 3000, tier3: 5000 };
+
+/** Refill suggestions (PRD 19.3, 19.6 step 5): sold or missed online in the last 14 days, less what is on the shelf. */
+export interface RefillSuggestion { sku_id: string; label: string; sold: number; missed: number; in_stock: number; suggest: number }
+export const refillSuggestions = (c: RpcClient, shopId: string, days = 14) => call<RefillSuggestion[]>(c, 'orders', 'refill_suggestions', { shop: shopId, days });

@@ -7,6 +7,7 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { formatINR, myBalance, payDue, STATEMENT_STATUS, type MyBalance, type Statement } from '@qapda/ledger';
+import { mySummary } from '@qapda/engage';
 import { testPaymentDecision } from '@qapda/pos';
 import { loadSession, type ShopSession } from '../src/session';
 import { rpc, supabase } from '../src/supabase';
@@ -19,11 +20,13 @@ export default function Money() {
   const [paying, setPaying] = useState<{ st: Statement; id: string; test: boolean } | null>(null);
   const [msg, setMsg] = useState<{ tone: 'danger' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [summary, setSummary] = useState<string | null>(null);
   const load = useCallback(() => {
     void loadSession().then((x) => {
       setS(x);
       if (!x?.shop) return;
       myBalance(rpc(), x.shop.org_id).then(setBal).catch(() => setBal(null));
+      if (x.shop.role === 'franchisee_owner') mySummary(rpc(), x.shop.org_id).then(setSummary).catch(() => setSummary(null));
       void supabase.schema('settle').from('statements').select('*').eq('org_id', x.shop.org_id).order('due_by', { ascending: false })
         .then(({ data }) => setRows((data ?? []) as Statement[]));
     }).catch(() => setS(null));
@@ -53,6 +56,7 @@ export default function Money() {
   return (
     <Screen>
       <Brand subtitle="My money" />
+      {summary ? <Card title="Today so far"><P size={14}>{summary}</P><P muted size={13}>This summary is sent to you on WhatsApp at 9 pm each day.</P></Card> : null}
       <Card title={b >= 0 ? `QAPDA owes you ${formatINR(b)}` : `You owe QAPDA ${formatINR(-b)}`} tone="accent">
         <P muted>{b >= 0 ? 'Paid to your bank in the weekly settlement.' : 'Pay it when the weekly statement asks, within 3 days.'} UPI and card sales in your shop come in here, less the gateway fee; cash sales stay with you.</P>
         <P>Franchisee fee held by QAPDA: <P bold>{formatINR(bal?.fee_held_paise ?? 0)}</P></P>

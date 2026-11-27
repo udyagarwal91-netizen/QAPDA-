@@ -56,3 +56,5 @@ export async function testPay(c: RpcClient, paymentId: string, paid: boolean): P
 export const WALLET_SWITCH = 'engage.wallet';
 export const AI_SWITCH = 'engage.ai';
 export const WHATSAPP_SWITCH = 'engage.whatsapp';
+/** Today's WhatsApp summary text for the shop owner (also queued to WhatsApp each evening). */
+export const mySummary = (c: RpcClient, shopId: string) => call<string>(c, 'my_summary', { shop: shopId });

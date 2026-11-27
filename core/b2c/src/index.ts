@@ -69,3 +69,20 @@ export async function decideOwnOnline(c: RpcClient, itemId: string, approve: boo
   if (error) throw new Error(error.message.replace(/^(ERROR:\s*)?(P0001:\s*)?/, ''));
 }
 export const ONLINE_STATUS: Record<string, string> = { off: 'Not online', requested: 'Waiting for QAPDA approval', approved: 'Online', rejected: 'Not approved' };
+
+// Acceptance timer and re-routing (PRD 19.6, decision 0025).
+export const ACCEPT_MINUTES = 5;
+/** Seconds left for the shop to accept, from when the order was offered to it (never below 0). */
+export function acceptSecondsLeft(o: { offered_at?: string | null; paid_at?: string | null; created_at: string }, now = Date.now(), minutes = ACCEPT_MINUTES): number {
+  const from = Date.parse(o.offered_at ?? o.paid_at ?? o.created_at);
+  return Math.max(0, Math.round((from + minutes * 60_000 - now) / 1000));
+}
+export const declineOrder = (c: RpcClient, orderId: string, reason: string) => call<'moved' | 'cancelled'>(c, 'decline', { ord: orderId, reason });
+export interface Acceptance { shop_id: string; shop: string; offered: number; accepted: number; timeout: number; declined: number; rate_pct: number | null }
+export const acceptance = (c: RpcClient, days = 30) => call<Acceptance[] | null>(c, 'acceptance', { days });
+export const addReturnPhotos = (c: RpcClient, returnId: string, paths: string[]) => call<void>(c, 'add_return_photos', { ret: returnId, paths });
+/** Storage path for a return photo: <customer>/<return>/<n>.<ext> (the bucket's rules check this). */
+export function returnPhotoPath(customerId: string, returnId: string, n: number, fileName: string): string {
+  const ext = (fileName.split('.').pop() ?? 'jpg').toLowerCase().replace(/[^a-z]/g, '').slice(0, 4) || 'jpg';
+  return `${customerId}/${returnId}/photo-${n}.${ext === 'jpeg' ? 'jpg' : ext}`;
+}

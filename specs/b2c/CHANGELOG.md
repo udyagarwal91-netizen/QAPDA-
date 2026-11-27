@@ -13,3 +13,7 @@
 
 ## 0.4.0 — 2026-11-27
 - Migration 0028: territories and routing, referral share, QAPDA offers funded from the cut, agreed online cut. Decision 0023.
+
+## 0.5.0 — 2026-11-27
+- Migration 0032: 5-minute acceptance timer with re-routing to the next shop with stock, shop decline with reason,
+  acceptance rate for QAPDA, photos on customer returns (private bucket `return-photos`). Decision 0025.

@@ -42,3 +42,6 @@
 
 ## Wallet, AI & WhatsApp — 2026-11-27
 - Migration 0029: new Wallet, AI & WhatsApp screen (/engage): rate card, QAPDA campaigns, outbox. Decision 0024.
+
+## Timer, suggestions, summary, photos — 2026-11-27
+- Riders: orders no shop accepted, acceptance rate per shop, return photos. Migration 0032, decision 0025.
