@@ -87,3 +87,9 @@
 - Migration 0047 (money code, needs its own fresh review): H1 the fee reserve counts replacement goods only for the part
   left-over refill money does not cover, so an exit refund is no longer cut. Checks: db/tests/checks_0047.sql (fails
   on the PR head, passes with 0047). Report: docs/reviews/money-review-pr2.md ("Review of 0045").
+
+## Review of 0047 — 2026-11-27
+- Fresh review of 0047: OK to merge, no change to the migration. Added a second check to db/tests/checks_0047.sql: a
+  replacement only partly covered by left-over refill money, one piece still on the way, the free fee taken out before
+  each of two day-30 closes; the fee still pays every brand cost and nothing is charged to the shop (fails without
+  0047). Report: docs/reviews/money-review-pr2.md ("Review of 0047").

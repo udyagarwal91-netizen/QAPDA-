@@ -690,3 +690,53 @@ The reviewer wrote none of `0045_fee_reserve_refill_money_payout_record.sql`, `d
 - `db/tests/checks_0047.sql`: fails on the PR head and passes with 0047.
 - `specs/ledger/SPEC.md`, `specs/ledger/CHANGELOG.md`, and this report.
 - No PR was opened, nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0047 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0047_fee_reserve_replace_covered.sql` or `db/tests/checks_0047.sql` (first block).
+Reviewed at PR head `ff3264e`. Decisions 0027 and 0028 and the questions open for Param were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm typecheck`, `pnpm db:test` (all checks pass, on the PR head and with the added check below).
+- A throwaway local Postgres: one copy with every migration up to 0046 and every check as fixtures, and one with 0047 added.
+  The 0047 check fails without 0047 (reserve ₹360, should be ₹240) and passes with it. Nothing was run against qapda-qa.
+- Under-reserve was tested by taking **everything the fee shows as free** (as a due recovery or an exit refund would)
+  before each day-30 close, then checking that the fee and the refill money still paid every brand cost. Sequences:
+  (A) left-over ₹120 below a ₹240 replacement, one piece held and one on the way, two day-30 closes on different days;
+  (B) left-over ₹240 from two Replace returns, a ₹120 replacement closed first, a second replacement placed afterwards;
+  (C) a replacement piece itself sent back for Replace, then a new replacement order.
+
+### Verdict: **OK to merge.** H1 is closed, and no sequence found under-reserves. No change to the migration is needed.
+
+### What is right (checked, no change needed)
+
+| Check | Result |
+|---|---|
+| H1 closed | The replacement part of the reserve is now max(brand cost of replacement goods − free left-over refill money, ₹0). It counts goods held (including in a return box), on the way, and ordered (`fee_goods_not_received_by_kind` returns the same two parts as 0045's `fee_goods_not_received`, split by order kind). The H1 example now refunds ₹120 on exit, the fee ends at ₹0 after day 30, brands are fully paid and stock clearing ends at ₹0. |
+| Cannot under-reserve | Day 30 pays replacement groups from `least(group, free left-over)` and the rest from the fee. Summed over any order of closes, the fee pays exactly max(replacement − left-over, 0), the amount now reserved. Each close lowers the reserve by exactly what it takes from the fee. The free left-over goes down only through replacement closes (`refill_money_uses`). Every other debit of stock clearing (refill day-30, refill returned on exit, refill cancelled) uses that refill's own money, not the left-over. Sequence A: ₹120 taken out at the start; both closes paid in full; nothing charged to the shop; stock clearing ₹0. Sequence C: ₹0 free throughout; fee and stock clearing both end at ₹0. |
+| Left-over only offsets replacement goods | It is subtracted only from the replacement part, never from first-stock or upgrade goods. When no replacement is open, it changes nothing. |
+| Old G1 damage (note N2 of 0045) | The 0045 backfill counts a past wrong use as a use, so the free left-over is cut by it. 0047 then subtracts only the genuine remainder, which matches what day 30 will take. |
+| Entries, keys | 0047 posts no entry and adds no idempotency key. `run_day30` and `inspect_return` are unchanged. |
+| Grants | `fee_goods_not_received_by_kind` is closed to PUBLIC, `anon` and `authenticated` (checked with `has_function_privilege`), and granted to `service_role` only. Re-creating `fee_reserved` keeps 0038's revoke. `my_fee` still works, because it is security definer. |
+| Locks | No lock is added. `fee_reserved` stays a `stable` read. It is read under the `shop-balance` lock that exit inspection, due recovery and day 30 already take. Replace inspection, the only thing that adds left-over money, takes the same lock. No new cycle. |
+
+### Findings
+None that block merge.
+
+#### J1 — nit (added on this branch). The 0047 check covered only a replacement fully paid by left-over money
+- `db/tests/checks_0047.sql` showed that the reserve drops. It did not show that the lower reserve is still enough.
+- Added sequence A as a second block, rolled back so its future-dated day-30 runs do not touch other checks' pieces.
+  It fails without 0047 and passes with it.
+
+### Notes (no change needed to merge)
+- **K1. A replacement that costs the brand more than the fee and left-over hold becomes a due at day 30. This is not caused by 0047.**
+  - Sequence B placed ₹240 of replacements against ₹120 of left-over, with the fee fully reserved for first stock.
+  - The reserve showed ₹360 against a ₹240 fee, so ₹0 was free. Nothing could be taken out, and day 30 charged the shop ₹120 as a due.
+  - This is the 0038 backstop working. Replace credit is counted at MRP, so it is reachable only when the replacement's
+    brand rate is above the rate of the pieces sent back. Same as before 0047.
+- The questions still open for Param (G2's reading of the reserve; a replacement of a refill piece returned on exit,
+  including left-over refill money stranded when a shop exits; the ₹50,000 approval threshold) are unchanged by 0047.
+
+### What is on branch `review/money-pr2-0047`
+- `db/tests/checks_0047.sql`: the added check (J1). `specs/ledger/CHANGELOG.md`, and this report.
+- No new migration: 0047 needs no fix. No PR was opened, nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
