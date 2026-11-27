@@ -4,6 +4,7 @@ import { serverSupabase } from '@qapda/supabase/server';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@qapda/ui';
 import { AdminShell, screenOn, staffSession, SwitchedOff, when } from '../../lib/shell';
 import { CancelPart } from './cancel-part';
+import { DecideProblem } from './decide';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,7 @@ export default async function Orders() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">Receiving problems <Badge tone="warning">{problems.length} open</Badge></CardTitle>
-              <CardDescription>Decide each within 7 days from the scan log (PRD 20). Deciding and any money that follows come with the returns step; for now, contact the shop and the brand.</CardDescription>
+              <CardDescription>Decide each within 7 days from the scan log (PRD 20). Decide where the pieces are: with the shop (added to its stock; the brand is paid at day 30), back with the brand, or lost (written off; nobody pays). Both sides see the reason.</CardDescription>
             </CardHeader>
             <CardContent>
               <ul className="divide-y divide-border rounded-md border border-border">
@@ -47,6 +48,7 @@ export default async function Orders() {
                       <span className="font-medium">{PROBLEM_LABEL[p.kind] ?? p.kind} — {name.get(p.org_id) ?? 'Brand'} → {name.get(p.franchisee_id) ?? 'Shop'}{p.kind === 'wrong_shop' ? ` (scanned at ${name.get(p.reported_by_org) ?? 'another shop'})` : ''}</span>
                       <span className="text-muted-foreground">Raised {when(p.raised_at)} · decide by {due.toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}{p.box_serials.length ? ` · box ${p.box_serials.join(', ')}` : ''}</span>
                       {p.pieces.length > 0 && <span className="font-mono text-xs">{p.pieces.length} piece(s): {p.pieces.join(' ')}</span>}
+                      <DecideProblem id={p.id} hasPieces={p.pieces.length > 0} />
                     </li>
                   );
                 })}

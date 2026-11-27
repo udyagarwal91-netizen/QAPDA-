@@ -26,3 +26,9 @@ export const auditScan = (c: RpcClient, auditId: string, piece: string) => call<
 export const auditMissing = (c: RpcClient, auditId: string) => call<Array<{ serial: string; sku: ShelfPiece['sku'] }>>(c, 'audit_missing', { audit: auditId });
 export const finishAudit = (c: RpcClient, auditId: string) => call<{ in_stock: number; found: number; missing: string[] }>(c, 'finish_audit', { audit: auditId });
 export const abandonAudit = (c: RpcClient, auditId: string) => call<void>(c, 'abandon_audit', { audit: auditId });
+
+// Reports (migration 0024).
+export interface ConsignmentRow { shop: string; shop_id: string; pieces: number; mrp_paise: number; brand_paise: number; returnable: number; closing: number; past30: number; sold: number; on_the_way: number }
+export interface StockAgeRow { shop: string; brand: string; d0_10: number; d10_25: number; d25_30: number; d30_plus: number; mrp_paise: number }
+export const consignment = (c: RpcClient, brandId: string) => call<ConsignmentRow[]>(c, 'consignment', { brand: brandId });
+export const stockAge = (c: RpcClient) => call<StockAgeRow[]>(c, 'stock_age', {});

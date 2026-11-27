@@ -202,3 +202,12 @@ export const placeReplace = (c: RpcClient, shopId: string, lines: CartLine[]) =>
   call<string>(c, 'orders', 'place_replace', { franchisee: shopId, lines: lines.map((l) => ({ unit_id: l.unit.id, boxes: l.boxes, contents: l.contents })) });
 export const RETURN_PURPOSE_LABEL: Record<ReturnPurpose, string> = { replace: 'Replace (swap for faster sellers)', exit: 'Refund (leaving QAPDA)' };
 export const RETURNS_SWITCH = 'orders.returns';
+
+// QAPDA decides a receiving / return problem (migration 0024): pieces go to the shop, back to the brand, or are written off.
+export type ProblemOutcome = 'to_shop' | 'to_brand' | 'write_off' | 'no_change';
+export const OUTCOME_LABEL: Record<ProblemOutcome, string> = {
+  to_shop: 'Shop has them — add to the shop\'s stock', to_brand: 'Brand has them — back to the brand\'s stock',
+  write_off: 'Lost — write the pieces off', no_change: 'No change (box-level or resolved outside)',
+};
+export const decideDiscrepancy = (c: RpcClient, id: string, outcome: ProblemOutcome, reason: string) =>
+  call<void>(c, 'orders', 'decide_discrepancy', { d: id, decision: outcome, reason_text: reason });

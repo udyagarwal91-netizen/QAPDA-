@@ -67,3 +67,11 @@ export const logKycDocumentView = (c: RpcClient, orgId: string, path: string) =>
 
 /** KYC document links expire after 5 minutes (specs/auth). */
 export const KYC_LINK_SECONDS = 300;
+
+/** QAPDA staff: the audit log, newest first (migration 0024). */
+export interface AuditRow { at: string; action: string; target: string; org: string | null; by: string | null; before: unknown; after: unknown }
+export async function auditLog(c: RpcClient, action?: string, max = 200): Promise<AuditRow[]> {
+  const { data, error } = await c.schema('identity').rpc('audit_log', { only_action: action ?? null, max_rows: max });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as AuditRow[];
+}

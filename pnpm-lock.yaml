@@ -32,6 +32,9 @@ importers:
       '@qapda/catalog':
         specifier: workspace:*
         version: link:../../core/catalog
+      '@qapda/inventory-qr':
+        specifier: workspace:*
+        version: link:../../core/inventory-qr
       '@qapda/ledger':
         specifier: workspace:*
         version: link:../../core/ledger
