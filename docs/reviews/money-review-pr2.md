@@ -697,3 +697,91 @@ The reviewer wrote none of `0045_fee_reserve_refill_money_payout_record.sql`, `d
   replacement is refunded at half its MRP from the free fee, and the refill money left over stays with QAPDA. Unused
   replace credit is not refunded either. This is what 0045 and 0047 already do, so no change is needed.
 - **The ₹50,000 cap (note 4):** keep the second approval, with no cap on the threshold. No change: PRD 20.5 and decision 0029 stand.
+
+## Review of 0047 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0047_fee_reserve_replace_covered.sql`, `db/tests/checks_0047.sql` or the 0047 lines in
+`specs/ledger/`. Reviewed on branch `review/money-pr2-0045` (based on PR head `151ced2`). Decisions 0027, 0028, 0029
+and 0034 were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass, with the new `checks_0047_review.sql`).
+- `checks_0047.sql` fails without 0047 (reserve ₹360 instead of ₹240) and passes with it.
+- A throwaway local Postgres with every migration and every existing check as fixtures. Each scenario below ran in a
+  rolled-back transaction. One race was run with two `psql` sessions. Nothing was run against qapda-qa.
+
+### Verdict: **OK to merge.** No must-fix finding. 0047 needs no change.
+
+### Why 0047 matches day 30 exactly
+- Day 30 (0045 `run_day30`) pays a shop's replacement groups from one shared pot: the left-over refill money
+  (`refill_money_free`). It does this after that shop's refill groups, and across all brands. Over one run or many,
+  the fee pays sum(replacement brand cost) − left-over, never below ₹0. Anything the fee cannot cover becomes a due.
+- 0047 reserves exactly that: max(replacement brand cost − `refill_money_free`, 0). Every other kind is reserved in full, as in 0045.
+- Left-over money cannot shrink while replacement goods wait. Stock clearing always equals the brand cost of refill
+  goods held or on the way, plus (left-over − uses). Refill closes, exit refill returns and refill cancellations only
+  take out their own goods' money. A use is recorded only when a replacement closes, and the reserve falls by the
+  same amount. So `min(left − uses, stock clearing)` is always `left − uses`. Checked on every fixture shop: the only
+  gap came from old test entries with made-up keys (`day30:B`), not from any real flow.
+
+| Scenario (₹, CLN brand ₹120, BB brand ₹140) | Reserve before | Day 30 took from fee | Left behind |
+|---|---|---|---|
+| Two brands' replacements + one first-stock piece, one run, ₹120 left over, fee ₹260 | ₹260 | ₹260 | fee ₹0, stock clearing ₹0, no due |
+| Replacements held, on the way and ordered; two runs; ordered one cancelled | ₹260 → ₹240 → ₹120 | ₹20, then ₹120 | ₹120 free fee (the cancelled order) |
+| Paid refill not yet delivered, cancelled between the check and day 30 | ₹120 | ₹120 | ₹0. The refill is refunded to the balance (₹180) |
+| Old data (N2): before 0045 a replacement spent ₹120 refill money that was not left over; later a real ₹120 left-over | ₹120 (in full: left-over net of the old use is ₹0) | ₹120 | ₹0, stock clearing ₹0 |
+| Left-over ₹120 never spent; first-stock piece held | ₹120 (not ₹0) | — | Unused left-over frees no other fee (0034 §3) |
+
+| Check | Result |
+|---|---|
+| Ordered → dispatched → received → cancelled | Each replacement is counted once, in one state, by the kind of its order or origin box. These are the same kinds `run_day30` groups by. Cancelling releases it. |
+| Exit refund (`inspect_return`) | Uses `fee_free`, so it is no longer cut by replacements the refill money pays (`checks_0047`: ₹120, not ₹0). A replacement piece returned on exit gets half its MRP from the free fee. The left-over stays with QAPDA (0034 §2). |
+| Due recovery (`recover_due`), `my_fee` | They take or show the same free fee, so they now take or show slightly more, and correctly. |
+| Grants | `fee_goods_not_received_by_kind` is closed to PUBLIC and `authenticated`. `fee_reserved`, `fee_free` and `refill_money_free` are still closed (CREATE OR REPLACE keeps their grants). `my_fee` is for `authenticated` only. All helpers are `stable`, `security definer`, with an empty `search_path`. |
+| Snapshot / locks | 0047 adds no lock. The reserve is read inside one statement, so every stable helper sees one snapshot. Race: session A ran `run_day30` (a replacement used the ₹120 left-over) and held it open for 4 s. Session B's exit inspection waited for A's commit on `shop-balance`, then refunded ₹120 from a fresh snapshot. Final state: fee ₹240, reserve ₹240, stock clearing ₹0. |
+| Decisions | 0047 posts no entry, so there are no gateway lines (0027) and no referral share (0028). Refund rules are as 0034: on exit, a replacement piece and unused replace credit give back only fee. 0047 does not touch payouts: the second approval stays, with no cap (0029, 0034 §4). |
+
+### Findings
+
+#### K1 — should fix, pre-existing (not caused by 0047; Param to decide the rule). Fee freed by unspent Replace credit can be taken by a due recovery, then comes back as a due
+`0038_fee_reserve_refill_returns.sql:111` (`recover_due` takes `fee_free`), `0026_upgrade.sql:143-158` (`place_replace`
+does not check the fee).
+
+**What is wrong**
+- When fee-funded slow pieces are accepted back for Replace, they leave the reserve at once, but the replacement is ordered later.
+- In between, their brand cost shows as free fee. A due recovery can take it.
+- When the replacement is ordered and reaches day 30, the fee is short. The shortfall becomes a new due with nothing behind it (the S1/G2 problem again).
+- An exit refund cannot cause this: it is half the MRP, and brand cost is at most half the MRP.
+
+**Example (reproduced)**
+1. Fee ₹300. Two first-stock pieces (brand ₹120 each, MRP ₹300).
+2. Piece A is accepted back for Replace. The reserve is ₹120 and the free fee ₹180.
+3. A ₹180 overdue due is recovered from the fee. The fee is now ₹120.
+4. A ₹300 MRP replacement (brand ₹120) is ordered. At day 30 the fee pays ₹120 of the ₹240 brand cost.
+5. **₹120 becomes a new due on the shop.**
+
+**Fix (needs Param's rule, CLAUDE.md rule 9; not done here)**
+- Keep the fee reserved for unspent Replace credit from fee-funded pieces (their brand cost) until a replacement is ordered.
+- Release it when the shop exits (decision 0034 §3 already says unused credit is not refunded).
+- Alternatively, let `place_replace` refuse an order the free fee cannot cover.
+
+#### K2 — nit, no change. The stock-clearing cap in `refill_money_free` does not catch a hand-made shortfall
+`0045:45-50`. Stock clearing also holds the money of refill goods held or on the way. So if stock clearing were ever
+short of `left − uses`, the cap would not lower the left-over, and the reserve could be too low. Code cannot cause
+this (see the equation above). The pre-0045 bug (N2) is counted through the backfilled uses, so the reserve is full,
+not low (scenario 4).
+- If N2's clean-up on qapda-qa corrects stock clearing by hand, post the reversing entry together with a matching
+  `refill_money_uses` row, so the equation still holds.
+- Optional hardening: cap by stock clearing − the brand cost of refill goods held or on the way.
+
+#### K3 — nit, no change. Orders are placed without the `shop-balance` lock
+`place_replace`, `place_order` and `place_upgrade` do not take the shop lock. An order placed at the same instant as
+an exit inspection or a due recovery is not seen by that read. Day 30's backstop turns any gap into a due. The
+amounts are those of K1. This is pre-existing, and 0047 makes it smaller.
+
+### What is on branch `review/money-pr2-0047` (from `review/money-pr2-0045`)
+- `db/tests/checks_0047_review.sql`: scenarios 1, 4 and 5 above as automated checks (no migration).
+- `specs/ledger/SPEC.md` (the reserve never goes below zero; unused left-over frees no other fee), `CHANGELOG.md`,
+  `tests/plain-english.md` (line 16), and this report.
+- No migration was needed, so there is no 0048. No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam` or `review/money-pr2-0045`.
+
+Open for Param: K1 (should the fee stay reserved for Replace credit not yet spent?).

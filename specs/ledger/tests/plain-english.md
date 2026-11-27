@@ -19,3 +19,5 @@ Each line is a situation and the result you should see. Every one is also an aut
 15. His fee holds ₹240 for two first-stock pieces (₹120 brand each). He sent a refill piece back for Replace (₹120 left
     over) and ordered a ₹120 replacement. On exit he returns one first-stock piece (MRP ₹300) → gets ₹120 back (not ₹0);
     after day 30 his fee is ₹0 and every brand is paid (0047).
+16. Same shop, but he never orders the replacement. On exit he returns his first-stock piece → he gets back only what
+    his fee allows; the ₹120 of left-over refill money is not added to the refund (decision 0034).
