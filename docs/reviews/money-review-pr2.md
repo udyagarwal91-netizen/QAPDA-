@@ -352,3 +352,100 @@ S3 books the fee as QAPDA's cost. That is how it already worked (QAPDA was beari
 - No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
 
 Still open for Param: S1, S2, A1, A4. S3 is answered by decision 0027; Param should confirm it. Before live money: S6, S7.
+
+---
+
+## Review of 0037 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote neither 0037 nor its checks. Reviewed at PR head `cccaaaa`: `supabase/migrations/0037_settlement_balance_rechecks.sql`
+and `db/tests/checks_0037.sql`, against 0022, 0034, 0035 and 0036.
+
+**How it was checked**
+- `pnpm test`: 135 passed. `pnpm typecheck`: clean (after `pnpm install` re-linked `@qapda/engage`). `pnpm db:test`: all checks pass, with 0037 and with 0038 below.
+- Two throwaway local Postgres databases with all fixtures: one stopped at 0036 ("before"), one with 0037 ("after").
+  R1 was replayed step by step in one session, and R2 with two `psql` sessions at the same moment. Nothing was run against qapda-qa.
+
+### Verdict: **OK after fixes.** F1 must be fixed before merge (migration 0038 on branch `review/money-pr2-0037`). F2 must be in place before the first real payout.
+
+### R1 and R2 are closed in the database
+
+| | Before 0037 | With 0037 |
+|---|---|---|
+| **R1** Shop owes ₹3,000 (due issued). ₹5,000 of online sales come in. Run 2, then "Recover", then "Mark paid". | Run 2 issues a **₹5,000** payout. Recover takes **₹3,000 from the fee** (₹29,680 → ₹26,680). The ₹5,000 is then marked paid. | Run 2 issues a **₹2,000** payout. Recover is **refused**, and the fee stays at ₹29,680. The ₹2,000 is paid, and the balance ends at ₹0. |
+| **R2** Balance ₹1,124, open ₹1,124 payout. The shop refills ₹780 from its balance while staff mark the payout paid. | Both go through. The balance ends at **−₹780**. | The payout waits for the refill, then is **refused**. The balance ends at ₹344. |
+
+`pay_due` also refuses a stale due (checks_0037).
+
+### What else was checked (no change needed)
+
+| Check | Result |
+|---|---|
+| Entries balance; accounts and signs | 0037 adds no new entry. `payout` (debit `<party>_payable`, credit `escrow_cash`) and `due_recovered_from_fee` (debit `franchisee_fee_held`, credit `franchisee_payable`) are the same two-line entries as in 0022/0034. Both lines carry the same amount. |
+| Idempotency keys | Unchanged: `payout:<statement>` and `recover:<statement>`. There is one of each per statement, and the statement row lock plus the `status = 'open'` check stop a second post. |
+| Grants | ACLs are identical before and after on `run_week`, `mark_paid`, `pay_due` and `recover_due` (`authenticated`, `service_role`). `orders.place_refill` loses PUBLIC and keeps `authenticated`. |
+| Locks (deadlock) | `mark_paid` and `recover_due` lock the statement row first, then `shop-balance:<org>`. The refill paths (`place_refill`, `place_refill_like`) take `shop-balance` only and never lock a statement row (`refill_blocked` reads statements without locking). `run_week` takes only its own lock. `payments.capture` → `due_paid` locks payment, then statement, and never `shop-balance`. The day-30 lock and the wallet lock are never held together with any of these. **0037 adds no lock cycle.** |
+| Decisions 0026 / 0027 | Untouched. 0037 does not touch POS, `settle_due` or any gateway-fee line. |
+
+### Findings
+
+#### F1: must fix (fixed in 0038). A stale open due makes every weekly run issue another payout for the same money
+`0037_settlement_balance_rechecks.sql:22-29` (`run_week`).
+
+**What is wrong**
+- 0037 still nets open payouts against open dues.
+- A due that is now stale (the balance has turned positive) is refused at payment time, as intended. But it keeps counting as "money QAPDA has already charged", so the run adds it back as a new payout.
+
+**Example (reproduced)**
+1. The shop owes ₹3,000, so run 1 issues a ₹3,000 due.
+2. ₹5,000 of online sales come in. QAPDA now owes the shop ₹2,000. Run 2 issues a ₹2,000 payout. So far, correct.
+3. Staff have not yet cancelled the stale due. Run 3 (next week, nothing changed) issues **another ₹2,000 payout**, and so does every week after that.
+4. The database refuses the second "Mark paid". But staff make the bank transfer *before* they record it, so ₹2,000 can leave the bank twice, and the books have no way to record the second transfer.
+
+The same happens in the other direction: a stale open payout inflates the next due. 0037's cap keeps this within the debt, but it still repeats every week.
+
+**Fix (0038):** a run counts only open statements in the same direction as the balance.
+- If QAPDA owes the shop: new payout = balance − open payouts.
+- If the shop owes: new due = debt − open dues.
+- A statement in the other direction is stale by definition (0037 refuses it), so it is left for staff to void.
+
+`checks_0038.sql` fails on the PR head ("a second run issued another payout for the same ₹20") and passes with 0038. checks_0037, R1 and R2 were re-run with 0038 and are still closed.
+
+#### F2: should fix before the first real payout. R2 is closed in the books, but not in the real payout process
+`0037:49-52` (`mark_paid`).
+
+**What is wrong**
+- "Mark paid" records a bank transfer that staff have already made (they type in its UTR).
+- If the shop refills from its balance between the weekly run and that click, 0037 now correctly refuses the click. But the money has already left.
+
+**Example:** balance ₹1,124, open payout ₹1,124.
+1. Staff transfer ₹1,124 from the bank.
+2. Meanwhile the shop refills ₹780 from its balance.
+3. Staff press "Mark paid", and it is refused.
+4. The bank is down ₹1,124, the books show no payout and say QAPDA still owes ₹344, and the ₹780 is lent to the shop with no due behind it.
+
+The first report listed this as a follow-up ("refill-from-balance should also subtract open payouts").
+
+**Fix (recommended, no business-rule change):** add a "Start payout" step before the bank transfer.
+- Under the shop lock, it re-checks the balance and marks the statement `processing`.
+- Refill-from-balance then spends only balance − processing payouts.
+- "Mark paid" records the UTR, and "Cancel" releases the money.
+- The shop can keep spending its balance until staff actually begin paying. This is also the shape RazorpayX needs (initiate, then confirm).
+
+**Alternative:** subtract *all* open payouts from refill-from-balance. This is simpler, but the shop could not spend a week's earnings until they are paid out. That is a product choice for Param.
+
+Not done on this branch: it needs a new statement status and an Admin screen change.
+
+#### Notes (no change needed to merge)
+1. **`run_week` reads all balances once, at the start.** A payout marked paid, or a refill made, while a run is in progress can leave a payout statement that the balance no longer covers. `mark_paid` refuses it, so the books stay right; the F2 caveat applies. This is rare (a run takes a second).
+2. **A due larger than the current debt is refused, not reduced.** Staff void it and run again. With 0038 the run does not reissue while the old due is still open, so the order is: void, then run. Admin could label such dues "stale".
+3. **`pay_due` checks only when the shop starts paying.** If the balance moves before the gateway confirms, the shop can pay more than it owes. The extra comes back on the next payout. The only cost is the gateway fee, which QAPDA bears (decision 0027).
+4. **Pre-existing (0022), not from 0037: a possible deadlock.** `pay_due` (statement → old payment) can deadlock with a late capture of that old payment (payment → statement). Postgres aborts one of them and the gateway webhook retries; no money is posted wrongly.
+5. `mark_paid` also takes `shop-balance:<org>` for brand and rider payouts. This is harmless.
+
+### What is on branch `review/money-pr2-0037`
+- `supabase/migrations/0038_settlement_stale_statement_cover.sql`: F1. It posts no money, but it is settlement code and needs its own fresh review.
+- `db/tests/checks_0038.sql`: fails on the PR head and passes with 0038.
+- `specs/ledger/SPEC.md` and `specs/ledger/CHANGELOG.md`.
+- No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+Still open for Param (not reopened here): S1, S2, A1, A4, and confirming the wording of decision 0027. Before live money: S6, S7, F2.

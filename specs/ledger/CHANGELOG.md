@@ -47,3 +47,9 @@
   `pay_due` / `recover_due` refuse a due the current balance no longer shows (no fee taken for a debt that is gone);
   R2 `mark_paid` and `recover_due` take the per-shop balance lock used by refill-from-balance; N1 `orders.place_refill`
   not executable by PUBLIC. Checks: db/tests/checks_0037.sql. Report: docs/reviews/money-review-pr2.md.
+
+## Review of 0037 — 2026-11-27
+- Migration 0038 (money code, needs its own fresh review; posts no money): a weekly run counts only open statements in
+  the same direction as the balance (a payout covers a payout, a due covers a due), so a stale open statement no longer
+  makes every later run issue another statement for the same money. Checks: db/tests/checks_0038.sql.
+  Report: docs/reviews/money-review-pr2.md ("Review of 0037").
