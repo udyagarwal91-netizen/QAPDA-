@@ -4,13 +4,14 @@
  * gateway: the bill completes only when the gateway confirms the money. In QA the gateway is a test stand-in.
  */
 import { Redirect, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { formatINR } from '@qapda/ledger';
-import { cancelSale, createSale, PAY_LABEL, ringUp, testPaymentDecision, type PayMethod, type RingUp, type SaleResult } from '@qapda/pos';
+import { cancelSale, createSale, offlineRef, packFresh, PAY_LABEL, ringUp, ringUpOffline, testPaymentDecision, type OfflinePack, type PayMethod, type RingUp, type SaleResult } from '@qapda/pos';
 import { parseScan } from '@qapda/inventory-qr';
 import { Scanner } from '../src/scanner';
-import { loadSession, type ShopSession } from '../src/session';
+import { addBill, getPack, isOnline, queued, refreshPack, syncAll } from '../src/offline';
+import { loadSessionOrOffline, type ShopSession } from '../src/session';
 import { rpc } from '../src/supabase';
 import { Brand, Button, Card, Field, Notice, P, Screen } from '../src/ui';
 
@@ -23,7 +24,32 @@ export default function Sell() {
   const [msg, setMsg] = useState<{ tone: 'danger' | 'warning' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState<SaleResult | null>(null);
-  useFocusEffect(useCallback(() => { loadSession().then(setS).catch(() => setS(null)); }, []));
+  // Offline billing (decision 0026): the price pack on this phone, and bills waiting to be sent.
+  const [offline, setOffline] = useState(false);
+  const [pack, setPack] = useState<OfflinePack | null>(null);
+  const [waitingBills, setWaitingBills] = useState<{ n: number; codes: string[] }>({ n: 0, codes: [] });
+  const [receipt, setReceipt] = useState<{ ref: string; total: number; labels: string[] } | null>(null);
+  const countQueue = useCallback(async () => { const q = await queued(); setWaitingBills({ n: q.length, codes: q.flatMap((b) => b.codes) }); }, []);
+  const syncNow = useCallback(async () => {
+    if (!isOnline()) return;
+    const q = await queued(); if (!q.length) return;
+    const r = await syncAll(); await countQueue();
+    if (r.sent || r.problems) setMsg({ tone: r.problems ? 'warning' : 'success', text: `Offline bills sent: ${r.sent}${r.problems ? ` · ${r.problems} need QAPDA to check (see Today's sales)` : ''}${r.left ? ` · ${r.left} still waiting` : ''}` });
+  }, [countQueue]);
+  useFocusEffect(useCallback(() => {
+    void loadSessionOrOffline().then(async ({ s: x, offline: off }) => {
+      setS(x); setOffline(off || !isOnline());
+      if (!x?.shop) return;
+      await countQueue();
+      if (!off && x.offlineOn) { setPack(await refreshPack(x.shop.org_id)); void syncNow(); } else setPack(await getPack(x.shop.org_id));
+    }).catch(() => setS(null));
+  }, [countQueue, syncNow]));
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    const on = () => { setOffline(false); void syncNow(); }; const off = () => setOffline(true);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, [syncNow]);
 
   if (s === null) return <Redirect href="/login?next=/sell" />;
   if (s === undefined) return <Screen><Brand subtitle="Sell" /><ActivityIndicator /></Screen>;
@@ -52,22 +78,44 @@ export default function Sell() {
       setMsg({ tone: 'success', text: `${same.label} × ${same.qty + 1}` });
       return;
     }
+    const local = () => {
+      if (!s?.offlineOn || !packFresh(pack)) { setMsg({ tone: 'danger', text: 'No internet, and no up-to-date stock list on this phone. Billing needs the internet until the list is saved.' }); return; }
+      const r = ringUpOffline(pack!, code, waitingBills.codes);
+      if (!r.ok) { setMsg({ tone: 'danger', text: r.reason }); return; }
+      setLines((ls) => [...ls, { ...r, qty: 1 }]); setMsg({ tone: 'success', text: `${r.label} — ${formatINR(r.price_paise)} (offline)` });
+    };
+    if (offline) { local(); return; }
     try {
-      const r = await ringUp(rpc(), shop!.org_id, code);
+      const r = await ringUp(rpc(), shop!.org_id, code).catch((e: Error) => { if (/fetch|network/i.test(e.message)) { setOffline(true); return null; } throw e; });
+      if (r === null) { local(); return; }
       if (!r.ok) { setMsg({ tone: 'danger', text: r.reason }); return; }
       setLines((ls) => [...ls, { ...r, qty: 1 }]);
       setMsg({ tone: 'success', text: `${r.label} — ${formatINR(r.price_paise)}` });
     } catch (e) { fail(e); }
   }
 
+  async function payOffline() {
+    if (Platform.OS === 'web' && !window.confirm(`No internet: collect ${formatINR(total)} in CASH. The GST invoice number comes when the phone is back online.`)) return;
+    const ref = offlineRef();
+    const codes = lines.flatMap((l) => Array<string>(l.qty).fill(l.serial));
+    await addBill({ ref, shop: shop!.org_id, codes, total_paise: total, sold_at: new Date().toISOString(), customer_phone: phone.trim() || undefined,
+      labels: lines.map((l) => `${l.label}${l.qty > 1 ? ` × ${l.qty}` : ''} ${formatINR(l.price_paise * l.qty)}`) });
+    setReceipt({ ref, total, labels: lines.map((l) => `${l.label}${l.qty > 1 ? ` × ${l.qty}` : ''} — ${formatINR(l.price_paise * l.qty)}`) });
+    setLines([]); setPhone(''); await countQueue();
+  }
+
   async function pay(method: PayMethod) {
+    if (offline) { if (method === 'cash') await payOffline(); return; }
     if (method === 'cash' && Platform.OS === 'web' && !window.confirm(`Collect ${formatINR(total)} in cash?`)) return;
     setBusy(true); setMsg(null);
     try {
       const r = await createSale(rpc(), shop!.org_id, lines.flatMap((l) => Array<string>(l.qty).fill(l.serial)), method, phone.trim() || undefined);
       if (r.status === 'completed') router.replace(`/invoice/${r.sale}`);
       else setWaiting(r);
-    } catch (e) { fail(e); } finally { setBusy(false); }
+    } catch (e) {
+      if (method === 'cash' && s?.offlineOn && e instanceof Error && /fetch|network/i.test(e.message)) { setOffline(true); setBusy(false); await payOffline(); return; }
+      fail(e);
+    } finally { setBusy(false); }
   }
 
   async function decide(paid: boolean) {
@@ -109,9 +157,24 @@ export default function Sell() {
     );
   }
 
+  if (receipt) return (
+    <Screen>
+      <Brand subtitle="Sell" />
+      <Card title="Cash bill saved on this phone" tone="accent">
+        <P size={28} bold>{formatINR(receipt.total)}</P>
+        {receipt.labels.map((l, i) => <P key={i} size={14}>{l}</P>)}
+        <P muted size={13}>Bill {receipt.ref}. No internet now: it is sent automatically when the phone is back online, and the GST invoice number is given then (see Today's sales).</P>
+        <Button title="Next bill" onPress={() => setReceipt(null)} />
+      </Card>
+    </Screen>
+  );
+
   return (
     <Screen>
       <Brand subtitle="Sell" />
+      {offline ? <Notice tone="warning">{s.offlineOn ? `No internet — cash bills only, from the stock list saved ${pack ? new Date(pack.made_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : 'never'}. Bills are sent when the network returns.` : 'No internet — billing needs the internet.'}</Notice> : null}
+      {waitingBills.n ? <Notice tone="info">{waitingBills.n} offline bill{waitingBills.n > 1 ? 's' : ''} waiting to be sent.</Notice> : null}
+      {waitingBills.n && !offline ? <Button title="Send offline bills now" variant="outline" disabled={busy} onPress={() => void syncNow()} /> : null}
       <Card title="Scan each piece">
         <P muted>Every brand piece sold must be scanned; its price is QAPDA's and cannot be changed. Your own products ring up at your price.</P>
         <Scanner label="Piece or product code" onScan={(t) => void onScan(t)} />
@@ -133,8 +196,8 @@ export default function Sell() {
         <Card title="Payment">
           <Field label="Customer mobile (optional)" keyboardType="phone-pad" maxLength={14} value={phone} onChangeText={setPhone} hint="Builds your customer list; the invoice can be sent on WhatsApp." />
           <Button title={`Cash ${formatINR(total)}`} busy={busy} onPress={() => void pay('cash')} />
-          <Button title="UPI (QAPDA QR)" variant="outline" disabled={busy} onPress={() => void pay('upi')} />
-          <Button title="Card" variant="outline" disabled={busy} onPress={() => void pay('card')} />
+          {offline ? null : <Button title="UPI (QAPDA QR)" variant="outline" disabled={busy} onPress={() => void pay('upi')} />}
+          {offline ? null : <Button title="Card" variant="outline" disabled={busy} onPress={() => void pay('card')} />}
         </Card>
       ) : null}
       <Button title="Today's sales" variant="outline" onPress={() => router.push('/sales')} />

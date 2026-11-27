@@ -29,3 +29,11 @@ Demo Shop owner 90000 00005 (authenticator) or cashier 90000 00006. Admin → Pa
     (CGST 9% + SGST 9%), the brand piece at 5%.
 16. Return the socks line → credit note ₹297; socks back to 3 in stock.
 17. Cashier → "My products (stock)": can count stock and print labels; no "Add a product" or "Edit".
+
+## Offline billing (0033)
+1. Open Sell while online (the stock list is saved). Turn off Wi-Fi / mobile data. Banner: "No internet — cash bills only".
+2. Scan a piece → rings up at QAPDA's price "(offline)". Only the Cash button shows. Pay → "Cash bill saved on this phone".
+3. Scan the same piece again → "already in an offline bill".
+4. Turn the network back on → "Offline bills sent: 1"; Today's sales shows the bill with its invoice number.
+5. Sell a piece offline that was also sold online meanwhile → after sync it shows "not recorded"; Admin → Offline bills lists it; close it with a note.
+6. Reload the page with no internet → the Store OS still opens.

@@ -29,3 +29,11 @@ Shop POS for franchisees (PRD 19.3, 17.1, 20.2). Database: migration 0017. Decis
 ## Next
 Offline billing with ordered sync, Bluetooth receipt printer (installable app), daily
 WhatsApp summary.
+
+## Offline billing (migration 0033, decision 0026)
+- Online, the selling screen saves a price pack (`pos.offline_pack`): sellable pieces at QAPDA's price + own products.
+- Offline (no network, or a call fails): scans ring up from the pack (max 48 h old); cash only; bill queued on the phone
+  with reference `OFF-<timestamp>-<code>`.
+- Back online: `pos.sync_offline_sale` records each bill once (same reference = same bill) through the normal cash sale,
+  giving the GST invoice number. Pieces no longer sellable → `pos.offline_problems` (bill not recorded); price changed →
+  recorded at today's price and listed as a problem. QAPDA closes problems with a note.

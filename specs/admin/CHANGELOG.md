@@ -45,3 +45,6 @@
 
 ## Timer, suggestions, summary, photos — 2026-11-27
 - Riders: orders no shop accepted, acceptance rate per shop, return photos. Migration 0032, decision 0025.
+
+## Offline billing — 2026-11-27
+- New Offline bills screen: bills that could not be recorded as made; close with a note. Migration 0033, decision 0026.

@@ -54,3 +54,6 @@
 
 ## Timer, suggestions, summary, photos — 2026-11-27
 - Online orders: accept countdown, decline with reason. Refill cart: suggestions. My money: today's summary. Migration 0032, decision 0025.
+
+## Offline billing — 2026-11-27
+- Sell works without internet (cash, saved price pack, auto-send); the web app opens offline; Today's sales lists offline bills. Migration 0033, decision 0026.

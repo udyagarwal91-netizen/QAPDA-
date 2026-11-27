@@ -17,6 +17,7 @@ const NAV: NavItem[] = [
   { label: 'Fee payments', href: '/fees' },
   { label: 'Orders & discrepancies', href: '/orders' },
   { label: 'Payments', href: '/payments' },
+  { label: 'Offline bills', href: '/offline-bills' },
   { label: 'Wallet, AI & WhatsApp', href: '/engage' },
   { label: 'Riders & online orders', href: '/riders' },
   { label: 'Stock age', href: '/stock-age' },

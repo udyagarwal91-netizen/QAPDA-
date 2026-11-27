@@ -6,7 +6,7 @@ import { ROLE_LABEL } from '@qapda/auth';
 import { formatINR } from '@qapda/ledger';
 import { joinStep } from '@qapda/orders';
 import { ALERT_DAY, RETURN_WINDOW_DAYS } from '@qapda/inventory-qr';
-import { loadSession, type ShopSession } from '../src/session';
+import { forgetSession, loadSession, type ShopSession } from '../src/session';
 import { configured, supabase } from '../src/supabase';
 import { Brand, Button, Card, Notice, P, Screen } from '../src/ui';
 
@@ -36,7 +36,7 @@ export default function Home() {
 
   const step = joinStep(s.shop, s.fee);
   const index = ['register', 'kyc_review', 'pay_fee', 'fee_check', 'ready'].indexOf(step);
-  const logout = async () => { await supabase.auth.signOut({ scope: 'local' }); router.replace('/login'); };
+  const logout = async () => { await forgetSession(); await supabase.auth.signOut({ scope: 'local' }); router.replace('/login'); };
 
   return (
     <Screen>

@@ -3,7 +3,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable } from 'react-native';
 import { formatINR } from '@qapda/ledger';
-import { PAY_LABEL, type PayMethod } from '@qapda/pos';
+import { PAY_LABEL, type OfflineBill, type PayMethod, type SyncResult } from '@qapda/pos';
+import { queued, sentBills } from '../src/offline';
 import { supabase } from '../src/supabase';
 import { Brand, Button, Card, Notice, P, Screen, useTheme } from '../src/ui';
 
@@ -13,7 +14,9 @@ export default function Sales() {
   const t = useTheme();
   const [sales, setSales] = useState<Sale[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [off, setOff] = useState<{ waiting: OfflineBill[]; sent: Array<OfflineBill & { result: SyncResult; sent_at: string }> }>({ waiting: [], sent: [] });
   useFocusEffect(useCallback(() => {
+    void Promise.all([queued(), sentBills()]).then(([waiting, sent]) => setOff({ waiting, sent: sent.slice(0, 20) }));
     const start = new Date(); start.setHours(0, 0, 0, 0);
     void supabase.schema('pos').from('sales').select('id, invoice_no, method, status, total_paise, created_at, sale_lines(return_id, price_paise)')
       .gte('created_at', start.toISOString()).order('created_at', { ascending: false })
@@ -46,6 +49,14 @@ export default function Sales() {
           ))}
         </Card>
       )}
+      {off.waiting.length || off.sent.length ? (
+        <Card title="Bills made without internet">
+          {off.waiting.map((b) => <P key={b.ref} size={14}>{b.ref} · {formatINR(b.total_paise)} · <P bold>waiting to be sent</P></P>)}
+          {off.sent.map((b) => <P key={b.ref} size={14}>{b.ref} · {formatINR(b.total_paise)} · {b.result.status === 'synced'
+            ? `invoice ${b.result.invoice_no ?? '—'}${b.result.differs ? ' (price changed — QAPDA will check)' : ''}`
+            : <P bold>not recorded: {b.result.reason} — QAPDA will contact you</P>}</P>)}
+        </Card>
+      ) : null}
       <Button title="New bill" onPress={() => router.push('/sell')} />
       <Button title="Home" variant="ghost" onPress={() => router.replace('/')} />
     </Screen>
