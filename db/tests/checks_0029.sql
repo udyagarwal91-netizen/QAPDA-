@@ -114,3 +114,15 @@ do $$ begin
   delete from catalog.products where id = '20000000-0000-0000-0000-0000000000e1';
   raise notice 'ok: AI facts for a product with no SKUs are empty lists, not null';
 end $$;
+
+-- Anonymous visitors can ask the bot, and nothing else in engage (0031).
+set role anon;
+do $$ begin
+  assert engage.bot_reply('hi') like '%Share your location%', 'anon bot';
+  begin perform engage.rates(); raise exception 'FAIL: anon read rates';
+  exception when insufficient_privilege then null; end;
+  begin perform count(*) from engage.outbox; raise exception 'FAIL: anon read outbox';
+  exception when insufficient_privilege then null; end;
+  raise notice 'ok: anonymous visitors can only talk to the bot';
+end $$;
+reset role;
