@@ -11,3 +11,5 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
 - Test stand-in: `payments.test_decide` lets the shop's screen play "paid" or "failed"; refused unless the mode is `mock`.
 - To go live: Razorpay account (Param), keys stored as secrets on the server only, an Edge Function that creates the
   Razorpay order and receives the webhook (signature checked) and calls `payments.capture`. Apps never hold the secret.
+- Purpose `wallet` (migration 0029): a brand's wallet recharge; on capture `engage.recharge_paid` posts `wallet_recharge`.
+  The brand owner or accounts can play the test decision for their own recharge.

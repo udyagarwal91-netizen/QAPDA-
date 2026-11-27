@@ -1,0 +1,30 @@
+# core/engage — Brand wallet, AI listing, WhatsApp
+
+PRD 14.4, 15.4, 7. Decision 0024. Migration 0029. Switches: `engage.wallet`, `engage.ai`, `engage.whatsapp` (all off by default).
+
+## What it does
+- **Wallet:** a brand's prepaid credits. Brand owner or accounts recharge by UPI / card through the gateway (min ₹500).
+  Balance = ledger account `wallet`. Low-balance warning below the rate card's alert level.
+- **Rate card:** set by QAPDA staff (`engage.set_rates`); default description ₹5, attributes ₹3, model photo ₹20,
+  background ₹10, WhatsApp 50p per message, alert below ₹200.
+- **AI listing:** brand owner or catalogue manager picks a product and an action; the cost is shown first; refused if the
+  wallet is short. Text actions run a built-in writer (stand-in); image actions are refunded until the AI model is connected.
+- **WhatsApp campaigns:** QAPDA (free) or brand owner (paid per message) send to all shops or all customers; messages
+  queue in `engage.outbox`. Shops cannot broadcast.
+- **WhatsApp bot:** asks for location, then lists in-stock QAPDA goods and local shop goods near the customer, with the
+  app link to order and pay.
+
+## Interface (core/engage/src/index.ts)
+`wallet`, `rates`, `recharge`, `testPay`, `aiRun`, `sendCampaign`, `botReply`, `setRates`, `costBefore`, `rechargeProblem`.
+
+## Money (ledger)
+- `wallet_recharge`: escrow_cash Dr / brand wallet Cr — on gateway capture (payments purpose `wallet`).
+- `wallet_usage`: brand wallet Dr / QAPDA ai or whatsapp credits Cr.
+- `reversal`: refund of a failed AI action.
+
+## Screens
+Brand Panel /wallet (balance, recharge, AI tool, campaign, history). Admin /engage (rate card, QAPDA campaign, campaigns,
+outbox). Customer site /whatsapp (test chat).
+
+## Not built yet
+GST invoice on recharge; real AI model; WhatsApp provider sending, templates and opt-out; ordering inside WhatsApp chat.

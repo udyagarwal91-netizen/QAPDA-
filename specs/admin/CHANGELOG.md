@@ -39,3 +39,6 @@
 
 ## 0.12.0 — 2026-11-27
 - Prices & territories: offers (all / category / brand, dates, stop), shop territories, shop requests (accept / counter / reject).
+
+## Wallet, AI & WhatsApp — 2026-11-27
+- Migration 0029: new Wallet, AI & WhatsApp screen (/engage): rate card, QAPDA campaigns, outbox. Decision 0024.

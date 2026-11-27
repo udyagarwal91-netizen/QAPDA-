@@ -47,7 +47,7 @@ export type BrandScreen =
 const ALL_BRAND: BrandScreen[] = ['home', 'register', 'team', 'bank', 'products', 'bulk', 'stickers', 'orders', 'packing', 'stock', 'settlements', 'returns', 'wallet', 'sessions'];
 export const BRAND_SCREENS: Record<Exclude<Role, 'qapda_admin' | 'qapda_ops' | 'franchisee_owner' | 'cashier' | 'delivery_boy' | 'rider'>, BrandScreen[]> = {
   brand_owner: ALL_BRAND,
-  catalog_manager: ['home', 'products', 'bulk', 'sessions'],
+  catalog_manager: ['home', 'products', 'bulk', 'wallet', 'sessions'],
   packing: ['home', 'orders', 'packing', 'stickers', 'sessions'],
   accounts: ['home', 'settlements', 'wallet', 'stock', 'sessions'],
   returns_desk: ['home', 'returns', 'sessions'],

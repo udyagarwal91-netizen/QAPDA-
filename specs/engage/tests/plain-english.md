@@ -1,0 +1,14 @@
+# Plain-English tests — wallet, AI, WhatsApp
+
+Automatic: `db/tests/checks_0029.sql` (run by `pnpm db:test`), `core/engage/engage.test.ts`.
+
+1. Brand owner (9000000002) → Wallet & AI. Wallet shows ₹0. AI "Run" says not enough credits.
+2. Recharge ₹400 → refused (min ₹500). Recharge ₹1,000 → test gateway → "Pay (test)" → wallet shows ₹1,000.
+3. Recharge again and choose "Payment fails (test)" → nothing added.
+4. AI: pick a product, "Write title and description" (₹5) → confirm → a description appears; wallet ₹995.
+5. AI: "Model photo" (₹20) → "refunded" note; wallet still ₹995.
+6. WhatsApp campaign to shops → cost shown first → queued; wallet drops by 50p × shops.
+7. Admin (9000000001) → Wallet, AI & WhatsApp: change description rate to ₹7 → brand's AI tool now shows ₹7.
+   Send a QAPDA campaign → free; outbox lists the messages as queued.
+8. A shop owner cannot send campaigns (no screen; the database refuses).
+9. Customer site /whatsapp: "hi" → asks for location; Share location → list of nearby goods with the app link.

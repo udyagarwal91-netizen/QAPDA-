@@ -32,6 +32,9 @@ importers:
       '@qapda/catalog':
         specifier: workspace:*
         version: link:../../core/catalog
+      '@qapda/engage':
+        specifier: workspace:*
+        version: link:../../core/engage
       '@qapda/inventory-qr':
         specifier: workspace:*
         version: link:../../core/inventory-qr
@@ -90,6 +93,9 @@ importers:
       '@qapda/catalog':
         specifier: workspace:*
         version: link:../../core/catalog
+      '@qapda/engage':
+        specifier: workspace:*
+        version: link:../../core/engage
       '@qapda/inventory-qr':
         specifier: workspace:*
         version: link:../../core/inventory-qr
@@ -151,6 +157,9 @@ importers:
       '@qapda/b2c':
         specifier: workspace:*
         version: link:../../core/b2c
+      '@qapda/engage':
+        specifier: workspace:*
+        version: link:../../core/engage
       '@qapda/inventory-qr':
         specifier: workspace:*
         version: link:../../core/inventory-qr
@@ -282,6 +291,8 @@ importers:
   core/b2c: {}
 
   core/catalog: {}
+
+  core/engage: {}
 
   core/inventory-qr:
     dependencies:

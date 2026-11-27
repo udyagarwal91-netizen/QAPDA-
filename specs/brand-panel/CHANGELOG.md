@@ -28,3 +28,6 @@
 
 ## 0.9.0 — 2026-11-27
 - Consignment stock: pieces and value at each shop, returnable / closing / past day 30, sold, on the way.
+
+## Wallet, AI & WhatsApp — 2026-11-27
+- Migration 0029: new Wallet & AI screen (/wallet); catalogue managers can use it for AI listing. Decision 0024.

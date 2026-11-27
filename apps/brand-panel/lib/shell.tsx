@@ -18,6 +18,7 @@ const SCREENS: Array<{ screen: BrandScreen; label: string; href: string; comingI
   { screen: 'stock', label: 'Consignment stock', href: '/stock' },
   { screen: 'settlements', label: 'Settlements', href: '/settlements' },
   { screen: 'returns', label: 'Returns', href: '/returns' },
+  { screen: 'wallet', label: 'Wallet & AI', href: '/wallet' },
   { screen: 'sessions', label: 'My account', href: '/account' },
 ];
 

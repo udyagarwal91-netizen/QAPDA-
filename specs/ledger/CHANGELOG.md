@@ -26,3 +26,6 @@
 
 ## 2026-11-27 — online orders (money code, review before merge)
 - Migration 0023 posts `customer_payment`, `online_sale`, `delivery_fee` and refund `reversal` as in core/ledger.
+
+## Wallet — 2026-11-27
+- Migration 0029: posts `wallet_recharge`, `wallet_usage` and AI refund reversals (core/engage). Money code. Decision 0024.

@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   // Shared packages are TypeScript source; Next compiles them with the app.
-  transpilePackages: ['@qapda/ui', '@qapda/supabase', '@qapda/auth', '@qapda/auth-ui', '@qapda/catalog', '@qapda/orders', '@qapda/ledger', '@qapda/pos', '@qapda/b2c', '@qapda/inventory-qr'],
+  transpilePackages: ['@qapda/ui', '@qapda/supabase', '@qapda/auth', '@qapda/auth-ui', '@qapda/catalog', '@qapda/orders', '@qapda/ledger', '@qapda/pos', '@qapda/b2c', '@qapda/inventory-qr', '@qapda/engage'],
   // Public settings only (names from .env.example). The service key is never passed to an app.
   env: {
     SUPABASE_URL: process.env.SUPABASE_URL ?? '',

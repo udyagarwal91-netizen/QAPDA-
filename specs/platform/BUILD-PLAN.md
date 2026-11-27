@@ -7,7 +7,7 @@
 | Shop: POS, settlement | 13–15 | Built on QA — POS (cash / UPI / card via gateway, GST invoice, returns), own products, stock and stock count, refill, replace and refund, day-30 close, weekly settlement (steps 8–13). Not yet: offline billing |
 | Pilot gate: 3 brands, 10 franchisees, one pincode | 15 | |
 | B2C and delivery | 16–23 | Built on QA — customer web app, online orders, pick by scan, own boy or QAPDA rider, delivery code, settlement after the return window (step 14). Not yet: customer returns / reverse pickup, try-and-buy, online GST invoice, own products online, maps and live tracking, WhatsApp |
-| AI and scale | 24–30 | |
+| AI and scale | 24–30 | Started on QA — brand wallet with gateway recharge, rate card, AI listing and WhatsApp campaigns / bot behind test stand-ins (step 20). Not yet: real AI model, WhatsApp provider, GST invoice on recharge |
 | Full launch | 30 | |
 
 ## Specs ready for the next slice
