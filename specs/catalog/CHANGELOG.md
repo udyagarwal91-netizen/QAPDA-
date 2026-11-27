@@ -22,3 +22,7 @@
 
 ## Quality watch, price suggestion — 2026-11-27
 - Migration 0040: `catalog.suggest_online_price`, `answer_price_suggestion`, `pause_own_online` (status `paused`). Decision 0030.
+
+## Campaign opt-in — 2026-11-27
+- Migration 0041: `catalog.campaign_optins`, `own_price`, `campaign_optin`, `my_campaigns`; own-goods price at POS and
+  online is today's price after opted-in offers. Decision 0031.

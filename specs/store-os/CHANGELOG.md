@@ -60,3 +60,6 @@
 
 ## Quality watch — 2026-11-27
 - My products: QAPDA's suggested online price with Use / Keep my price. Migration 0040, decision 0030.
+
+## Campaign opt-in — 2026-11-27
+- Prices and terms: each QAPDA offer shows where the discount comes from; the owner can put his own products in or out. Migration 0041.

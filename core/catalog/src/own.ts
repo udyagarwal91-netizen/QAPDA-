@@ -52,3 +52,8 @@ export const suggestOnlinePrice = (c: RpcClient, itemId: string, paise: number, 
 /** The shop decides: accept (its price becomes QAPDA's suggestion) or keep its own. Returns the price now. */
 export const answerPriceSuggestion = (c: RpcClient, itemId: string, accept: boolean) => call<number>(c, 'answer_price_suggestion', { item: itemId, accept });
 export const pauseOwnOnline = (c: RpcClient, itemId: string, pause: boolean, reason: string) => call<void>(c, 'pause_own_online', { item: itemId, pause, reason_text: reason });
+
+// QAPDA campaigns as the shop sees them; own goods opted in or out (PRD 17.3; decision 0031).
+export interface ShopCampaign { id: string; name: string; scope: 'all' | 'category' | 'brand'; scope_ref: string | null; discount_bps: number; starts_at: string; ends_at: string | null; live: boolean; own_goods_in: boolean; own_goods_allowed: boolean }
+export const myCampaigns = (c: RpcClient, shopId: string) => call<ShopCampaign[]>(c, 'my_campaigns', { shop: shopId });
+export const campaignOptin = (c: RpcClient, shopId: string, ruleId: string, optIn: boolean) => call<void>(c, 'campaign_optin', { shop: shopId, rule: ruleId, opt_in: optIn });

@@ -4,7 +4,8 @@
  */
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { campaignOptin, myCampaigns, type ShopCampaign } from '@qapda/catalog';
 import { askTerms, TERMS_LABEL, type Negotiation, type PriceRule } from '@qapda/orders';
 import { loadSession, type ShopSession } from '../src/session';
 import { rpc, supabase } from '../src/supabase';
@@ -13,6 +14,7 @@ import { Brand, Button, Card, Choice, Field, Notice, P, Screen } from '../src/ui
 export default function Terms() {
   const [s, setS] = useState<ShopSession | null | undefined>(undefined);
   const [rules, setRules] = useState<PriceRule[]>([]);
+  const [camps, setCamps] = useState<Record<string, ShopCampaign>>({});
   const [negs, setNegs] = useState<Negotiation[]>([]);
   const [kind, setKind] = useState<Negotiation['kind']>('refill_margin');
   const [pct, setPct] = useState('');
@@ -22,6 +24,7 @@ export default function Terms() {
     void loadSession().then((x) => {
       setS(x);
       void supabase.schema('catalog').from('price_rules').select('*').is('stopped_at', null).order('starts_at').then(({ data }) => setRules(((data ?? []) as PriceRule[]).filter((r) => !r.ends_at || r.ends_at > new Date().toISOString())));
+      if (x?.shop) void myCampaigns(rpc(), x.shop.org_id).then((cs) => setCamps(Object.fromEntries(cs.map((c) => [c.id, c])))).catch(() => setCamps({}));
       if (x?.shop) void supabase.schema('orders').from('negotiations').select('*').eq('org_id', x.shop.org_id).order('created_at', { ascending: false }).then(({ data }) => setNegs((data ?? []) as Negotiation[]));
     }).catch(() => setS(null));
   }, []);
@@ -43,7 +46,14 @@ export default function Terms() {
       <Card title="QAPDA offers on brand goods">
         <P muted>QAPDA sets the selling price of brand goods in your shop and online. Online, an offer comes from QAPDA's cut; in your shop, the lower price comes from your margin. You cannot opt brand goods out.</P>
         {rules.length === 0 ? <P muted>No offers now.</P> : rules.map((r) => (
-          <P key={r.id}>{r.name}: <P bold>{r.discount_bps / 100}% off</P> {r.scope === 'all' ? 'all brand goods' : r.scope === 'category' ? `category ${r.scope_ref}` : 'one brand'} · from {new Date(r.starts_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}{r.ends_at ? ` to ${new Date(r.ends_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}` : ''}</P>
+          <View key={r.id} style={{ gap: 4 }}>
+            <P>{r.name}: <P bold>{r.discount_bps / 100}% off</P> {r.scope === 'all' ? 'all brand goods' : r.scope === 'category' ? `category ${r.scope_ref}` : 'one brand'} · from {new Date(r.starts_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}{r.ends_at ? ` to ${new Date(r.ends_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}` : ''}</P>
+            <P muted size={13}>At your counter the brand-goods discount comes from your margin; online, QAPDA's cut pays for it. Brand goods cannot be opted out.</P>
+            {camps[r.id]?.own_goods_allowed && s.shop?.role === 'franchisee_owner' && s.ownOn ? (
+              <Button title={camps[r.id]!.own_goods_in ? 'My own products are in — take them out' : 'Put my own products in this offer too'} variant="outline"
+                onPress={() => void campaignOptin(rpc(), s.shop!.org_id, r.id, !camps[r.id]!.own_goods_in).then(() => { setMsg({ tone: 'success', text: camps[r.id]!.own_goods_in ? 'Your own products are out of this offer.' : 'Your own products are in this offer.' }); load(); }).catch((e: Error) => setMsg({ tone: 'danger', text: e.message }))} />
+            ) : null}
+          </View>
         ))}
       </Card>
       {s.negotiationOn ? (
