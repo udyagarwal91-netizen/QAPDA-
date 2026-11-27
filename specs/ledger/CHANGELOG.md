@@ -69,3 +69,10 @@
 - Migration 0044 (money code): statement status `processing`; `settle.start_payout`; `mark_paid` only after start;
   void releases a started payout; run_week counts started payouts; refill from balance cannot spend a started payout.
   Admin → Settlements: Start payout → Mark paid. Decision 0033.
+
+## Review of 0038 / 0039 / 0043 / 0044 — 2026-11-27
+- Migration 0045 (money code, needs its own fresh review): G1 left-over refill money counted exactly
+  (`orders.returns.refill_left_paise`, `settle.refill_money_uses`), so a replacement piece can no longer spend the money
+  of refill pieces not yet delivered; G2 the fee reserve also covers fee-funded goods ordered or on the way; G3 a started
+  payout is always recorded by "Mark paid". Checks: db/tests/checks_0045.sql (fails on the PR head, passes with 0045).
+  Report: docs/reviews/money-review-pr2.md ("Review of 0038 / 0039 / 0043 / 0044").

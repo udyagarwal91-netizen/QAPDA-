@@ -449,3 +449,154 @@ Not done on this branch: it needs a new statement status and an Admin screen cha
 - No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
 
 Still open for Param (not reopened here): S1, S2, A1, A4, and confirming the wording of decision 0027. Before live money: S6, S7, F2.
+
+---
+
+## Review of 0038 / 0039 / 0043 / 0044 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of these migrations, their checks or the decision notes. Reviewed at PR head `d92888f`:
+`0038_fee_reserve_refill_returns.sql` (decision 0028), `0039_locked_rates_payout_approval.sql` (decision 0029),
+`0043_settlement_stale_statement_cover.sql` (an earlier reviewer's F1 fix), `0044_start_payout.sql` (decision 0033),
+and `0040`–`0042` for money. Param's decisions 0027 and 0028 were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass, on the PR head and with 0045 below).
+- A throwaway local Postgres with all migrations and every existing check as fixtures. G1–G3 were reproduced there step
+  by step; the Start payout / refill race was run with two `psql` sessions. Nothing was run against qapda-qa.
+- Every posting was compared with `core/ledger/src/postings.ts` (`feeRefund`, `refillReturned`, `refillPaid`) and with
+  decisions 0027–0029 and 0033 and the CLAUDE.md key business rules.
+
+### Verdict
+
+| Migration | Verdict |
+|---|---|
+| 0038 fee reserve, refill returns, no referral | **OK after fixes**: G1 must be fixed; G2 should be fixed (Param to confirm one line) |
+| 0039 locked online rates, second approval | **OK to merge** (notes N4–N6) |
+| 0043 statement cover in its own direction | **OK to merge** (0044 re-creates `run_week` with the same rule plus started payouts) |
+| 0044 Start payout → Mark paid | **OK after fixes**: G3 must be fixed |
+| 0040, 0041, 0042 | Post no money (no `post_entry`; 0042's `place_order` differs from 0028's only in putting the customer's chosen shop first) |
+
+**Overall: OK after fixes.** The fixes are migration **0045** on branch `review/money-pr2-0044`
+(`db/tests/checks_0045.sql` fails on the PR head and passes with 0045). 0045 is money code and needs its own fresh review.
+
+### What is right (checked, no change needed)
+
+| Check | Result |
+|---|---|
+| Entries balance; accounts and signs | Day-30 close: credit `brand_payable` = debits of `stock_clearing` + `franchisee_fee_held` + `franchisee_payable` (each line only if > 0). Exit refund: `fee_refund` debit fee held / credit payable. Refill returned: credit payable (refill price), debit stock clearing (brand rate), QAPDA's share debited (or credited when it was negative, decision 0007). All balance. |
+| Matches `postings.ts` | `feeRefund` = min(⌊MRP/2⌋, max(fee held − reserve, 0)) — same as SQL `least(fee_mrp / 2, fee_free)`. `refillReturned` — same three lines and signs. |
+| Business rules (decision 0028, CLAUDE.md) | Fee never goes below zero (day-30 shortfall → `franchisee_payable`, i.e. a due). Exit refund and due recovery use only the free fee. Refill pieces: replace keeps the refill money; exit refunds the refill price paid. Referral share removed: `settle_due` is 0036's version minus the referral lines, nothing else changed. |
+| Idempotency keys | `day30:<run>:<brand>:<shop>:<kind>`, `return-refund:<return>`, `return-refill:<return>` (separate keys, posted once: the return row is locked and must be `sent`), `recover:<statement>`, `payout:<statement>`. Unique. |
+| Locks / deadlock | Only `run_day30` holds more than one `shop-balance` lock, and only one day-30 run exists at a time (its own lock). Every other path takes at most one row lock (statement or return) and then one `shop-balance` lock; refill takes only `shop-balance`. The wallet lock and `run_week` lock are never combined with these. No lock cycle. |
+| Race: Start payout vs refill from balance | Two sessions: the refill waited for "Start payout" to commit, then was refused ("Part of your balance (₹1,000.00) is being paid to your bank"). |
+| Reserve and return boxes | Pieces in a return box stay reserved until the brand receives the box; replace- and upgrade-origin pieces are reserved at their full brand rate. Two returns of the same shop are serialised by `shop-balance`. |
+| 0039 locked rates | Trigger fills cut, service charge and rider pay on insert and on re-route; `settle_due` uses them; apps cannot update `b2c.orders` (select only). |
+| 0039 / 0044 second approval | Above the threshold a payout needs an approver, and a different person must start it (before the money moves). |
+| Grants | New helpers (`piece_cost`, `open_pieces`, `pieces_origin`, `fee_reserved`, `fee_free`, `refill_money_free`, `processing_paise`, `lock_rates`) are not callable by apps. |
+
+### Findings
+
+#### G1 — must fix. A replacement piece can spend the money of refill goods not yet delivered; QAPDA then pays that brand cost
+`0038_fee_reserve_refill_returns.sql:51-56` (`settle.refill_money_free`), used at `:79`.
+
+**What is wrong**
+- "Left-over refill money" is worked out as stock clearing − brand cost of refill pieces the shop **holds**.
+- But stock clearing also holds the money of refill pieces that are paid for and still packed or on the way.
+- So when a replacement piece reaches day 30, it is paid from that money instead of from the fee.
+- When the undelivered refill pieces reach day 30 themselves, stock clearing goes **negative**: QAPDA pays their brand.
+- The fee keeps money it should have paid, and shows it as free, so an exit refund or a due recovery can hand it out.
+
+**Example**
+1. A shop has paid for a refill whose brand cost is ₹8,000; the goods are on the way.
+2. Replacement pieces with a brand cost of ₹5,000 reach day 30. They are paid from the ₹8,000 refill money; the fee is untouched.
+3. The refill goods arrive and reach day 30: ₹8,000 is taken from stock clearing, which ends at **−₹5,000**.
+4. The fee still holds the ₹5,000 the replacement pieces should have used, and it shows as free. On exit it is refunded.
+5. **QAPDA is out ₹5,000.**
+
+**Reproduced** at ₹120 brand cost: stock clearing ended at −₹120 and the fee held all ₹10,000.
+
+**Fix (0045)**
+- Count the left-over exactly: the brand cost of refill pieces the brand accepted in a **Replace** return
+  (`orders.returns.refill_left_paise`), less what day-30 closes have already used (`settle.refill_money_uses`).
+- Existing data is backfilled.
+
+#### G2 — should fix (Param to confirm one line). The fee reserve misses fee-funded goods ordered or on the way
+`0038:24-30` (`inventory.open_pieces`: only pieces already received), `:40-45` (`settle.fee_reserved`).
+
+**What is wrong**
+- Pieces count toward the reserve only once the shop has received them.
+- So fee-funded goods that are ordered or on the way are not reserved. This covers first stock not yet delivered, an
+  upgrade order, and a replacement order after the slow pieces were accepted back.
+- A due recovery can then take the fee money those goods' brands are owed. At day 30 the fee is short, and the
+  shortfall comes back as a new due.
+- The fee never goes negative (0038's backstop works), but QAPDA is again unsecured, which is the S1 problem.
+
+**Example**
+1. A shop upgrades: a ₹30,000 top-up goes into the fee, and ₹60,000 MRP of upgrade goods (₹30,000 brand cost) are dispatched.
+2. While they are on the way, an ₹8,000 overdue due is "recovered" from the fee.
+3. At day 30 the upgrade goods' brand cost is ₹30,000, but the fee has only ₹22,000 left.
+4. **₹8,000 becomes a due again, with nothing behind it.**
+
+**Reproduced** at ₹120: the recovery took ₹120; at day 30 the shop owed ₹120 again.
+
+**Fix (0045):** the reserve also counts fee-funded goods ordered and not yet dispatched (the sub-order's brand cost),
+and pieces dispatched but not yet received.
+
+**Param:** decision 0028 lists goods "on the shelf, sold, or in a return box". CLAUDE.md says the fee is reserved
+"until their 30 days pass". 0045 reads that as also covering goods ordered and on the way. Please confirm.
+
+#### G3 — must fix. "Mark paid" can refuse a payout whose bank transfer has already been made
+`0044_start_payout.sql:61-64` (and `:57-59`).
+
+**What is wrong**
+- Once a payout is started, staff make the bank transfer. But "Mark paid" still refuses if the balance has dropped below the payout.
+- Refills can no longer cause that, but other charges can: a day-30 fee shortfall (new in 0038), reverse freight on a
+  return box, a QAPDA pickup of a customer return, or an online sale whose shop share is negative.
+- The same refusal happens if the approval threshold is lowered between Start and Mark paid, or if the approver types in the UTR.
+- When it is refused, the money has left the bank, the books show no payout, and the statement is stuck at "processing".
+
+**Reproduced**
+1. QAPDA owes a shop ₹1,000, and staff start a ₹1,000 payout.
+2. The 00:35 day-30 close charges the shop a ₹120 fee shortfall.
+3. "Mark paid" is refused ("The balance is now below this payout").
+4. Result: ₹1,000 is gone from the bank, and escrow in the books is overstated by ₹1,000.
+
+**Fix (0045)**
+- A started payout is always recorded.
+- If the balance goes below zero, the next weekly run issues a due for the gap, as for any other debt.
+- The audit records the balance before and the amount overdrawn.
+- Approval stays enforced at Start, before the money moves.
+
+### Notes (no change needed to merge)
+1. **A replacement of a refill piece returned on exit is not covered by decision 0028. Ask Param.**
+   - Example: an MRP ₹1,000 refill piece (brand ₹400, refill price ₹600) is sent back for Replace, and the replacement is later returned on exit.
+   - Today the shop gets ₹500 (half the MRP) from the fee. The ₹400 left-over refill money stays in stock clearing for good, and QAPDA keeps its ₹200.
+   - Any left-over refill money of a shop that exits is likewise never paid out.
+2. **The reserve can be too high.**
+   - Replacement pieces are reserved at their full brand rate, although left-over refill money pays first.
+   - An exit refund can therefore be capped too low. The extra stays in the fee after day 30, and nothing refunds it.
+   - The exit's final settlement needs a manual check.
+3. **Pieces missing from a return box stay reserved** until the discrepancy is decided.
+   - A "void" or "returned to brand" decision releases them with no day-30 brand payment and no refund (earlier note 6).
+4. **One QAPDA admin can turn the second approval off alone** (0039).
+   - The threshold can be raised to ₹100 crore (it is audited), and that admin can then pay out without a second person.
+   - Consider a cap, or a second admin for the change. **Param to confirm ₹50,000.**
+5. **Orders placed before 0039 have no locked rates.** They settle at the rates of the day they settle (a fallback). Backfill them, or accept this.
+6. **Some new functions can be run by PUBLIC:** `start_payout`, `approve_payout`, `set_approval_threshold`, `approval_threshold` and `my_fee`.
+   - `anon` cannot reach the `settle` schema, and each function checks for staff, admin or the owner. Tidy this up later.
+7. **"Cancel statement" on a started payout** removes it from the books, even if the transfer did happen.
+   - The audit keeps `was: processing`.
+   - Make Admin ask "the transfer did not happen?" before cancelling, or require a second person.
+8. **`run_day30` holds each shop's lock until the whole run commits.**
+   - Refills and payouts of those shops wait for the run.
+   - That is seconds at today's scale.
+9. `specs/ledger/SPEC.md` did not describe 0038 or 0044. This is added on this branch.
+
+### What is on branch `review/money-pr2-0044`
+- `supabase/migrations/0045_fee_reserve_refill_money_payout_record.sql`: G1, G2, G3. This is money code and needs its own fresh review.
+- `db/tests/checks_0045.sql`: fails on the PR head (G1) and passes with 0045. G2 and G3 were also reproduced by hand on the PR head.
+- `specs/ledger/SPEC.md`, `specs/ledger/CHANGELOG.md`, and this report.
+- No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+Still open for Param: confirm G2's reading of the reserve, note 1 (the replacement of a refill piece on exit), the
+₹50,000 threshold (note 4). (Decisions 0027 and 0028 were confirmed by Param in the build session.)
