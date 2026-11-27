@@ -37,5 +37,7 @@ GST invoice on recharge; real AI model; WhatsApp provider sending, templates and
 - Guards (0052): one running placement per product (the database refuses a second, even from two clicks at once). A day is
   charged only while the placement is running, only up to the days bought, and only for today (0054: never a past day,
   which was not shown, nor a future one). The job charges nothing while the switch `engage.ads` is off (nothing is shown then), and a run
-  for any date other than today does nothing at all — it neither charges nor ends a placement (0055). A view is skipped (not counted) if the placement is busy being billed or stopped, so the public never waits on
+  for any date other than today does nothing at all — it neither charges nor ends a placement (0055). A placement can be bought only while `engage.ads` is on for everyone: a brand switched on by itself
+  (a per-organisation row) is refused, because customers would not see it (0056). After switching ads back on, today is
+  charged (and shown) at the next 00:20 job, or at once if staff run the job. A view is skipped (not counted) if the placement is busy being billed or stopped, so the public never waits on
   money work. Lock order: product → campaign → wallet.
