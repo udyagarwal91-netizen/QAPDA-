@@ -119,7 +119,7 @@ export function Sponsor({ orgId, products, rate, wallet }: { orgId: string; prod
   const d = Math.min(60, Math.max(1, Number(days) || 0));
   if (!products.length) return <p className="text-sm text-muted-foreground">Make a product live first.</p>;
   async function go() {
-    if (!window.confirm(`${formatINR(rate)} per day for ${d} days (up to ${formatINR(rate * d)}). Today is charged now; each later day is charged that morning. Stop any time — days not started are not charged.`)) return;
+    if (!window.confirm(`${formatINR(rate)} per day for ${d} days (up to ${formatINR(rate * d)}). Today is charged now as a full day (start early in the day for full value); each later day is charged just after midnight. Stop any time — days not started are not charged.`)) return;
     setBusy(true); setMsg(null);
     try { await startAd(rpc(browserSupabase()), orgId, product, place, d); setMsg({ tone: 'success', text: 'Your product is now shown first.' }); router.refresh(); }
     catch (e) { setMsg({ tone: 'danger', text: err(e) }); } finally { setBusy(false); }
@@ -138,5 +138,5 @@ export function Sponsor({ orgId, products, rate, wallet }: { orgId: string; prod
 
 export function StopAd({ id }: { id: string }) {
   const router = useRouter();
-  return <Button size="sm" variant="outline" onClick={() => { if (window.confirm('Stop this placement? Today stays charged; later days are not.')) void stopAd(rpc(browserSupabase()), id).then(() => router.refresh()); }}>Stop</Button>;
+  return <Button size="sm" variant="outline" onClick={() => { if (window.confirm('Stop this placement? The ad stops showing now. Today's charge is not refunded; later days are not charged.')) void stopAd(rpc(browserSupabase()), id).then(() => router.refresh()); }}>Stop</Button>;
 }
