@@ -14,3 +14,8 @@
 - Migration 0050 (money code): sponsored placements — `engage.ad_campaigns`, `ad_days`, `start_ad`, `stop_ad`, daily
   `bill_ads` (cron), `sponsored`, `count_views`; rate `ad_day`. Brand Panel Wallet & AI card; customer app and Store OS
   catalogue show sponsored products first. Decision 0036.
+
+## 0.3.1 — 2026-11-27
+- Migration 0052 (money code, from the money review of 0050): two starts for one product at once no longer make two paid
+  placements; a placement stopped while the daily job runs is not charged; never more days than bought; no charge for a
+  date before the start or after today; view counting never waits on billing; staff can run `bill_ads()` without a date.

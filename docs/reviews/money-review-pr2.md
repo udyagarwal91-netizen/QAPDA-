@@ -993,3 +993,114 @@ due can be for less than its statement more often.
 - `specs/ledger/SPEC.md`, `specs/ledger/tests/plain-english.md`, `specs/store-os/CHANGELOG.md` (L1), and this report.
 - No migration was needed, so 0050 is not used. No PR was opened. Nothing was approved or merged, and nothing was
   pushed to `claude/keen-tesla-679xam`.
+
+---
+
+## Review of 0050 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0050_sponsored_placements.sql` or `db/tests/checks_0050.sql`. Reviewed at PR head
+`1bd0fe5`, against `engage.spend` and the wallet lock (0035), `engage.rates` / `set_rates` (0029) and
+`ledger.post_entry`. Decisions 0024 and 0036 were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass), `pnpm typecheck` (clean). Before and after the fix.
+- Two-session races on a throwaway local Postgres (all migrations + every check as fixtures). Session A ran inside a
+  transaction held open for 2 s while session B ran. Nothing was run against qapda-qa.
+- `checks_0052.sql` **fails** on 0050 alone ("FAIL: two running placements for one product") and passes with 0052.
+
+### Verdict: **OK after fixes.** B1 and B2 must be fixed before merge. The fix is migration 0052 on branch `review/money-pr2-0050`. S1, S2 and L1 are fixed there too.
+
+### What is right (checked, no change needed)
+
+| Check | Result |
+|---|---|
+| Each day charged at most once | Key `ad:<campaign>:<date>`, plus the `ad_days` primary key. `charge_ad_day` locks the campaign row and then re-checks `ad_days` (a new snapshot, so it sees what the lock holder committed). Job twice on one day: 0 and 0. Two jobs **at the same moment** for one date: the second waited on the row lock, then found the day and charged nothing. Its return count said 1 (cosmetic, note N2). |
+| start_ad and the 00:20 job on the same day | A start held open across the job: the job never saw the uncommitted campaign. The job run again later skipped the day `start_ad` had charged. One day, ₹200. |
+| Short wallet | `spend` raises before it posts. The subtransaction rolls back, the campaign is paused, and nothing is posted. At start: wallet ₹1.00 → refused, wallet still ₹1.00, **0** new ledger entries, **0** new campaigns. (`checks_0050` §4 covers the job.) |
+| Stop | Status `stopped`. The job only bills `active`, so later days are not charged. Today's charge stays (decision 0036 §3). No refund entry is needed. |
+| Rate locked at start | `day_rate_paise` is stored on the campaign. `charge_ad_day` uses it, not the card. |
+| `rates()` merge | Defaults `||` the stored card. An old stored card (no `ad_day`, description ₹9) → `ad_day` 20000, description 900. No stored card → the defaults. The AI and WhatsApp keys are unchanged. `set_rates` accepts `ad_day` (0–9,999,999 paise). |
+| Entries balance | 20 `wallet_usage` entries with `ad:` keys, net 0. Debit wallet = credit `qapda_ads`, through the reviewed `spend`. Ledger paise = `ad_days` paise. |
+| Grants (`pg_proc.proacl`) | `anon`: only `sponsored` and `count_views`. `start_ad`, `stop_ad` and `bill_ads`: `authenticated` (each checks the role inside). `charge_ad_day` and `today`: closed. No default ACLs on `engage`. Tables: `select` only, through RLS. |
+| `count_views` can't charge | It only adds 1 to `impressions` for up to 20 active ids. Nothing reads `impressions` for money. Abuse can only inflate the brand's view counter (decision 0036 §1 already accepts this). See S2 for its locks. |
+| Lock order | Campaign row → wallet advisory lock (`spend`). No function takes the wallet lock and then a campaign row. `stop_ad` takes the row only. AI and WhatsApp spends take the wallet only. No cycle. |
+
+### Findings
+
+#### B1 — must fix (fixed in 0052). Two starts for one product at the same moment make two paid placements
+`0050_sponsored_placements.sql:87-88`. The check "already has a running placement" and the insert are not protected. The
+second session cannot see the first one's uncommitted row.
+- **Reproduced:** the brand owner presses Start twice (double click, or two tabs) on one product, 5 days. Result: **two
+  active campaigns**, ₹400 taken on day 1, and ₹400 on every later day. That is **₹2,000 for a ₹1,000 placement**.
+- **Fix (0052):** `start_ad` takes a per-product advisory lock before the check. A partial unique index
+  `ad_campaigns_one_running (product_id) where status = 'active'` backs it up. After the fix, the same race gives one
+  campaign and ₹200. The second click gets "This product already has a running placement".
+
+#### B2 — must fix (fixed in 0052). `charge_ad_day` does not re-check status or days left after it takes the lock
+`0050:66-74`. `bill_ads` picks the campaigns and counts their days when its loop starts (`0050:114-118`). `charge_ad_day`
+then locks the row but trusts what the loop saw.
+- **Stop during the job (reproduced):** the brand stops a placement just as the 00:20 job reaches it. The job waits for
+  the stop, then charges anyway. Status `stopped`, **₹200 taken for a day that is never shown** (`sponsored()` hides
+  stopped campaigns). This breaks decision 0036 §3.
+- **Two runs for different dates (reproduced):** a 2-day placement with 1 day charged. The job (day 2) and a staff run
+  (day 3) happen together. Both see "1 of 2" and both charge. Result: **3 days charged for 2 bought, ₹200 extra**.
+- **Fix (0052):** under the row lock, `charge_ad_day` returns false (no charge, no pause) if the status is not `active`,
+  or if the days charged are already ≥ the days bought. After the fix: stop during the job → ₹0. The two runs → exactly 2 days.
+
+#### S1 — should fix (fixed in 0052). `bill_ads(<date>)` charges any date: before the start, or in the future
+`0050:109`, `:118`. Staff (or a script) can pass any date.
+- **Reproduced:** `bill_ads(today − 10)` on a placement started today charged **₹200 for 18 Nov**, a day before the
+  placement existed. That day also uses up one of the days bought.
+- A future date charges early. If the brand then stops before that day comes, it has paid for a day that never started
+  (against 0036 §3).
+- **Fix (0052):** only a date from the start day (IST) up to `engage.today()` is charged. `checks_0050` now moves its
+  campaign's start back two days instead of billing future dates.
+
+#### S2 — should fix (fixed in 0052). Public view counting waits behind the billing job and can deadlock with it
+`0050:134-138`. `count_views` (anon, called from every customer page) updates `ad_campaigns` rows. `bill_ads` holds
+every charged campaign row locked until the whole run commits.
+- **Reproduced:** with a campaign row locked, an anonymous `count_views` call **waited 2.5 s**. During the nightly run,
+  every page view of a sponsored product waits too.
+- `count_views` locks rows in index order. The job locks them in its loop order. These can form a cycle. Postgres then
+  cancels one side. If it cancels the job, **the whole night's billing rolls back for every brand**: no day is charged,
+  so no ad is shown that day. No money is wrong, but QAPDA loses a day of revenue and brands lose a day.
+- **Fix (0052):** `count_views` uses `for update skip locked`. A busy campaign's view is simply not counted, and the
+  public never waits. `bill_ads` loops `order by id`, so two runs wait for each other in the same order. After the fix,
+  the same call returned in 0.03 s.
+
+#### L1 — fix (fixed in 0052). Staff cannot run `bill_ads()` without a date
+The default `engage.today()` runs with the caller's rights, and `today()` is closed to `authenticated`. Staff calling
+`bill_ads()` got "permission denied for function today". The cron job runs as `postgres`, so it was not affected.
+- **Fix:** `grant execute on engage.today() to authenticated`. It returns only today's date.
+
+### Notes (no change needed to merge)
+- **N1 (for Param, rule 9) — a product taken down keeps being charged.** If a sponsored product stops being `live`
+  (paused, rejected or delisted) after the start, the job still charges ₹200 a day. The apps cannot show it. The PRD and
+  decision 0036 do not say what happens then. Recommendation: pause the placement that day with nothing charged, the
+  same as a short wallet. Not changed here, because that would be inventing a rule.
+- **N2 (for Param) — a placement stopped today disappears at once, but today's ₹200 stays.** Decision 0036 §3 keeps
+  today's charge. `sponsored()` shows only `active` campaigns, so the stopped ad is not shown for the rest of the paid
+  day. The code comment says "it is already running". Either show it until midnight, or tell the brand on the Stop
+  button ("today's ₹200 is not refunded and the ad stops now").
+- **N3 — day 1 is a full day whenever you start.** A start at 11:55 pm pays ₹200 for 5 minutes. This is decision 0036
+  §2 as written. Worth a line on the start screen.
+- **N4 — `bill_ads` count.** It counts a day another run already charged as "charged". This is only the return value.
+- **N5 — a paused campaign has no resume.** The brand starts a new one, which is allowed because only `active` blocks
+  a start. Nothing is owed for the paused days.
+- **N6 — `ad_days` has no `org_id`** (CLAUDE.md rule 5). Its RLS goes through `ad_campaigns`, and only `select` is
+  granted, so isolation holds. Add the column if a later migration touches the table.
+- **N7 — `ledger.post_entry` returns the existing entry when a key is used again.** It does not raise an error. 0050
+  cannot reuse a key (campaign + date, under the row lock, with the `ad_days` primary key). But a test that moved
+  `ad_days` rows back by hand recorded a "paid" day with no money taken. `checks_0050` no longer does that, and it now
+  counts the ledger entries directly.
+- **N8 —** the job holds each billed brand's wallet lock until the whole run ends. AI and WhatsApp actions for that brand
+  wait a moment at 00:20. This is harmless at today's scale.
+
+### What is on branch `review/money-pr2-0050` (from PR head `1bd0fe5`)
+- `supabase/migrations/0052_sponsored_placements_fixes.sql` (B1, B2, S1, S2, L1). The number 0051 is taken by the 0049
+  review branch.
+- `db/tests/checks_0052.sql` (new). `db/tests/checks_0050.sql` now bills past days instead of future ones, and checks
+  the ledger count.
+- `specs/engage/SPEC.md`, `specs/engage/CHANGELOG.md`, `specs/engage/tests/plain-english.md`, and this report.
+- 0052 itself is money code and needs its own fresh review before merge (rule 8). No PR was opened. Nothing was approved
+  or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

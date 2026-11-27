@@ -17,3 +17,6 @@ Automatic: `db/tests/checks_0029.sql` (run by `pnpm db:test`), `core/engage/enga
 1. Brand owner → Wallet & AI → Sponsored placement: pick a live product, "Both", 3 days → confirm the cost → wallet drops by ₹200.
 2. Customer app /shop: that product is first and says "Sponsored". Store OS → Buy from brands: same.
 3. Stop → status stopped; no more days charged.
+4. Press "Start" twice quickly on the same product → one placement, wallet drops by ₹200 once (0052).
+5. Stop a placement → the next morning it is not charged and the wallet does not drop (0052).
+6. A 3-day placement → after day 3 it shows "ended"; the wallet dropped by exactly ₹600 in all (0052).

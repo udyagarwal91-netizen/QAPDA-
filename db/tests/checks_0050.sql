@@ -22,11 +22,15 @@ end $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 do $$ declare c uuid := current_setting('qapda.ad50')::uuid; begin
+  -- Only days from the start day up to today can be charged (0052), so move this campaign's start two days back
+  -- (today stays charged; the two earlier days are charged by the job).
+  update engage.ad_campaigns set created_at = created_at - interval '2 days' where id = c;
   assert engage.bill_ads(engage.today()) = 0, 'today already charged — not twice';
-  assert engage.bill_ads(engage.today() + 1) >= 1, 'day 2 charged';
-  assert engage.bill_ads(engage.today() + 1) = 0, 'day 2 not twice';
-  perform engage.bill_ads(engage.today() + 2);
-  perform engage.bill_ads(engage.today() + 3);
+  assert engage.bill_ads(engage.today() - 1) >= 1, 'another day charged';
+  assert engage.bill_ads(engage.today() - 1) = 0, 'that day not twice';
+  perform engage.bill_ads(engage.today() - 2);
+  perform engage.bill_ads(engage.today() + 1);
+  assert (select count(*) from ledger.journal_entries where idempotency_key like 'ad:' || c || ':%') = 3, 'exactly 3 days paid in the ledger';
   assert (select status from engage.ad_campaigns where id = c) = 'ended', 'ended after 3 days';
   assert (select count(*) from engage.ad_days where campaign_id = c) = 3, 'exactly 3 days charged';
   raise notice 'ok: each day is charged once; the campaign ends after its days';
