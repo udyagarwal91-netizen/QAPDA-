@@ -49,3 +49,5 @@ Positive balances paid out (second approval above threshold); a negative franchi
   A run never makes a payout larger than the balance or a due larger than the debt; a due the current balance no longer
   shows cannot be paid or recovered from the fee, and a payout cannot be marked paid while the shop spends its balance
   (same per-shop lock as refill-from-balance) (0037).
+  A due is paid or recovered for the smaller of the statement and the shop's current debt; only a due the balance no
+  longer shows at all is refused (staff cancel it) (0038).

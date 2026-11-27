@@ -47,3 +47,9 @@
   `pay_due` / `recover_due` refuse a due the current balance no longer shows (no fee taken for a debt that is gone);
   R2 `mark_paid` and `recover_due` take the per-shop balance lock used by refill-from-balance; N1 `orders.place_refill`
   not executable by PUBLIC. Checks: db/tests/checks_0037.sql. Report: docs/reviews/money-review-pr2.md.
+
+## Fresh review of 0037 — 2026-11-27
+- Migration 0038 (money code, needs its own fresh review): F1 `pay_due` / `recover_due` charge or recover
+  min(due, current debt) instead of refusing a due the debt has merely shrunk (0037 left such a shop unable to pay,
+  unrecoverable and blocked from Refill); a due with no debt left is still refused. `payDue` returns `amount_paise`;
+  Store OS "My money" shows the amount actually charged. Checks: db/tests/checks_0038.sql.

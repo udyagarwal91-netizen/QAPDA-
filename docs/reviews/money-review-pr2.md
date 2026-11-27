@@ -353,3 +353,80 @@ S3 books the fee as QAPDA's cost. That is how it already worked (QAPDA was beari
 - No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
 
 Still open for Param: S1, S2, A1, A4. S3 is answered by decision 0027, which Param confirmed on 27 Nov 2026. Before live money: S6, S7.
+
+---
+
+## Fresh review of 0037 (27 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer did not write 0037. Reviewed `supabase/migrations/0037_settlement_balance_rechecks.sql` and `db/tests/checks_0037.sql`
+at `b693ba2` on `review/money-pr2-fixes`, against the earlier versions in 0022, 0034 and 0035.
+
+**How it was checked**
+- `pnpm test`: 135 passed. `pnpm typecheck`: clean. `pnpm db:test`: all checks pass, before and after the fix below.
+- Races reproduced with two `psql` sessions against a throwaway local Postgres (all migrations + fixtures). Nothing was run against qapda-qa.
+
+### Verdict: **OK after fixes.** 0037 closes R1, R2 and N1, but its R1 refusal is too strict and creates a new problem (F1). The fix is migration **0038** on branch `review/money-0037-fixes`. 0038 is money code too, so it needs its own short fresh review before merge.
+
+### What 0037 gets right (checked, no change needed)
+
+| Finding | Closed? | Evidence |
+|---|---|---|
+| R1 run makes a payout from a stale due | Yes | ₹5 due, then ₹8 of sales (QAPDA owes ₹3): run 2 makes a **₹3** payout, not ₹8. Recovering the ₹5 due is refused, and the fee is untouched (checks_0037). |
+| R1 run makes a due from a stale payout | Yes | ₹3 payout, then the balance falls to −₹10: run 3 makes a **₹10** due, not ₹13. The ₹3 payout is refused at "Mark paid". |
+| R1 the review's own example | Yes | ₹3,000 due, ₹5,000 of sales: the payout is capped at ₹2,000, and the ₹3,000 due can no longer be recovered from the fee. |
+| R2 payout vs refill from the balance | Yes | Balance ₹1,124, open ₹1,124 payout. Session A placed a ₹780 refill from the balance and held it for 4 s. Session B's "Mark paid" **waited 2.5 s**, then was refused. Balance ₹344, payout still open. |
+| R2 reverse order | Yes | A marked the ₹1,124 payout paid and held it; B's ₹780 refill waited, then was refused ("balance is ₹0.00"). |
+| Lock key | Same | `'shop-balance:' \|\| uuid` in `mark_paid` / `recover_due` and in `orders.place_refill` / `place_refill_like` (0035): the same text, so the same lock. |
+| Deadlock | None | `mark_paid` and `recover_due` lock the statement row (`for update`), then the shop lock. Only `place_refill` and `place_refill_like` take the shop lock, and they never lock statement rows (`refill_blocked` only reads). Two statements of one shop each lock their own row, then queue on the shop lock: no cycle. `run_week` takes only its own lock. |
+| Payout vs weekly run at the same moment | Safe | The run can count a payout as still open while it is being paid, and so issue a second payout. That payout is then refused at "Mark paid", because the balance is re-checked under the lock. The same holds for dues. |
+| Brands and riders | No change | The same lock is taken on the brand's or rider's own organisation. Nothing else takes it, so it is harmless. Dues are for shops only, as before. |
+| Every entry balances; no new entries | Yes | 0037 adds no posting kinds. The `payout` and `due_recovered_from_fee` lines and their keys are the same as in 0022 and 0034. |
+| N1 | Yes | `orders.place_refill` can be run by `authenticated` and `service_role` only. The other grants on `run_week`, `mark_paid`, `pay_due`, `recover_due`, `void_statement` and `due_paid` are unchanged (checked in `pg_proc.proacl`). |
+| Spec and changelog (rule 2) | Yes | `specs/ledger/SPEC.md:48-51` and `CHANGELOG.md:45-49`. |
+
+### Findings
+
+#### F1: must fix. Once a due has shrunk, the shop cannot pay it, staff cannot recover it, and Refill stays blocked.
+`0037_settlement_balance_rechecks.sql:59` (`pay_due`) and `:79` (`recover_due`).
+
+**What is wrong**
+- 0037 refuses a due as soon as the shop owes less than the due, not only when it owes nothing.
+- Online sales and UPI/card sales credit the shop's balance all the time. So a due usually shrinks within its 3 days.
+
+**Reproduced**
+1. Shop F owes ₹3,000, and the weekly run makes a ₹3,000 due.
+2. One ₹100 online sale comes in, so F now owes ₹2,900. Then the due date passes.
+3. Refill is **blocked** (`refill_blocked = true`).
+4. The shop presses "Pay" and is refused ("QAPDA will send a new statement"). Nothing sends one.
+5. Staff press "Recover from fee" and are refused.
+6. Staff must notice, cancel the due and run the settlement again. The new ₹2,900 due then gets a **fresh 3 days**, and Refill opens again.
+
+**What this costs**
+- An active shop is stuck with Refill blocked until staff step in.
+- After every cancel, the shop gets another 3 days, so a shop with steady online sales is never recovered from.
+- Also: before its due date, an open due has no "Cancel statement" button in Admin. It appears only next to "Recover from fee" (`apps/admin/app/settlements/page.tsx:57`).
+
+**Fix (0038)**
+- `pay_due` and `recover_due` now charge **the smaller of the due and what the shop owes now**.
+- Only a due the shop no longer owes anything on is refused; staff cancel that one.
+- The R1 protection is kept: no more than the current debt is ever taken from the fee or charged.
+- Example: on the ₹3,000 due above, recovery takes ₹2,900. The fee goes down by ₹2,900, the balance is back to ₹0, and Refill opens.
+- With two open dues (₹30 and ₹20) and ₹25 owed: the first recovery takes ₹25, and the second is refused. The fee never goes past the debt.
+- The shop paying: on a ₹30 due where it now owes ₹20, the payment is **₹20**, and capturing it brings the balance to ₹0 ("Paid by the shop").
+- Store OS "My money" now shows the amount actually charged (`payDue` returns `amount_paise`).
+- No new business rule: under PRD 20.4 the due is what the balance owes. A status of `recovered` now means everything still owed on the due was recovered; `recovered_paise` shows how much.
+- `db/tests/checks_0038.sql` fails on 0037 and passes with 0038.
+
+#### Notes (no change needed to merge)
+1. **A due recovered while the shop's UPI payment is still open.** If the shop started paying and the money arrives after staff recovered the due, `due_paid` still posts it (0022, not new). The shop has then paid twice, from the fee and in cash. It is not lost: the next run pays the surplus back. But the fee stays short until the shop tops it up (S1). Param may prefer a gateway refund here. With the live gateway, note 3 of the re-review applies.
+2. **`part_recovered` dues** are skipped by the next run's netting, so the run makes a new due for the rest. That due is recovered from what is left of the fee, and Refill stays blocked while the balance is negative. This works as intended; 0037 and 0038 do not change it.
+3. **`pay_due` does not take the shop lock.** It posts nothing. The capture posts what was actually paid, so a sale in between can only make the shop overpay slightly, and the next payout returns it.
+
+### For Param (rule 9): nothing new to decide
+0038 follows the PRD rule that a due is the negative balance. Optional: say whether a payment that arrives after a fee recovery should be refunded at once (note 1) instead of returned in the next weekly payout.
+
+### What is on branch `review/money-0037-fixes`
+- `supabase/migrations/0038_due_capped_at_debt.sql` and `db/tests/checks_0038.sql`: F1. This is money code: it needs its own fresh review.
+- `core/ledger/src/client.ts` (`payDue` type) and `apps/store-os/app/money.tsx` (shows the amount charged).
+- `specs/ledger/SPEC.md`, `specs/ledger/CHANGELOG.md`, `specs/store-os/CHANGELOG.md`; this report.
+- No PR was opened. Nothing was pushed to `claude/keen-tesla-679xam` or `review/money-pr2-fixes`.

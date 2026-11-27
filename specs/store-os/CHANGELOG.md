@@ -57,3 +57,6 @@
 
 ## Offline billing — 2026-11-27
 - Sell works without internet (cash, saved price pack, auto-send); the web app opens offline; Today's sales lists offline bills. Migration 0033, decision 0026.
+
+## Due payment amount — 2026-11-27
+- My money: paying a due charges what the shop owes now (if a sale since the statement cut the debt, less than the statement); the payment card shows that amount. Migration 0038.

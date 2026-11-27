@@ -15,7 +15,7 @@ export const runWeek = (c: RpcClient) => call<string>(c, 'run_week', {});
 export const markPaid = (c: RpcClient, statementId: string, ref: string) => call<void>(c, 'mark_paid', { statement: statementId, ref });
 export const recoverDue = (c: RpcClient, statementId: string) => call<Paise>(c, 'recover_due', { statement: statementId });
 export const payDue = (c: RpcClient, statementId: string, method: 'upi' | 'card') =>
-  call<{ id: string; test_mode: boolean; gateway_order_id: string }>(c, 'pay_due', { statement: statementId, pay_method: method });
+  call<{ id: string; amount_paise: number; test_mode: boolean; gateway_order_id: string }>(c, 'pay_due', { statement: statementId, pay_method: method });
 export const voidStatement = (c: RpcClient, statementId: string, reason: string) => call<void>(c, 'void_statement', { statement: statementId, reason });
 export const myBalance = (c: RpcClient, orgId: string) => call<MyBalance>(c, 'my_balance', { org: orgId });
 export const STATEMENT_STATUS: Record<Statement['status'], string> = {
