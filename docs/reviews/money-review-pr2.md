@@ -287,6 +287,7 @@ S3 books the fee as QAPDA's cost. That is how it already worked (QAPDA was beari
 **It answers S3** (who bears the gateway fee) and goes further: the fee on online and POS sales also moves from the shop to QAPDA.
 - It also changes a key business rule in CLAUDE.md and the PRD.
 - Decision 0027 quotes Param from the build session. I cannot see that session, so **Param should confirm the wording of decision 0027 before merge** (CLAUDE.md: "do not change without Param").
+- **Confirmed by Param on 27 Nov 2026 in the review session: "Yes, I confirm decision 0027 — QAPDA pays the fee."**
 
 **Business effect to know**
 - The fee is about 2% of every online and UPI/card payment, delivery fee included.
@@ -351,4 +352,4 @@ S3 books the fee as QAPDA's cost. That is how it already worked (QAPDA was beari
 - `specs/ledger/SPEC.md`, `specs/ledger/CHANGELOG.md`, and `specs/b2c/SPEC.md:38` (the A1 wording).
 - No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
 
-Still open for Param: S1, S2, A1, A4. S3 is answered by decision 0027; Param should confirm it. Before live money: S6, S7.
+Still open for Param: S1, S2, A1, A4. S3 is answered by decision 0027, which Param confirmed on 27 Nov 2026. Before live money: S6, S7.
