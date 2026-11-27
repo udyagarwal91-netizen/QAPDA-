@@ -1,17 +1,17 @@
--- Checks for migration 0038 (review of 0037, finding F1): a stale open statement in the other direction does not make
+-- Checks for migration 0039 (review of 0037, finding F1): a stale open statement in the other direction does not make
 -- every later weekly run issue another statement for the same money. Shop F; cutoff far ahead (see checks_0037).
 set role authenticated;
 select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', false);
 do $$ declare s uuid; begin
   for s in select id from settle.statements where org_id = '10000000-0000-0000-0000-00000000000f' and status = 'open' loop
-    perform settle.void_statement(s, 'checks_0038 start');
+    perform settle.void_statement(s, 'checks_0039 start');
   end loop;
 end $$;
 reset role;
 create or replace function pg_temp.move_f(paise bigint) returns void language plpgsql as $$
 begin
-  perform ledger.post_entry('reversal', 'test-0038:' || gen_random_uuid(), now(), null, 'test', jsonb_build_array(
+  perform ledger.post_entry('reversal', 'test-0039:' || gen_random_uuid(), now(), null, 'test', jsonb_build_array(
     jsonb_build_object('org_id', '10000000-0000-0000-0000-00000000000f', 'account', 'franchisee_payable', 'side', case when paise > 0 then 'credit' else 'debit' end, 'paise', abs(paise)),
     jsonb_build_object('org_id', null, 'account', 'escrow_cash', 'side', case when paise > 0 then 'debit' else 'credit' end, 'paise', abs(paise))));
 end $$;
@@ -44,7 +44,7 @@ do $$ declare f constant uuid := '10000000-0000-0000-0000-00000000000f'; r uuid;
     'new due is ₹40 owed − ₹30 already on an open due (the stale payout does not inflate it)';
   r := settle.run_week(now() + interval '10 years');
   assert not exists (select 1 from settle.statements where run_id = r and org_id = f), 'FAIL: a second run issued another due';
-  perform settle.void_statement(s.id, 'checks_0038 end') from settle.statements s where s.org_id = f and s.status = 'open';
+  perform settle.void_statement(s.id, 'checks_0039 end') from settle.statements s where s.org_id = f and s.status = 'open';
   raise notice 'ok: a stale payout does not breed a new due every week';
 end $$;
 reset role;

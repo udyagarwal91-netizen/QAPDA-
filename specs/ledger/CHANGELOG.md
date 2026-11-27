@@ -49,7 +49,7 @@
   not executable by PUBLIC. Checks: db/tests/checks_0037.sql. Report: docs/reviews/money-review-pr2.md.
 
 ## Review of 0037 — 2026-11-27
-- Migration 0038 (money code, needs its own fresh review; posts no money): a weekly run counts only open statements in
+- Migration 0039 (money code, needs its own fresh review; posts no money): a weekly run counts only open statements in
   the same direction as the balance (a payout covers a payout, a due covers a due), so a stale open statement no longer
-  makes every later run issue another statement for the same money. Checks: db/tests/checks_0038.sql.
+  makes every later run issue another statement for the same money. Checks: db/tests/checks_0039.sql.
   Report: docs/reviews/money-review-pr2.md ("Review of 0037").

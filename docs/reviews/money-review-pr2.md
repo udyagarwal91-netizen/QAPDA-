@@ -361,11 +361,11 @@ The reviewer wrote neither 0037 nor its checks. Reviewed at PR head `cccaaaa`: `
 and `db/tests/checks_0037.sql`, against 0022, 0034, 0035 and 0036.
 
 **How it was checked**
-- `pnpm test`: 135 passed. `pnpm typecheck`: clean (after `pnpm install` re-linked `@qapda/engage`). `pnpm db:test`: all checks pass, with 0037 and with 0038 below.
+- `pnpm test`: 135 passed. `pnpm typecheck`: clean (after `pnpm install` re-linked `@qapda/engage`). `pnpm db:test`: all checks pass, with 0037 and with 0039 below.
 - Two throwaway local Postgres databases with all fixtures: one stopped at 0036 ("before"), one with 0037 ("after").
   R1 was replayed step by step in one session, and R2 with two `psql` sessions at the same moment. Nothing was run against qapda-qa.
 
-### Verdict: **OK after fixes.** F1 must be fixed before merge (migration 0038 on branch `review/money-pr2-0037`). F2 must be in place before the first real payout.
+### Verdict: **OK after fixes.** F1 must be fixed before merge (migration 0039 on branch `review/money-pr2-0037`). F2 must be in place before the first real payout.
 
 ### R1 and R2 are closed in the database
 
@@ -388,7 +388,7 @@ and `db/tests/checks_0037.sql`, against 0022, 0034, 0035 and 0036.
 
 ### Findings
 
-#### F1: must fix (fixed in 0038). A stale open due makes every weekly run issue another payout for the same money
+#### F1: must fix (fixed in 0039). A stale open due makes every weekly run issue another payout for the same money
 `0037_settlement_balance_rechecks.sql:22-29` (`run_week`).
 
 **What is wrong**
@@ -403,12 +403,12 @@ and `db/tests/checks_0037.sql`, against 0022, 0034, 0035 and 0036.
 
 The same happens in the other direction: a stale open payout inflates the next due. 0037's cap keeps this within the debt, but it still repeats every week.
 
-**Fix (0038):** a run counts only open statements in the same direction as the balance.
+**Fix (0039):** a run counts only open statements in the same direction as the balance.
 - If QAPDA owes the shop: new payout = balance − open payouts.
 - If the shop owes: new due = debt − open dues.
 - A statement in the other direction is stale by definition (0037 refuses it), so it is left for staff to void.
 
-`checks_0038.sql` fails on the PR head ("a second run issued another payout for the same ₹20") and passes with 0038. checks_0037, R1 and R2 were re-run with 0038 and are still closed.
+`checks_0039.sql` fails on the PR head ("a second run issued another payout for the same ₹20") and passes with 0039. checks_0037, R1 and R2 were re-run with 0039 and are still closed.
 
 #### F2: should fix before the first real payout. R2 is closed in the books, but not in the real payout process
 `0037:49-52` (`mark_paid`).
@@ -437,14 +437,14 @@ Not done on this branch: it needs a new statement status and an Admin screen cha
 
 #### Notes (no change needed to merge)
 1. **`run_week` reads all balances once, at the start.** A payout marked paid, or a refill made, while a run is in progress can leave a payout statement that the balance no longer covers. `mark_paid` refuses it, so the books stay right; the F2 caveat applies. This is rare (a run takes a second).
-2. **A due larger than the current debt is refused, not reduced.** Staff void it and run again. With 0038 the run does not reissue while the old due is still open, so the order is: void, then run. Admin could label such dues "stale".
+2. **A due larger than the current debt is refused, not reduced.** Staff void it and run again. With 0039 the run does not reissue while the old due is still open, so the order is: void, then run. Admin could label such dues "stale".
 3. **`pay_due` checks only when the shop starts paying.** If the balance moves before the gateway confirms, the shop can pay more than it owes. The extra comes back on the next payout. The only cost is the gateway fee, which QAPDA bears (decision 0027).
 4. **Pre-existing (0022), not from 0037: a possible deadlock.** `pay_due` (statement → old payment) can deadlock with a late capture of that old payment (payment → statement). Postgres aborts one of them and the gateway webhook retries; no money is posted wrongly.
 5. `mark_paid` also takes `shop-balance:<org>` for brand and rider payouts. This is harmless.
 
 ### What is on branch `review/money-pr2-0037`
-- `supabase/migrations/0038_settlement_stale_statement_cover.sql`: F1. It posts no money, but it is settlement code and needs its own fresh review.
-- `db/tests/checks_0038.sql`: fails on the PR head and passes with 0038.
+- `supabase/migrations/0039_settlement_stale_statement_cover.sql`: F1. (First numbered 0038; renumbered because the build session took 0038 in `3038bc3`. It does not touch any function that 0038 changes.) It posts no money, but it is settlement code and needs its own fresh review.
+- `db/tests/checks_0039.sql`: fails on the PR head and passes with 0039.
 - `specs/ledger/SPEC.md` and `specs/ledger/CHANGELOG.md`.
 - No PR was opened, and nothing was pushed to `claude/keen-tesla-679xam`.
 

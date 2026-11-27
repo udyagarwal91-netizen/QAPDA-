@@ -1,4 +1,4 @@
--- 0038 Fix from the review of 0037 (docs/reviews/money-review-pr2.md, "Review of 0037", finding F1). Additive.
+-- 0039 Fix from the review of 0037 (docs/reviews/money-review-pr2.md, "Review of 0037", finding F1). Additive.
 -- MONEY CODE: needs its own fresh review before merge (CLAUDE.md rule 8). No new business rule. Posts no money.
 --
 -- F1: 0037's run_week netted open payouts against open dues. A stale open due (the shop's balance has since turned
