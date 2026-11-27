@@ -64,7 +64,7 @@ export default function Home() {
             ? <>
                 {s.posOn ? <Button title="Sell (POS)" onPress={() => router.push('/sell')} /> : null}
                 {s.b2cOn ? <Button title="Online orders" variant="outline" onPress={() => router.push('/online')} /> : null}
-                {s.refillOn ? <Button title="Refill — buy more" variant="outline" onPress={() => router.push('/catalogue')} /> : null}
+                {s.refillOn ? <Button title="Refill or upgrade order — buy more" variant="outline" onPress={() => router.push('/catalogue')} /> : null}
                 {s.posOn ? <Button title="Today's sales" variant="outline" onPress={() => router.push('/sales')} /> : null}
                 {s.stockOn ? <Button title="Stock" variant="outline" onPress={() => router.push('/stock')} /> : null}
                 {s.returnsOn ? <Button title="Send goods back (replace / refund)" variant="outline" onPress={() => router.push('/returns')} /> : null}

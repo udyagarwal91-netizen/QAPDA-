@@ -7,7 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, View } from 'react-native';
 import { formatINR } from '@qapda/ledger';
-import { cartTotal, cancelMyOrder, firstOrderCheck, placeFirstOrder, placeRefill, placeReplace, refillCheck, refillPay, refillPrices, refillRoom, replaceCredit,
+import { cartTotal, cancelMyOrder, firstOrderCheck, placeFirstOrder, placeRefill, placeReplace, placeUpgrade, refillCheck, refillPay, refillPrices, refillRoom, replaceCredit, upgradeCheck,
   type RefillMethod, type RefillPrice, type RefillResult, type RefillRoom } from '@qapda/orders';
 import { testPaymentDecision } from '@qapda/pos';
 import { clearCart, readCart, writeCart, type StoredLine } from '../src/cart';
@@ -45,7 +45,8 @@ export default function Cart() {
   const total = cartTotal(lines);
   const limit = s?.fee?.limit_paise ?? 0;
   const first = firstOrderCheck(total, limit);
-  const rc = room ? refillCheck(total, room.free_paise) : { ok: false, message: 'Loading your free limit…' };
+  const due = room?.upgrade_due_paise ?? 0;
+  const rc = !room ? { ok: false, message: 'Loading your free limit…' } : due > 0 ? upgradeCheck(total, due, room.free_paise) : refillCheck(total, room.free_paise);
   const pay = refill ? refillPay(lines, prices) : null;
   const check = refill ? rc : first;
   const brands = [...new Set(lines.map((l) => l.unit.brand_name))];
@@ -68,6 +69,12 @@ export default function Cart() {
       await clearCart();
       if (r.status === 'placed') router.replace('/orders?placed=1'); else setWaiting(r);
     } catch (e) { fail(e); } finally { setBusy(false); }
+  }
+  async function upgrade() {
+    if (!s?.shop) return;
+    setBusy(true); setErr(null);
+    try { await placeUpgrade(rpc(), s.shop.org_id, cartLines()); await clearCart(); router.replace('/orders?placed=1'); }
+    catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function replace() {
     if (!s?.shop) return;
@@ -107,7 +114,8 @@ export default function Cart() {
   return (
     <Screen>
       <Brand subtitle="Your cart" />
-      <Card title={refill ? 'Refill' : 'Your first order'} tone="accent">
+      <Card title={due > 0 ? 'Your upgrade order' : refill ? 'Refill' : 'Your first order'} tone="accent">
+        {due > 0 ? <Notice tone="warning">Upgrade order due: {formatINR(due)} at MRP (2 × your top-up). Refill, replace and refund are paused until you place it. No payment — goods against your fee.</Notice> : null}
         <P size={26} bold>{formatINR(total)} <P muted size={16}>at MRP</P></P>
         <View style={{ height: 12, borderRadius: 6, backgroundColor: t.border, overflow: 'hidden' }} accessibilityRole="progressbar" accessibilityValue={{ now: pct, min: 0, max: 100 }}>
           <View style={{ width: `${pct}%`, height: '100%', backgroundColor: check.ok ? t.success : t.primary }} />
@@ -141,7 +149,7 @@ export default function Cart() {
         </Card>
       ))}
       {err && <Notice tone="danger">{err}</Notice>}
-      {refill ? (
+      {refill && due > 0 ? <Button title="Place upgrade order" busy={busy} disabled={!check.ok || !lines.length} onPress={() => void upgrade()} /> : refill ? (
         <>
           <Button title={pay != null ? `Pay ${formatINR(pay)} by UPI` : 'Pay by UPI'} busy={busy} disabled={!check.ok || !lines.length} onPress={() => void order('upi')} />
           <Button title="Pay by card" variant="outline" disabled={busy || !check.ok || !lines.length} onPress={() => void order('card')} />

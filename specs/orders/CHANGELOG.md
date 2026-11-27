@@ -31,3 +31,8 @@
 
 ## 0.8.0 — 2026-11-27
 - Migration 0024: `orders.decide_discrepancy` (QAPDA). core/orders: `decideDiscrepancy`, `OUTCOME_LABEL`. Decision 0019.
+
+## 0.9.0 — 2026-11-27
+- Migration 0026: tier upgrade — `orders.upgrade_due`, `orders.place_upgrade` (95%–105% of 2 × top-up, no money);
+  refill / replace / refund paused while due; `refill_room` shows what is due. core/orders: `placeUpgrade`, `upgradeCheck`.
+  Decision 0021.

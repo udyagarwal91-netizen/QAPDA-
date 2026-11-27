@@ -154,7 +154,7 @@ export const PROBLEM_LABEL: Record<string, string> = {
 };
 
 // Refill (migration 0020): any product, total at MRP within the free limit; pay by gateway or balance.
-export interface RefillRoom { limit_paise: Paise; stock_paise: Paise; on_the_way_paise: Paise; free_paise: Paise; balance_paise: Paise; first_done: boolean }
+export interface RefillRoom { limit_paise: Paise; stock_paise: Paise; on_the_way_paise: Paise; free_paise: Paise; balance_paise: Paise; first_done: boolean; upgrade_due_paise?: Paise }
 export interface RefillPrice { mrp_paise: Paise; brand_rate_paise: Paise; margin_bps: number; margin_scope: string; refill_price_paise: Paise }
 export type RefillMethod = 'upi' | 'card' | 'balance';
 export interface RefillResult { order: string; status: 'placed' | 'awaiting_payment'; pay_paise: Paise; total_mrp_paise: Paise;
@@ -211,3 +211,16 @@ export const OUTCOME_LABEL: Record<ProblemOutcome, string> = {
 };
 export const decideDiscrepancy = (c: RpcClient, id: string, outcome: ProblemOutcome, reason: string) =>
   call<void>(c, 'orders', 'decide_discrepancy', { d: id, decision: outcome, reason_text: reason });
+
+// Tier upgrade (migration 0026): the compulsory upgrade order of 2 × the top-up, 95%–105%, no payment.
+export const placeUpgrade = (c: RpcClient, shopId: string, lines: CartLine[]) =>
+  call<string>(c, 'orders', 'place_upgrade', { franchisee: shopId, lines: lines.map((l) => ({ unit_id: l.unit.id, boxes: l.boxes, contents: l.contents })) });
+/** The upgrade order must be 95%–105% of what is due (same band as the first order) and fit in the free limit. */
+export function upgradeCheck(total: Paise, due: Paise, free: Paise): { ok: boolean; message: string } {
+  const r = (p: number) => `₹${Math.ceil(p / 100).toLocaleString('en-IN')}`;
+  const min = Math.ceil((due * 95) / 100), max = Math.floor((due * 105) / 100);
+  if (total < min) return { ok: false, message: `Add goods worth ${r(min - total)} more at MRP (upgrade order: 95%–105% of ${r(due)})` };
+  if (total > max) return { ok: false, message: `Remove goods worth ${r(total - max)} at MRP (upgrade order: at most 105% of ${r(due)})` };
+  if (total > free) return { ok: false, message: `Only ${r(free)} free in your limit` };
+  return { ok: true, message: 'Ready to place your upgrade order' };
+}

@@ -41,3 +41,7 @@
 ## 0.10.0 — 2026-11-27
 - Online orders: shop location (GPS / test), online on/off, own delivery boy on/off; accept, pick by scan, own boy with
   the customer's code or call a QAPDA rider; cancel with refund. Decision 0018.
+
+## 0.11.0 — 2026-11-27
+- Upgrade order: after a tier top-up is confirmed, the cart becomes "Your upgrade order" (2 × top-up at MRP, no payment);
+  refill / replace / refund paused until it is placed.

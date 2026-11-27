@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { boxProblem, lockedContents, boxMrp, maxBoxes, firstOrderCheck, boxSummary, refillPay, refillCheck, type CartSku, type CartUnit } from './src';
+import { boxProblem, lockedContents, boxMrp, maxBoxes, firstOrderCheck, boxSummary, refillPay, refillCheck, upgradeCheck, type CartSku, type CartUnit } from './src';
 
 // Same example as db/tests/checks_0014.sql (CLN-BXT, MRP ₹300).
 const skus: CartSku[] = [['ws', 'White', 'S'], ['wm', 'White', 'M'], ['wl', 'White', 'L'], ['bs', 'Black', 'S'], ['bm', 'Black', 'M']]
@@ -75,5 +75,14 @@ describe('refill', () => {
     expect(refillCheck(240000, 300000).ok).toBe(true);
     expect(refillCheck(240000, 200000).message).toBe('Remove goods worth ₹400 at MRP — you have ₹2,000 free in your limit');
     expect(refillCheck(0, 1).ok).toBe(false);
+  });
+});
+
+describe('upgradeCheck (PRD 18.3)', () => {
+  it('95%–105% of 2 × top-up, within the free limit', () => {
+    expect(upgradeCheck(2040000, 2000000, 3590000).ok).toBe(true);
+    expect(upgradeCheck(1200000, 2000000, 3590000).message).toBe('Add goods worth ₹7,000 more at MRP (upgrade order: 95%–105% of ₹20,000)');
+    expect(upgradeCheck(2160000, 2000000, 3590000).ok).toBe(false);
+    expect(upgradeCheck(2040000, 2000000, 1000000).message).toBe('Only ₹10,000 free in your limit');
   });
 });
