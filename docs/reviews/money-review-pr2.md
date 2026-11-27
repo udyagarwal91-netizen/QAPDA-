@@ -230,3 +230,18 @@ This commit landed on the PR branch during the review. It posts no new ledger en
 - Param to say how the floor is measured online (for example, MRP − cut − gateway fee − refill price).
 
 **Numbering:** the proposed fix on this branch is now migration **0033** (with checks in `checks_0033.sql`), rebased onto `2eafece`. All checks pass.
+
+---
+
+## Param's answers (27 Nov 2026) and what they mean for the code
+
+| # | Param said | What has to change (build session) |
+|---|---|---|
+| S1 | The fee is not used up until the shop's return period has passed; it sits in the bank. Returned goods go back to the brand. | The fee is **reserved** for the brand cost of every fee-funded piece still inside its 30 days. An exit refund and a due recovery may take only the unreserved part. Anything a recovery cannot cover stays a due, and Refill stays blocked. `franchisee_fee_held` must never go below zero. |
+| S2 | Refill pieces can also be replaced or returned within 30 days. | A refill piece sent back must undo **refill money**, not fee money. Replace: the replacement piece keeps the refill funding (stock clearing, not the fee). Exit: the refund comes from the refill payment, not from the fee. **Amount still to confirm — see below.** |
+| S3 | QAPDA pays the gateway fee. | On refills, due payments and wallet top-ups, the shop or brand is credited the full amount, and the fee is booked as QAPDA's cost (`debit gateway_fees`, `debit escrow_cash` net). Online sales and POS UPI/card sales keep the PRD rule (the retailer bears the fee) unless Param says otherwise. |
+| A1 / A4 | The referral share is removed from the business model entirely. | Remove the `referral_share` posting from `b2c.settle_due`, the reroute rule that nulls `home_shop_id` for it, `referralShare` in `core/ledger/src/postings.ts`, and the referral setting. Update PRD 19.6, 17.4 and 20.1, CLAUDE.md, the specs and decisions 0023 and 0025. Territory routing (the home shop gets the order first) stays. |
+
+**Still open (one question):** when a refill piece is returned on exit, does the shop get back what it paid for the refill (for example ₹600 on an MRP ₹1,000 piece, with QAPDA's ₹200 share reversed), or half the MRP (₹500)? The reviewer recommends the refill price paid, so that the books close cleanly.
+
+Also unanswered: whether "QAPDA pays the gateway fee" should cover online and POS sales too. Until Param decides, the PRD rule stays.
