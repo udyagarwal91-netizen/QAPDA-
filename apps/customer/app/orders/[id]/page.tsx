@@ -1,7 +1,7 @@
 'use client';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { addReturnPhotos, cancelOrder, requestReturn, returnPhotoPath, RETURN_STATUS, STATUS_LABEL, type CustomerOrder, type CustomerReturn } from '@qapda/b2c';
+import { addReturnPhotos, cancelOrder, rateOrder, requestReturn, returnPhotoPath, RETURN_STATUS, STATUS_LABEL, type CustomerOrder, type CustomerReturn } from '@qapda/b2c';
 import { formatINR } from '@qapda/ledger';
 import { rupeesInWords } from '@qapda/pos';
 import { rpc } from '@qapda/auth-ui';
@@ -20,10 +20,15 @@ export default function Order() {
   const [pick, setPick] = useState<string[]>([]);
   const [reason, setReason] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [fb, setFb] = useState<{ rating: number; comment: string | null } | null | undefined>(undefined);
+  const [stars, setStars] = useState(0);
+  const [note, setNote] = useState('');
+  const [bad, setBad] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const load = useCallback(() => {
     void browserSupabase().schema('b2c').from('orders').select('*, order_lines(*)').eq('id', id).maybeSingle().then(({ data }) => setO((data as CustomerOrder | null) ?? null));
     void browserSupabase().schema('b2c').from('returns').select('*').eq('order_id', id).order('created_at').then(({ data }) => setRets((data ?? []) as CustomerReturn[]));
+    void browserSupabase().schema('b2c').from('feedback').select('rating, comment').eq('order_id', id).maybeSingle().then(({ data }) => setFb((data as { rating: number; comment: string | null } | null) ?? null));
   }, [id]);
   useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
   if (o === undefined) return <Frame><p className="text-sm text-muted-foreground">Loading…</p></Frame>;
@@ -88,6 +93,22 @@ export default function Order() {
         )}
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       </CardContent></Card>
+      {['delivered', 'completed', 'returned'].includes(o.status) && fb !== undefined && (
+        <Card><CardContent className="flex flex-col gap-2 pt-6 text-sm">
+          {fb ? <p>You rated this order {'★'.repeat(fb.rating)}{'☆'.repeat(5 - fb.rating)}{fb.comment ? ` — “${fb.comment}”` : ''}. Thank you.</p> : (<>
+            <p className="font-semibold">How was your order?</p>
+            <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+              {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? 's' : ''}`}
+                className={`text-2xl ${n <= stars ? 'text-primary' : 'text-muted-foreground'}`} onClick={() => setStars(n)}>★</button>)}
+            </div>
+            {o.order_lines.map((l) => <label key={l.id} className="flex items-center gap-2"><input type="checkbox" checked={bad.includes(l.id)}
+              onChange={() => setBad((b) => (b.includes(l.id) ? b.filter((x) => x !== l.id) : [...b, l.id]))} /> Problem with {l.label}</label>)}
+            <Input aria-label="Comment" placeholder={bad.length ? 'What was wrong?' : 'Anything to add? (optional)'} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Button disabled={!stars || (bad.length > 0 && note.trim().length < 5)} onClick={() => void rateOrder(rpc(browserSupabase()), o.id, stars, note, bad)
+              .then(() => setFb({ rating: stars, comment: note.trim() || null })).catch((e: Error) => setMsg({ tone: 'danger', text: e.message }))}>Send rating</Button>
+          </>)}
+        </CardContent></Card>
+      )}
       {o.invoice_no && o.seller && (
         <Card><CardContent className="flex flex-col gap-1 pt-6 text-sm">
           <p className="font-semibold">{o.seller.trade_name}</p>

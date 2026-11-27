@@ -46,3 +46,9 @@ export const saveOwnItem = (c: RpcClient, shopId: string, itemId: string | null,
 export const adjustOwnStock = (c: RpcClient, shopId: string, itemId: string, change: number, reason?: string) =>
   call<number>(c, 'adjust_own_stock', { shop: shopId, item: itemId, change, reason: reason ?? null });
 export const OWN_PRODUCTS_SWITCH = 'pos.own_products';
+
+// QAPDA's suggested online price and the quality watch (PRD 19.4, 17.3; decision 0030).
+export const suggestOnlinePrice = (c: RpcClient, itemId: string, paise: number, note: string) => call<void>(c, 'suggest_online_price', { item: itemId, paise, note });
+/** The shop decides: accept (its price becomes QAPDA's suggestion) or keep its own. Returns the price now. */
+export const answerPriceSuggestion = (c: RpcClient, itemId: string, accept: boolean) => call<number>(c, 'answer_price_suggestion', { item: itemId, accept });
+export const pauseOwnOnline = (c: RpcClient, itemId: string, pause: boolean, reason: string) => call<void>(c, 'pause_own_online', { item: itemId, pause, reason_text: reason });

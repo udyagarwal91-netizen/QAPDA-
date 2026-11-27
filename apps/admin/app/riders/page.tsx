@@ -1,10 +1,10 @@
 import { formatINR } from '@qapda/ledger';
-import { B2C_SWITCH, type Acceptance } from '@qapda/b2c';
+import { B2C_SWITCH, type Acceptance, type OwnQuality } from '@qapda/b2c';
 import { serverSupabase } from '@qapda/supabase/server';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@qapda/ui';
 import { AdminShell, screenOn, staffSession, SwitchedOff } from '../../lib/shell';
 import { AddRider, SettleOnline } from './add-rider';
-import { DecideCustomerReturn, DecideOwnListing } from './returns';
+import { DecideCustomerReturn, DecideOwnListing, OwnQualityActions } from './returns';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,13 +12,15 @@ export default async function Riders() {
   const s = await staffSession('/riders');
   if (!(await screenOn(B2C_SWITCH))) return <AdminShell s={s} active="/riders"><SwitchedOff name="Riders and online orders" /></AdminShell>;
   const sb = await serverSupabase();
-  const [{ data: riders }, { data: orders }, { data: rets }, { data: own }, { data: acc }] = await Promise.all([
+  const [{ data: riders }, { data: orders }, { data: rets }, { data: own }, { data: acc }, { data: qual }] = await Promise.all([
     sb.schema('identity').from('organisations').select('id, name, created_at').eq('kind', 'rider').order('name'),
     sb.schema('b2c').from('orders').select('id, status, total_paise, delivery_by, rider_org, created_at, escalated_at, address').order('created_at', { ascending: false }).limit(200),
     sb.schema('b2c').from('returns').select('id, reason, refund_paise, created_at, line_ids, photos').eq('status', 'requested').order('created_at'),
     sb.schema('catalog').from('own_items').select('id, org_id, colour, size, price_paise, mrp_paise, products(name, hsn, gst_bps)').eq('online_status', 'requested'),
     sb.schema('b2c').rpc('acceptance', { days: 30 }),
+    sb.schema('b2c').rpc('own_quality', { days: 90 }),
   ]);
+  const quality = ((qual ?? []) as OwnQuality[]);
   const shops = ((acc ?? []) as Acceptance[]);
   const listings = (own ?? []) as unknown as Array<{ id: string; org_id: string; colour: string | null; size: string | null; price_paise: number; mrp_paise: number | null; products: { name: string; hsn: string; gst_bps: number } }>;
   const pending = (rets ?? []) as Array<{ id: string; reason: string; refund_paise: number; created_at: string; line_ids: string[]; photos: string[] }>;
@@ -65,6 +67,21 @@ export default async function Riders() {
               <div key={i.id} className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm">
                 <span>{[i.products.name, i.colour, i.size].filter(Boolean).join(' · ')} · {formatINR(i.price_paise)}{i.mrp_paise ? ` (MRP ${formatINR(i.mrp_paise)})` : ''} · HSN {i.products.hsn} · GST {i.products.gst_bps / 100}%</span>
                 <DecideOwnListing id={i.id} />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Shop products sold online — quality watch</CardTitle><CardDescription>Last 90 days: orders, customer rating and complaints per product (PRD 19.4). Suggest a better online price (the shop decides) or pause a listing after serious complaints.</CardDescription></CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {quality.length === 0 ? <p className="text-sm text-muted-foreground">No shop products sold online yet.</p> : quality.map((q) => (
+              <div key={q.own_item_id} className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span><b>{q.label}</b> · {q.shop} · {q.orders} order{q.orders === 1 ? '' : 's'} · rating {q.avg_rating ?? '—'} · complaints {q.complaints}</span>
+                  <Badge tone={q.complaints > 0 ? 'danger' : 'success'}>{q.online_status === 'paused' ? 'Paused' : q.online_status === 'approved' ? 'Online' : q.online_status}</Badge>
+                </div>
+                {q.last_complaint && <span className="text-muted-foreground">Latest complaint: “{q.last_complaint}”</span>}
+                <OwnQualityActions id={q.own_item_id} status={q.online_status} />
               </div>
             ))}
           </CardContent>

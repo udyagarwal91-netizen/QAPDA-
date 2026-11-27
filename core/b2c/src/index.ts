@@ -68,7 +68,7 @@ export async function decideOwnOnline(c: RpcClient, itemId: string, approve: boo
   const { error } = await c.schema('catalog').rpc('decide_own_online', { item: itemId, approve, reason_text: reason ?? null });
   if (error) throw new Error(error.message.replace(/^(ERROR:\s*)?(P0001:\s*)?/, ''));
 }
-export const ONLINE_STATUS: Record<string, string> = { off: 'Not online', requested: 'Waiting for QAPDA approval', approved: 'Online', rejected: 'Not approved' };
+export const ONLINE_STATUS: Record<string, string> = { off: 'Not online', requested: 'Waiting for QAPDA approval', approved: 'Online', rejected: 'Not approved', paused: 'Paused by QAPDA' };
 
 // Acceptance timer and re-routing (PRD 19.6, decision 0025).
 export const ACCEPT_MINUTES = 5;
@@ -86,3 +86,9 @@ export function returnPhotoPath(customerId: string, returnId: string, n: number,
   const ext = (fileName.split('.').pop() ?? 'jpg').toLowerCase().replace(/[^a-z]/g, '').slice(0, 4) || 'jpg';
   return `${customerId}/${returnId}/photo-${n}.${ext === 'jpeg' ? 'jpg' : ext}`;
 }
+
+// Customer feedback and the own-goods quality watch (PRD 19.4; decision 0030).
+export const rateOrder = (c: RpcClient, orderId: string, rating: number, comment: string, complaintLines: string[] = []) =>
+  call<void>(c, 'rate_order', { ord: orderId, rating, comment, complaint_lines: complaintLines });
+export interface OwnQuality { own_item_id: string; label: string; shop: string; shop_id: string; orders: number; avg_rating: number | null; complaints: number; last_complaint: string | null; online_status: string }
+export const ownQuality = (c: RpcClient, days = 90) => call<OwnQuality[] | null>(c, 'own_quality', { days });

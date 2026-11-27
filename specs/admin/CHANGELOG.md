@@ -48,3 +48,6 @@
 
 ## Offline billing — 2026-11-27
 - New Offline bills screen: bills that could not be recorded as made; close with a note. Migration 0033, decision 0026.
+
+## Quality watch — 2026-11-27
+- Riders: quality watch per shop product sold online (rating, complaints), suggest price, pause / resume. Migration 0040, decision 0030.

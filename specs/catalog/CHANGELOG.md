@@ -19,3 +19,6 @@
 ## 0.5.0 — 2026-11-27
 - Migration 0028: `catalog.price_rules`, `selling_price` (MRP less the biggest live offer), `set_price_rule`, `stop_price_rule`;
   POS and customer prices use it.
+
+## Quality watch, price suggestion — 2026-11-27
+- Migration 0040: `catalog.suggest_online_price`, `answer_price_suggestion`, `pause_own_online` (status `paused`). Decision 0030.

@@ -57,3 +57,6 @@
 
 ## Offline billing — 2026-11-27
 - Sell works without internet (cash, saved price pack, auto-send); the web app opens offline; Today's sales lists offline bills. Migration 0033, decision 0026.
+
+## Quality watch — 2026-11-27
+- My products: QAPDA's suggested online price with Use / Keep my price. Migration 0040, decision 0030.

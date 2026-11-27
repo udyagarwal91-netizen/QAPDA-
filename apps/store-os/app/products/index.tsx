@@ -5,7 +5,7 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
-import { adjustOwnStock, type OwnItem } from '@qapda/catalog';
+import { adjustOwnStock, answerPriceSuggestion, type OwnItem } from '@qapda/catalog';
 import { ONLINE_STATUS, requestOwnOnline } from '@qapda/b2c';
 import { A4_24, ROLL_50x25, shopLabelPdf } from '@qapda/inventory-qr';
 import { formatINR } from '@qapda/ledger';
@@ -29,7 +29,7 @@ export default function Products() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     void loadSession().then(setS).catch(() => setS(null));
-    void supabase.schema('catalog').from('own_items').select('id, code, colour, size, price_paise, mrp_paise, stock, active, online_status, online_note, products(name, hsn, gst_bps)')
+    void supabase.schema('catalog').from('own_items').select('id, code, colour, size, price_paise, mrp_paise, stock, active, online_status, online_note, suggested_price_paise, suggestion_note, products(name, hsn, gst_bps)')
       .order('created_at', { ascending: false }).then(({ data }) => setItems((data ?? []) as unknown as OwnItem[]));
   }, []);
   useFocusEffect(load);
@@ -82,6 +82,14 @@ export default function Products() {
           {s.b2cOn && owner ? <Button title={['requested', 'approved'].includes((i as OwnItem & { online_status?: string }).online_status ?? 'off') ? 'Take off online' : 'Sell online (needs QAPDA approval)'} variant="ghost"
             onPress={() => { const on = !['requested', 'approved'].includes((i as OwnItem & { online_status?: string }).online_status ?? 'off');
               void requestOwnOnline(rpc(), shop.org_id, i.id, on).then((st) => { setMsg({ tone: 'success', text: `${label(i)}: ${ONLINE_STATUS[st]}` }); load(); }).catch((e: Error) => setMsg({ tone: 'danger', text: e.message })); }} /> : null}
+          {owner && (i as OwnItem & { suggested_price_paise?: number | null }).suggested_price_paise ? (() => { const sp = (i as OwnItem & { suggested_price_paise: number; suggestion_note?: string | null });
+            return (<View style={{ gap: 6 }}>
+              <Notice tone="warning">{`QAPDA suggests ${formatINR(sp.suggested_price_paise)} instead of ${formatINR(i.price_paise)}${sp.suggestion_note ? ` — ${sp.suggestion_note}` : ''}. You decide.`}</Notice>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}><Button title={`Use ${formatINR(sp.suggested_price_paise)}`} disabled={busy} onPress={() => void answerPriceSuggestion(rpc(), i.id, true).then((p) => { setMsg({ tone: 'success', text: `${label(i)}: price now ${formatINR(p)}` }); load(); }).catch((e: Error) => setMsg({ tone: 'danger', text: e.message }))} /></View>
+                <View style={{ flex: 1 }}><Button title="Keep my price" variant="outline" disabled={busy} onPress={() => void answerPriceSuggestion(rpc(), i.id, false).then(() => { setMsg({ tone: 'success', text: `${label(i)}: kept your price` }); load(); }).catch((e: Error) => setMsg({ tone: 'danger', text: e.message }))} /></View>
+              </View>
+            </View>); })() : null}
           {open === i.id ? (
             <View style={{ gap: 8 }}>
               <Field label="How many" keyboardType="number-pad" value={count} onChangeText={(v) => setCount(v.replace(/\D/g, ''))} />

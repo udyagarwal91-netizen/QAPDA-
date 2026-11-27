@@ -20,3 +20,6 @@
 
 ## 0.6.0 — 2026-11-27
 - Migration 0038: no territory referral share at settlement (Param, decision 0028). Routing unchanged.
+
+## 0.7.0 — 2026-11-27
+- Migration 0040: customer ratings and complaints (`b2c.feedback`, `rate_order`), quality watch `b2c.own_quality` (staff). Decision 0030.
