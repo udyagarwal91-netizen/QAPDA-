@@ -23,3 +23,6 @@
 - Migration 0022: `settle.run_day30` (daily job), `settle.run_week`, `mark_paid` (payout), `pay_due` / `due_paid`
   (due_collected), `recover_due` (due_recovered_from_fee), `refill_blocked`, `my_balance`; `ledger.party_balances`.
   core/ledger client. Decision 0017.
+
+## 2026-11-27 — online orders (money code, review before merge)
+- Migration 0023 posts `customer_payment`, `online_sale`, `delivery_fee` and refund `reversal` as in core/ledger.

@@ -37,3 +37,7 @@
 
 ## 0.9.0 — 2026-11-27
 - My money: balance with QAPDA, fee held, weekly statements, pay a due by UPI (test gateway), refill-blocked notice.
+
+## 0.10.0 — 2026-11-27
+- Online orders: shop location (GPS / test), online on/off, own delivery boy on/off; accept, pick by scan, own boy with
+  the customer's code or call a QAPDA rider; cancel with refund. Decision 0018.

@@ -26,3 +26,6 @@
 
 ## 0.8.0 — 2026-11-27
 - Settlement runs: run day-30 close, run weekly settlement, statements per run, Mark paid (UTR), Recover from fee.
+
+## 0.9.0 — 2026-11-27
+- Riders & online orders: add riders (they log in at /fleet), online order counts, settle delivered orders now.
