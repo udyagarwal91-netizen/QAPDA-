@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { placeOrder } from '@qapda/b2c';
+import { km, nearbyShops, placeOrder, placeOrderAt, type NearbyShop } from '@qapda/b2c';
 import { formatINR } from '@qapda/ledger';
 import { rpc } from '@qapda/auth-ui';
 import { testPaymentDecision } from '@qapda/pos';
@@ -18,7 +18,13 @@ export default function Cart() {
   const [paying, setPaying] = useState<{ order: string; payment: string; total: number; test: boolean } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setC(getCart()); }, []);
+  const [shops, setShops] = useState<NearbyShop[]>([]);
+  const [store, setStore] = useState('');   // '' = nearest store that has everything
+  useEffect(() => {
+    setC(getCart());
+    const sp = getSpot();
+    if (sp) void nearbyShops(rpc(browserSupabase()), sp.lat, sp.lng).then(setShops).catch(() => setShops([]));
+  }, []);
   const items = cart.reduce((a, c) => a + c.price_paise * c.qty, 0);
   useEffect(() => {
     if (!items) { setFee(null); return; }
@@ -33,7 +39,9 @@ export default function Cart() {
     if (!data.user) return router.push('/login?next=/cart');
     setBusy(true); setErr(null);
     try {
-      const r = await placeOrder(rpc(browserSupabase()), cart.map((c) => (c.own_item_id ? { own_item_id: c.own_item_id, qty: c.qty } : { sku_id: c.sku_id, qty: c.qty })), address, spot.lat, spot.lng, 'upi');
+      const lines = cart.map((c) => (c.own_item_id ? { own_item_id: c.own_item_id, qty: c.qty } : { sku_id: c.sku_id, qty: c.qty }));
+      const r = store ? await placeOrderAt(rpc(browserSupabase()), store, lines, address, spot.lat, spot.lng, 'upi')
+        : await placeOrder(rpc(browserSupabase()), lines, address, spot.lat, spot.lng, 'upi');
       setPaying({ order: r.order, payment: r.payment.id, total: r.total_paise, test: r.payment.test_mode });
     } catch (e) { setErr(e instanceof Error ? e.message : 'Something went wrong'); } finally { setBusy(false); }
   }
@@ -72,6 +80,14 @@ export default function Cart() {
           ))}
           <p className="text-sm">Items {formatINR(items)} · Delivery {fee === null ? '…' : fee === 0 ? 'free' : formatINR(fee)}</p>
           <p className="text-xl font-semibold">Total {formatINR(items + (fee ?? 0))}</p>
+          {shops.length > 1 && !cart.some((c) => c.own_item_id) && (
+            <Field label="From which store?">
+              <select className="h-10 rounded-md border border-border bg-background px-3 text-sm" value={store} onChange={(e) => setStore(e.target.value)}>
+                <option value="">Nearest store that has everything (fastest)</option>
+                {shops.map((sh) => <option key={sh.shop_id} value={sh.shop_id}>{sh.name} · {km(sh.distance_m)}</option>)}
+              </select>
+            </Field>
+          )}
           <Field label="Delivery address"><Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, street, landmark" /></Field>
           <Button disabled={busy || address.trim().length < 8} onClick={() => void order()}>Place order and pay</Button>
           {err && <Notice tone="danger">{err}</Notice>}

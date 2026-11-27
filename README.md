@@ -42,9 +42,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Money review fixes; QAPDA pays gateway fees; fee reserve; refill returns; no referral; locked online rates; second payout approval (0034–0039) | Done, database-tested; money code in review | `core/ledger`, migrations 0034–0039 |
 | Own goods online: QAPDA price suggestion, customer ratings, quality watch and pause (step 24) | Done, database-tested | `apps/*`, migration 0040 |
 | Shops see QAPDA campaigns; own goods opted in or out (step 25) | Done, database-tested | `apps/store-os`, `core/catalog`, migration 0041 |
+| Customer picks a nearby store (step 26) | Done, database-tested | `apps/customer`, `core/b2c`, migration 0042 |
 | Real AI model, WhatsApp provider, installable Customer / Fleet apps, maps | Next phases (test stand-ins in place) | `apps/` |
 
-Test results: 136 unit tests and 226 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 136 unit tests and 228 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app

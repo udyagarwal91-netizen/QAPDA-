@@ -92,3 +92,9 @@ export const rateOrder = (c: RpcClient, orderId: string, rating: number, comment
   call<void>(c, 'rate_order', { ord: orderId, rating, comment, complaint_lines: complaintLines });
 export interface OwnQuality { own_item_id: string; label: string; shop: string; shop_id: string; orders: number; avg_rating: number | null; complaints: number; last_complaint: string | null; online_status: string }
 export const ownQuality = (c: RpcClient, days = 90) => call<OwnQuality[] | null>(c, 'own_quality', { days });
+
+// The customer may pick a specific nearby store (PRD 19.6; decision 0032).
+export interface NearbyShop { shop_id: string; name: string; distance_m: number; pieces: number }
+export const nearbyShops = (c: RpcClient, lat: number, lng: number) => call<NearbyShop[]>(c, 'nearby_shops', { lat, lng });
+export const placeOrderAt = (c: RpcClient, shopId: string, lines: Array<{ sku_id: string; qty: number } | { own_item_id: string; qty: number }>, address: string, lat: number, lng: number, method: 'upi' | 'card') =>
+  call<{ order: string; items_paise: Paise; delivery_fee_paise: Paise; total_paise: Paise; payment: { id: string; test_mode: boolean } }>(c, 'place_order_at', { shop: shopId, lines, address, lat, lng, pay_method: method });

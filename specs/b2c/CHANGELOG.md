@@ -23,3 +23,7 @@
 
 ## 0.7.0 — 2026-11-27
 - Migration 0040: customer ratings and complaints (`b2c.feedback`, `rate_order`), quality watch `b2c.own_quality` (staff). Decision 0030.
+
+## 0.8.0 — 2026-11-27
+- Migration 0042: `b2c.nearby_shops`, `b2c.place_order_at` (customer picks a store; refused if it lacks the items);
+  cart store choice. Decision 0032.
