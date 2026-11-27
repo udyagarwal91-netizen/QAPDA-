@@ -29,3 +29,8 @@
 
 ## Wallet — 2026-11-27
 - Migration 0029: posts `wallet_recharge`, `wallet_usage` and AI refund reversals (core/engage). Money code. Decision 0024.
+
+## Money review of PR #2 — 2026-11-27 (branch review/money-pr2, proposed, not merged)
+- Report: docs/reviews/money-review-pr2.md.
+- Migration 0033 (proposed fix for blockers B1, B2): day-30 close and weekly run serialised; weekly run nets open
+  statements; payout refused when the balance dropped; `settle.void_statement`. Checks: db/tests/checks_0033.sql.
