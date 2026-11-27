@@ -29,3 +29,11 @@
 
 ## Wallet — 2026-11-27
 - Migration 0029: posts `wallet_recharge`, `wallet_usage` and AI refund reversals (core/engage). Money code. Decision 0024.
+
+## Money review fixes — 2026-11-27
+- Report: docs/reviews/money-review-pr2.md (fresh review session). Migration 0034 = the reviewer's fix for blockers B1, B2:
+  day-30 close and weekly run serialised; weekly run nets open statements; payout refused when the balance no longer
+  covers it; `settle.void_statement`. Checks: db/tests/checks_0034.sql.
+- Migration 0035: S3 (gateway fee booked on refills, dues, wallet recharges — QAPDA bears it, as before), S4 (cancelled
+  online order: escrow credited the full refund, the gateway keeps its fee), S5 (one balance-spending action per shop /
+  wallet at a time), A2 (decline locks the order), A1 (home shop keeps the referral share per PRD 19.6 until Param decides).

@@ -49,6 +49,7 @@ export type EntryKind =
   | 'fee_refund'
   | 'wallet_recharge'
   | 'wallet_usage'
+  | 'gateway_fee'
   | 'payout'
   | 'due_collected'
   | 'due_recovered_from_fee'

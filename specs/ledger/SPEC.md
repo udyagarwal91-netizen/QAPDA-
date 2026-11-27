@@ -44,3 +44,5 @@ Positive balances paid out (second approval above threshold); a negative franchi
 - Day 30 (daily, scheduler): pieces 30 days past receipt still with a shop → `piece_day30_close` per brand × shop.
 - Weekly: statements per brand and shop; payouts recorded with UTR (`payout`); dues paid via the gateway (`due_collected`)
   or recovered from the fee after 3 days (`due_recovered_from_fee`); Refill blocked while overdue.
+- One day-30 close and one weekly run at a time (0034); a weekly run counts only money not covered by open statements;
+  a payout is refused if the balance no longer covers it; staff can void an open statement (`settle.void_statement`).

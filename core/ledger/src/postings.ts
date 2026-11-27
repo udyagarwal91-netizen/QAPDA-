@@ -183,3 +183,11 @@ export function walletUsage(
     [Q(rev), 'credit', b.amount],
   ]);
 }
+
+/** Gateway fee kept by the gateway on a refill, due or wallet payment (those postings record the full amount in escrow). QAPDA bears it. */
+export function gatewayFee(b: Base & { amount: Paise }): JournalEntry {
+  return entry({ ...b, kind: 'gateway_fee' }, [
+    [Q('gateway_fees'), 'debit', b.amount],
+    [Q('escrow_cash'), 'credit', b.amount],
+  ]);
+}

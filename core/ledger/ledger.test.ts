@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   rupees, pctOf, formatINR, validateBrandRate, goodsLimit, refillPrice, splitOnlineSale,
   franchiseeFeePaid, pieceDay30Close, refillPaid, refillCancelled, customerPayment, onlineSale, posDigitalPayment,
-  deliveryFee, reverseFreight, referralShare, feeRefund, walletRecharge, walletUsage,
+  deliveryFee, reverseFreight, referralShare, feeRefund, walletRecharge, walletUsage, gatewayFee,
   balances, reverse, assertBalanced, entry, planWeeklySettlement, recoverOverdueDue, JournalEntry,
 } from './src';
 
@@ -187,6 +187,14 @@ describe('other events', () => {
     ]);
     expect(b.get('wallet:B1')).toBe(rupees(960));
     expect(b.get('qapda_ai_credits:qapda')).toBe(rupees(40));
+  });
+  it('wallet recharge with the gateway fee: escrow holds what actually arrived', () => {
+    const b = balances([
+      walletRecharge({ ...base(), orgId: 'B1', amount: rupees(1000) }),
+      gatewayFee({ ...base(), amount: rupees(20) }),
+    ]);
+    expect(b.get('wallet:B1')).toBe(rupees(1000));
+    expect(b.get('escrow_cash:qapda')).toBe(-rupees(980));
   });
 });
 
