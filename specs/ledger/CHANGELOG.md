@@ -37,3 +37,7 @@
 - Migration 0035: S3 (gateway fee booked on refills, dues, wallet recharges — QAPDA bears it, as before), S4 (cancelled
   online order: escrow credited the full refund, the gateway keeps its fee), S5 (one balance-spending action per shop /
   wallet at a time), A2 (decline locks the order), A1 (home shop keeps the referral share per PRD 19.6 until Param decides).
+
+## QAPDA pays the gateway fee — 2026-11-27
+- Migration 0036 (money code): online settlement and POS UPI/card credit the shop the full amount; the gateway fee stays
+  QAPDA's cost. `splitOnlineSale.toRetailer` = price − cut; `posDigitalPayment` books the fee to `gateway_fees`. Decision 0027.

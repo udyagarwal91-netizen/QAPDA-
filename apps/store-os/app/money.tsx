@@ -58,7 +58,7 @@ export default function Money() {
       <Brand subtitle="My money" />
       {summary ? <Card title="Today so far"><P size={14}>{summary}</P><P muted size={13}>This summary is sent to you on WhatsApp at 9 pm each day.</P></Card> : null}
       <Card title={b >= 0 ? `QAPDA owes you ${formatINR(b)}` : `You owe QAPDA ${formatINR(-b)}`} tone="accent">
-        <P muted>{b >= 0 ? 'Paid to your bank in the weekly settlement.' : 'Pay it when the weekly statement asks, within 3 days.'} UPI and card sales in your shop come in here, less the gateway fee; cash sales stay with you.</P>
+        <P muted>{b >= 0 ? 'Paid to your bank in the weekly settlement.' : 'Pay it when the weekly statement asks, within 3 days.'} UPI and card sales in your shop come in here in full (QAPDA pays the gateway fee); cash sales stay with you.</P>
         <P>Franchisee fee held by QAPDA: <P bold>{formatINR(bal?.fee_held_paise ?? 0)}</P></P>
         {bal?.refill_blocked ? <Notice tone="danger">Refill is blocked until your overdue amount is paid.</Notice> : null}
       </Card>

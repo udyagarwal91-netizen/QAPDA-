@@ -77,7 +77,7 @@ end $$;
 reset role;
 do $$ declare o uuid := current_setting('qapda.o2')::uuid; begin
   assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
-          where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable' and l.side = 'credit') = 30000 - 4500 - 1840, 'shop gets the kept piece less 15% and the gateway fee';
+          where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable' and l.side = 'credit') = 30000 - 4500, 'shop gets the kept piece less 15% (QAPDA pays the fee)';
   assert ledger.balance(null, 'collections_pending') = 0, 'nothing left held';
   raise notice 'ok: the shop is credited only for what the customer kept; all customer money accounted for';
 end $$;

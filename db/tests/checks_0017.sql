@@ -97,12 +97,12 @@ do $$ declare pay uuid := current_setting('qapda.pay2')::uuid; tot bigint := cur
   assert (select fee_paise from payments.payments where id = pay) = fee, 'gateway fee 2%';
   assert (select count(*) from ledger.journal_entries where kind = 'pos_digital_payment') = 1, 'posted once';
   assert (select sum(paise) from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
-          where e.kind = 'pos_digital_payment' and a.kind = 'franchisee_payable' and a.org_id = '10000000-0000-0000-0000-00000000000f' and l.side = 'credit') = tot - fee,
-    'shop credited the bill less the gateway fee';
+          where e.kind = 'pos_digital_payment' and a.kind = 'franchisee_payable' and a.org_id = '10000000-0000-0000-0000-00000000000f' and l.side = 'credit') = tot,
+    'shop credited the full bill (QAPDA pays the gateway fee, decision 0027)';
   assert (select sum(paise) from ledger.journal_lines l join ledger.journal_entries e on e.id = l.entry_id
           where e.kind = 'pos_digital_payment' and l.side = 'debit' and l.account_id = (select id from ledger.accounts where org_id is null and kind = 'escrow_cash')) = tot - fee,
     'QAPDA holds the money';
-  raise notice 'ok: UPI money posts once: QAPDA holds it, the shop is owed the bill less the gateway fee';
+  raise notice 'ok: UPI money posts once: QAPDA holds it, the shop is owed the full bill, QAPDA pays the gateway fee';
 end $$;
 
 -- Card payment fails: the bill is cancelled and the piece can be sold again.

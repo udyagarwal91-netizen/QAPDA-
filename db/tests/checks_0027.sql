@@ -64,6 +64,6 @@ do $$ declare o uuid := current_setting('qapda.o3')::uuid; begin
   assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
           where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'qapda_service_charge') = 495, '5% service charge on the ₹99 socks';
   assert (select paise from ledger.journal_lines l join ledger.accounts a on a.id = l.account_id join ledger.journal_entries e on e.id = l.entry_id
-          where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable') = 39900 - 4500 - 495 - 878, 'shop gets the rest';
+          where e.idempotency_key = 'b2c-sale:' || o and a.kind = 'franchisee_payable') = 39900 - 4500 - 495, 'shop gets the rest (QAPDA pays the gateway fee)';
   raise notice 'ok: QAPDA takes 15%% on brand goods and a 5%% service charge on the shop''s own goods; the shop gets the rest';
 end $$;
