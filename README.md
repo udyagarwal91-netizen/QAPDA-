@@ -39,7 +39,7 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Brand wallet (recharge via gateway), AI listing stand-in, WhatsApp campaigns + outbox, WhatsApp test bot (step 20) | Done, database-tested; money code awaits review | `apps/brand-panel`, `apps/admin`, `apps/customer`, `core/engage`, migration 0029 |
 | Real AI model, WhatsApp provider, installable Customer / Fleet apps, maps | Next phases (test stand-ins in place) | `apps/` |
 
-Test results: 127 unit tests and 195 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 127 unit tests and 194 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app
