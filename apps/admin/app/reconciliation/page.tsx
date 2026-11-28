@@ -18,7 +18,12 @@ export default async function Recon({ searchParams }: { searchParams: Promise<{ 
     .select('id, org_id, amount_paise, reason, gateway_payment_id, created_at')
     .is('resolved_at', null).order('created_at', { ascending: false }).limit(100);
   const unmatched = (um.data ?? []) as { id: string; org_id: string; amount_paise: number; reason: string; gateway_payment_id: string; created_at: string }[];
-  const orgIds = [...new Set(unmatched.map((u) => u.org_id))];
+  // Customer and automatic refunds Razorpay has not confirmed yet (decision 0042: staff see every case).
+  const rf = await sb.schema('payments').from('refunds')
+    .select('id, org_id, amount_paise, reason, status, attempts, last_error, gateway_refund_id, created_at')
+    .neq('status', 'processed').order('created_at', { ascending: true }).limit(100);
+  const refunds = (rf.data ?? []) as { id: string; org_id: string; amount_paise: number; reason: string; status: string; attempts: number; last_error: string | null; gateway_refund_id: string | null; created_at: string }[];
+  const orgIds = [...new Set([...unmatched.map((u) => u.org_id), ...refunds.map((f) => f.org_id)])];
   const orgs = orgIds.length ? (await sb.schema('identity').from('organisations').select('id, name').in('id', orgIds)).data ?? [] : [];
   const orgName = new Map(orgs.map((o: { id: string; name: string }) => [o.id, o.name]));
   return (
@@ -36,6 +41,14 @@ export default async function Recon({ searchParams }: { searchParams: Promise<{ 
           </CardHeader>
           <CardContent className="text-sm">{um.error ? <p className="text-destructive">{um.error.message}</p> : unmatched.length === 0 ? <p className="text-muted-foreground">None.</p>
             : unmatched.map((u) => <p key={u.id}>{new Date(u.created_at).toLocaleString('en-IN')} · {orgName.get(u.org_id) ?? '—'} · <b>{formatINR(u.amount_paise)}</b> · {u.reason} · Razorpay {u.gateway_payment_id}</p>)}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Refunds not yet confirmed by Razorpay <Badge tone={refunds.some((f) => f.status === 'failed') ? 'danger' : refunds.length ? 'warning' : 'success'}>{refunds.length}</Badge></CardTitle>
+            <CardDescription>Money going back to a customer's payment (cancelled order, Try and Buy at the door, customer return) or unmatched money. Sent every 15 minutes; normal refunds take 5–7 days at the bank. A failed one needs staff: check it in the Razorpay dashboard.</CardDescription>
+          </CardHeader>
+          <CardContent className="text-sm">{rf.error ? <p className="text-destructive">{rf.error.message}</p> : refunds.length === 0 ? <p className="text-muted-foreground">None.</p>
+            : refunds.map((f) => <p key={f.id}>{new Date(f.created_at).toLocaleString('en-IN')} · {orgName.get(f.org_id) ?? '—'} · <b>{formatINR(f.amount_paise)}</b> · {f.reason} · <b>{f.status}</b>{f.attempts > 1 ? ` (tried ${f.attempts}×)` : ''}{f.last_error ? ` — ${f.last_error}` : ''}{f.gateway_refund_id ? ` · Razorpay ${f.gateway_refund_id}` : ''}</p>)}</CardContent>
         </Card>
         {error ? <p className="text-sm text-destructive">{error.message}</p> : r && (<>
           <Card>

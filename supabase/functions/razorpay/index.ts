@@ -64,7 +64,9 @@ async function settle(p: Row, pid: string): Promise<string> {
   if (pay.status !== 'captured' || pay.order_id !== p.gateway_order_id || Number(pay.amount) !== Number(p.amount_paise)) return 'pending';
   // Lock clashes with a cancel at the same moment are retried; once the cancel commits, the money is listed and refunded.
   const transient = new Set(['40P01', '40001', '55P03', '57014']);
-  const fee = Number.isInteger(Number(pay.fee)) ? Number(pay.fee) : null, tax = Number.isInteger(Number(pay.tax)) ? Number(pay.tax) : null;
+  // Only a real integer from Razorpay counts (Number(null) is 0, which would book no fee); otherwise the configured rate.
+  const whole = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : null);
+  const fee = whole(pay.fee), tax = whole(pay.tax);
   let done: unknown = null, error: { code?: string; message: string } | null = null;
   for (let attempt = 0; attempt < 4; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 150 * attempt));
@@ -146,7 +148,10 @@ async function sweep(): Promise<Response> {
     if (r.body.status === 'processed' || r.body.status === 'failed') {
       const { error } = await pays().rpc('refund_result', { refund: f.id, gateway_refund: f.gateway_refund_id, result: r.body.status });
       count(out.refunds, error ? 'unknown' : r.body.status);
-    } else count(out.refunds, 'still_pending');
+    } else {   // touch it so the next run asks about the next 20 (normal refunds take days)
+      await pays().rpc('refund_result', { refund: f.id, gateway_refund: f.gateway_refund_id, result: 'sent' });
+      count(out.refunds, 'still_pending');
+    }
   }
   return reply(200, out);
 }
