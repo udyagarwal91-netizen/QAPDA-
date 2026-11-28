@@ -1535,3 +1535,35 @@ An organisation already `exited` gets "Your Refund box is on its way…" (true, 
 - `supabase/migrations/0058_money_review_0057_fixes.sql` (S1) and `db/tests/checks_0058.sql`.
 - `specs/engage/SPEC.md`, `specs/engage/CHANGELOG.md`, `specs/engage/tests/plain-english.md` (tests 11–13), `specs/orders/SPEC.md` (L1), and this report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0058 (28 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0058_money_review_0057_fixes.sql` or `checks_0058.sql`. Reviewed at PR head `622020a`, against
+decisions 0036 and 0038. Param's decisions were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass). Throwaway local Postgres only; nothing was run against qapda-qa.
+- `start_ad` in 0058 was diffed against 0056: the only change is the new four-line check (`0058:21-24`).
+- With 0058 removed, `checks_0058` fails ("FAIL: S1 stop and start on one day charged today twice"); with it, it passes.
+
+### Verdict: **OK to merge.** S1 is closed. No should-fix or must-fix findings.
+
+### What is right (checked, no change needed)
+| Check | Result |
+|---|---|
+| S1 closed | `0058:21-24`. A brand starts a 3-day placement at ₹200/day (₹200 charged), stops it, presses Start again the same day: refused, "already shown until midnight". Wallet down ₹200 once, not ₹400; product listed once. |
+| Next day works | Once the stopped placement's paid day is not today (`engage.today()`, IST, the same date `sponsored()` and `charge_ad_day` use), a new placement starts and charges day 1 (`checks_0058`). |
+| Nothing else changed | Global switch check (0056 R1), brand-owner check, live-product check, per-product lock (0052 B1), one-running-placement check and unique index, rate locked at start, day-1 charge through `charge_ad_day` → `engage.spend`, audit row: all byte-for-byte as 0056. |
+| Grants | `start_ad`: `authenticated`, `service_role` (+ owner `postgres`), `security definer`, `search_path = ''`. Same as before. |
+| Locks | No new lock. The new check is a plain read under the per-product lock already held. Order stays product → campaign → wallet; no cycle. A `stop_ad` racing the new start is refused either by the "active" check or by the new one (each statement sees committed state). |
+| Entries balance | 0058 posts nothing new. A refused start writes nothing. Every journal entry nets to 0 after all checks. |
+
+### Findings
+#### N1: nit, no change. The refusal ignores where the placement shows
+`0058:21`. A brand that stopped a "customer" placement today cannot start a "shop" one for the same product until tomorrow. This matches the existing rule of one running placement per product (0052), so it invents nothing. If Param wants a different placement allowed the same day, that is his rule to make.
+
+#### N2: nit, no change. Test fixture moves the paid day back
+`checks_0058:34` rewinds `ad_days.day` by one to simulate tomorrow. It only touches the check's own placement inside the throwaway database; fine for a test.
+
+### What is on branch `review/money-pr2-0058`
+- This report only. No migration was needed (no 0059). No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
