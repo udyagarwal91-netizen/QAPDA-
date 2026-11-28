@@ -2035,3 +2035,114 @@ None new. Q1–Q3 still stand. S5 depends on Q2.
 - This report.
 - No migration: 0066 needs no change. No PR was opened. Nothing was approved or merged, and nothing was pushed to
   `claude/keen-tesla-679xam`.
+
+## Review of 0067–0068 + Razorpay webhook/sweep (fresh session, 28 Nov 2026)
+Scope: commit `246473d` on `claude/keen-tesla-679xam`. That covers `supabase/migrations/0067_razorpay_fee_refunds.sql`,
+`0068_razorpay_sweep_timeout.sql`, `db/tests/checks_0067.sql`, the rewritten `supabase/functions/razorpay/index.ts`
+(`settle()`, webhook, sweep, `sendRefund`, keys guard; deployed with verify_jwt off) and the Admin reconciliation page. I read
+them against decisions 0027, 0041 and 0042, `specs/payments/SPEC.md` and the reviews of 0064–0066 above. I compared
+`capture_with_fee` with `payments.capture` (`0035:11`), the 6-argument `capture_gateway` with 0066's, `b2c.cancel` with `0035:37`
+and `b2c.refund_lines` with `0025:60` (no later redefinitions exist). I also grepped every b2c and POS refund path.
+`pnpm install`, `pnpm test` (139 passed), `pnpm db:test` (all checks passed, before and after my fixes) and `pnpm typecheck` were run.
+The function was type-checked with `deno check` (Deno 2.1.4 from npm), with a local stub for the esm.sh import. The qapda-qa
+database was not touched, and Razorpay was not called.
+
+**Verdict: Not OK to merge** (`246473d` as it is). Nothing in it can post money without real money, or refund more than
+Razorpay holds. But three gaps go against decision 0042 as written:
+- a missing Razorpay fee is booked as ₹0 (U1);
+- the sweep can miss a paid payment for up to 3 days (U2);
+- a customer refund that fails is shown to nobody (U3).
+
+All three are fixed on `review/money-pr2-0067` (migration 0069, function and Admin edits, with checks). With them it is
+**OK to merge once 0069 has its own fresh review** (rule 8). U8 is open before live keys.
+
+### What holds (no change needed)
+| Check | Result |
+|---|---|
+| `capture_with_fee` = 0035's `capture` + fee | Same lock, same `captured` → return and `created`-only rule, same five owner calls and the same `gw-fee:` entry for refill/due/wallet. The only changes: the fee is passed in (and refused if negative or ≥ the amount), and the GST part is stored only when 0 ≤ tax ≤ fee. `payments.capture` = `capture_with_fee(fee_for(amount, null))`, which gives the same fee as before. |
+| `fee_for` | Razorpay's fee is used when 0 ≤ fee < amount (0 is real on some UPI). Otherwise the configured `fee_bps` applies, with the same rounding as 0035. The fee includes GST, and `gateway_tax_paise` keeps the GST part apart (0042 §1). |
+| 6-argument `capture_gateway` | It is identical to 0066 apart from the fee, the tax and the reason text. The 4-argument form forwards with null fee and tax. Both are `service_role` only (proven). |
+| `b2c.cancel` / `b2c.refund_lines` | Line for line, they are as 0035 and 0025, plus `request_refund` after the same ledger reversal, in the same transaction and under the same key (`b2c-refund:`, `b2c-door:`, `b2c-return:`). `refund_lines` only adds `returning payment_id`. Grants are unchanged (`create or replace` keeps them, and refund_lines is still revoked). |
+| Every customer refund QAPDA books | Every `collections_pending`-debit reversal goes through `b2c.cancel` (customer, shop, staff, decline and no-shop routing all call it) or `refund_lines` (door returns in `deliver` 0025/0027, customer return 0025:185). The other `collections_pending` debits are `settle_due` payouts to the shop. POS returns (`pos.return_pieces` / `return_lines`) post no money: the shop settles at the counter. Refill/due money back to a shop stays on its balance (0042 §2). No path is missed. Every b2c order is paid online at `place_order`, so `paid_at` set means the payment is `captured`, and `request_refund` cannot block a cancel or delivery. |
+| Unmatched money refunded once | The trigger fires only on a real insert (`on conflict do nothing` on `gateway_payment_id`), and `source_key = 'unmatched:<id>'` is unique. Only Razorpay-`captured` money is ever listed (`settle` stops at `released` / `pending` otherwise). The fee Razorpay kept is booked once, on `processed` only, under `gw-fee-unmatched:<id>`. |
+| Refund state machine | `refunds_to_send` claims rows in one statement (`for update skip locked`, then `sending`), so two sweeps never take the same row. A row is only re-claimed after 10 minutes in `sending`, which is longer than an Edge Function can run. Every send first lists the Razorpay payment's refunds and matches `notes.qapda_refund`, so a send that timed out or crashed is recorded, never repeated. `processed` is final. A different Razorpay refund id for the same row is refused. Webhook and sweep answers in any order converge on Razorpay's status (proven for repeats and a late `failed`). Razorpay itself refuses to refund more than is left on a payment. |
+| Webhook | The HMAC-SHA256 of the **raw** body with `RAZORPAY_WEBHOOK_SECRET` is checked in constant time before parsing. Only ids are taken from the payload: `settle` re-reads the payment from Razorpay and checks order, amount and INR. A replay changes nothing (`already`, `on conflict do nothing`, `processed` final). An order that is not QAPDA's (no `gateway_order_id` match, or not a `razorpay` payment) is ignored with a 200. A refund without our `notes.qapda_refund` uuid is ignored. |
+| Sweep auth | The `x-qapda-sweep` header is compared with `QAPDA_SWEEP_SECRET` in constant time, and an empty secret refuses. The secret lives in Vault and in function secrets, never in the cron command text. |
+| Routes without login | The webhook and sweep branches return before the login code. Every other request needs `auth.getUser` and `created_by`. No signed webhook or sweep can reach `order` / `verify`. |
+| `payments.refunds` | It has `org_id` and RLS on. Select is for QAPDA staff or the payment's own org (proven: a shop does not see a brand's refunds). `public`, `anon` and `authenticated` have no writes, and `service_role` writes. Every new function is `security definer`, `search_path = ''`, and revoked from `public`, `anon` and `authenticated`. |
+| Ledger | Append-only: no update or delete of journal rows. Both new entries balance (gateway_fees Dr / escrow_cash Cr) and are idempotent by key. Money is in integer paise throughout (`bigint`; the function passes Razorpay's integer paise). |
+| Q3 keys guard | `QAPDA_ENV=production` refuses anything but `rzp_live_`, and any other project refuses `rzp_live_`. This runs before every route, the webhook and sweep included (Razorpay retries a refused webhook). |
+| Lock order | `request_refund` locks the payment row after the owner row, the same order as `void_if_open`, so it adds no new deadlock (S4 is unchanged). |
+
+### Findings
+#### U1: medium (fixed, function). A missing Razorpay fee was booked as ₹0
+`Number.isInteger(Number(pay.fee))` treats `null` and `""` as 0 (`Number(null) === 0`). If Razorpay's record has no fee,
+`capture_gateway` receives fee 0, `fee_for` accepts 0 as real, and QAPDA books no fee while Razorpay keeps about 2.36%. The
+configured fall-back promised in 0042 §1 never applied. On unmatched money, `fee_paise` became 0, so its refund booked no fee
+either. **Fix:** only a JSON integer ≥ 0 counts. Anything else is sent as null, and the configured rate applies. Tax is handled
+the same way.
+
+#### U2: medium (fixed, 0069). The sweep could miss a paid payment for 3 days
+`open_gateway_payments` returned the **50 oldest** `created` Razorpay payments of the last 3 days. Every abandoned checkout
+(Razorpay opened, then closed) stays `created` for 3 days. Once 50 of them exist, a customer who paid and closed the browser
+is not looked at until the older ones age out. That is the case the sweep exists for (S6). **Fix:** a new column,
+`payments.payments.gateway_checked_at`. The query marks what it returns and orders by "never checked, then checked longest
+ago". Proven with 60 older abandoned checkouts: a payment never asked about is checked first, and the next run moves on.
+
+#### U3: medium (fixed, Admin). A customer refund that fails was shown to nobody
+Admin → Reconciliation listed only `payments.unmatched`. A customer refund (cancel, door, return) that Razorpay refused 5
+times, or that Razorpay created and then failed, stayed `failed` in `payments.refunds`, and no screen showed it. The
+customer's money would then not go back, and nobody would know. Decision 0042 §2 says "Staff see every case in Admin →
+Reconciliation". **Fix:** a card on that page lists every refund not yet `processed`, with its status, attempts, error and
+Razorpay id. Staff already have RLS read access. No money changes.
+
+#### U4: low (fixed, 0069). A refund Razorpay itself failed was "retried" pointlessly
+After `refund.failed`, the row is `failed` with a Razorpay refund id. Every 30 minutes `refunds_to_send` re-claimed it, the
+lookup found the same failed refund, and it recorded `failed` again, 5 times. This was safe (it can never send twice) but
+noisy, and it looked as if it was being retried. **Fix:** only a refusal (no Razorpay refund id) is retried. A refund that
+Razorpay created and then failed stays for staff (U3). Proven.
+
+#### U5: low (fixed, 0069). The cap left out failed refunds that are retried later
+`request_refund` summed refunds `status <> 'failed'`, but a failed one is re-sent later. Today's callers cannot ask twice for
+the same money, and Razorpay refuses over-refunds, so no money was at risk. But the database promise that refunds never
+exceed the payment did not hold on its own. **Fix:** every refund of the payment counts, except unmatched ones (a different
+Razorpay payment). Proven.
+
+#### U6: low (fixed, 0069). Unmatched money listed before 0067
+Rows written by 0065/0066 (QA) got no refund, because the trigger fires only on insert, and they have no `fee_paise`. **Fix:**
+- every unresolved unmatched row is queued for its full refund (Q2). If staff already refunded one by hand from the
+  dashboard, as the old page told them to, Razorpay refuses it, and it shows as `failed` (U3), never paid twice;
+- on `processed`, a missing fee is booked at the configured rate (0042 §1).
+
+Proven.
+
+#### U7: low (fixed, function). Follow-up of sent refunds always took the same 20
+The sweep asked Razorpay about the 20 `sent` refunds with the oldest `updated_at`, and a still-pending answer did not touch
+the row. Normal-speed refunds take days, so with more than 20 pending, newer ones were never followed up (only the webhook
+would close them). **Fix:** a still-pending refund is re-recorded as `sent`, which moves it to the back of the queue.
+
+#### U8: medium (open, before live keys). The sweep only recovers payments that are still open
+The sweep asks about QAPDA payments still `created`, and records one Razorpay payment per order. Two cases depend on the
+webhook alone:
+- money paid after the payment was closed (cancelled order);
+- a second payment on the same order.
+
+If the webhook is not set up, or Razorpay gives up after its 24 hours of retries, that money is never listed and never
+refunded. **Before live keys:** confirm the webhook is active on the live account, with the events payment.captured,
+payment.authorized, order.paid, refund.processed and refund.failed. Have the named staff member check Razorpay's webhook
+delivery log weekly, or add a daily sweep of `failed` Razorpay payments from the last day. That is not done here, because it
+multiplies Razorpay calls.
+
+### Questions for Param
+- Decision 0042 §2 still needs the **name of the staff member** who watches Admin → Reconciliation. It now shows both lists:
+  unmatched money, and refunds not yet confirmed.
+
+### What is on branch `review/money-pr2-0067` (from `246473d`)
+- `supabase/migrations/0069_money_review_0067_fixes.sql` (U2, U4, U5, U6). This is money code and needs its own fresh
+  review (rule 8).
+- `db/tests/checks_0069_review.sql`.
+- `supabase/functions/razorpay/index.ts` (U1, U7). It must be redeployed with verify_jwt off.
+- `apps/admin/app/reconciliation/page.tsx` (U3).
+- `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
+- This report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

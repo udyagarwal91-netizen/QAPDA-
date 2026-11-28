@@ -51,3 +51,8 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
   function secret `QAPDA_SWEEP_SECRET`): records paid-but-unrecorded payments, sends queued refunds (looks up Razorpay
   first so a refund is never sent twice), follows up sent refunds.
 - Keys guard: `QAPDA_ENV=production` refuses non-live keys; other projects refuse live keys.
+- Review of 0067 (migration 0069): the sweep asks about the open payments checked longest ago first
+  (`payments.payments.gateway_checked_at`). Only a refund Razorpay refused to create is retried (at most 5 times); one
+  Razorpay created and then failed stays `failed` for staff. Refunds are capped at the payment counting every refund but
+  unmatched ones. On a processed unmatched refund without a Razorpay fee, the configured rate is booked. Admin →
+  Reconciliation lists every refund not yet `processed`, with its status and error.
