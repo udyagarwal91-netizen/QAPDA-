@@ -32,7 +32,10 @@ GST invoice on recharge; real AI model; WhatsApp provider sending, templates and
 ## Sponsored placements (migration 0050, decision 0036)
 - Brand owner: product + where (customer app / Store OS catalogue / both) + 1–60 days; charged per day from the wallet
   (`wallet_usage`, product `ads`, key `ad:<campaign>:<date>`); day 1 at once, later days by the 00:20 IST job.
-- Wallet short on a day → campaign paused, nothing owed. Stop any time.
+- Wallet short on a day → campaign paused, nothing owed. Product not live at the 00:20 charge → paused the same way, nothing
+  charged, not shown (0057, decision 0038). Stop any time: a placement stopped after today was paid keeps showing until
+  midnight IST and is never charged again (0057). The same product cannot be started again that day (0058 S1: it would
+  pay for today twice); it can from tomorrow.
 - Views counted (`count_views`), never charged. Sponsored products listed first with a "Sponsored" label.
 - Guards (0052): one running placement per product (the database refuses a second, even from two clicks at once). A day is
   charged only while the placement is running, only up to the days bought, and only for today (0054: never a past day,

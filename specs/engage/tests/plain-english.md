@@ -24,3 +24,6 @@ Automatic: `db/tests/checks_0029.sql` (run by `pnpm db:test`), `core/engage/enga
 8. QAPDA switches sponsored placements off → the next morning no placement is charged and the wallet does not drop; switch on again → it is charged from that day (0055).
 9. A 2-day placement on its last paid day; staff run the daily job for an earlier date → the placement is still shown today (0055).
 10. Sponsored placements off for everyone, but switched on for one brand only → that brand presses Start → "Sponsored placements are not open yet"; the wallet does not drop (0056).
+11. The product of a running placement is archived; the next 00:20 job → the placement shows "paused", the wallet does not drop, customers do not see it (0057).
+12. The brand stops a placement in the afternoon → it is still shown until midnight; the next night nothing is charged (0057).
+13. The brand stops a placement and presses Start for the same product the same day → "already shown until midnight … start the new placement tomorrow"; the wallet drops by only one day (0058).

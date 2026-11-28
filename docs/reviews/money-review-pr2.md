@@ -1472,3 +1472,66 @@ still charged) and **N2** (a stopped ad disappears at once, although today's ₹
 ### What is on branch `review/money-pr2-0056` (from PR head `2478638`)
 - This report only. No new migration was needed. No PR was opened. Nothing was approved or merged, and nothing was
   pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0057 (28 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0057_param_rules_replace_ads.sql`, `checks_0057.sql` or the change to `checks_0021.sql`.
+Reviewed at PR head `1e3bd15`, against decisions 0034–0038. Param's answers in 0038 were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (136 passed), `pnpm db:test` (all checks pass) at `1e3bd15`, and again with 0058.
+- A throwaway local Postgres with every migration and check as fixtures. Scenarios ran inside rolled-back transactions.
+  Nothing was run against qapda-qa.
+- Each 0057 function was compared line by line with the last version before it: `place_replace` (0026),
+  `charge_ad_day` (0054), `sponsored` (0050).
+
+### Verdict: **OK after fixes.** 0057 does what Param decided. One should-fix (S1) appears next to it: stop and restart on the same day charges today twice. The fix is migration **0058** on branch `review/money-pr2-0057`. 0058 is money code, so it needs its own short fresh review (rule 8).
+
+### What is right (checked, no change needed)
+| Check | Result |
+|---|---|
+| Replace closed on exit | `0057:15`. This is the only line that differs from 0026. It uses `orders.shop_exiting` (0054), which is true for an exit box `sent` or `inspected`, or for an organisation `exited`. Played on shop F: exit box `packed` → passes the check; `sent` → refused; `inspected` → refused (`checks_0021`); `cancelled` → passes; organisation `exited` → refused. The check runs before any read of credit and before any lock, so a refused call writes nothing. |
+| `checks_0021` change | Sound. The new block asserts the refusal while F's exit box is `inspected`. The box is then set to `cancelled` only for the Replace block and put back to `inspected` straight after. That is the status it had before (inspected at line 85). `orders.returns` has no triggers, and nothing in the Replace block posts money (asserted: no `refill_paid` for Replace orders). The credit asserted is the same ₹1,200 as before 0057. Later checks therefore see the same state as before 0057. |
+| Product taken down → paused, no charge | `0057:36-39`. The test comes after the "already paid today", "not active", "all days used" and "today only" tests, and before `engage.spend`. So a takedown pauses only tonight's charge, never a past or future date. Wallet unchanged, no `ad_days` row, no journal entry (`checks_0057`, and checked by hand). The `products` status check allows only `draft`, `live` and `archived`, so "not live" covers every takedown. |
+| Stopped ad shows until midnight, never charged again | `0057:52-58`. `sponsored()` lists `stopped` only with an `ad_days` row for today, so it shows only if today was paid, and stops at midnight IST. `bill_ads` loops over `active` only. `charge_ad_day` returns at `status <> 'active'` for a stopped placement. So no further day is charged. |
+| Not shown while not live | `sponsored()` now also needs the product `live`. A takedown in the middle of the day hides it at once (checked). |
+| Entries, keys, grants, locks | 0057 posts no new kind of entry. Every journal entry nets to 0 after every check and scenario. The key stays `ad:<campaign>:<date>`. Grants did not change. `place_replace`: `postgres`, `authenticated`, `service_role`. `charge_ad_day`: `postgres`, `service_role`. `sponsored`: `anon`, `authenticated`, `service_role` (read only). No new lock. The takedown test is a plain read of `catalog.products`, and the pause updates the campaign row already locked. The order stays product → campaign → wallet, so there is no cycle. |
+
+### Findings
+
+#### S1: should fix (fixed in 0058). Stop and restart on the same day charges today twice and lists the product twice
+`0056_money_review_0055_fixes.sql:22` (`start_ad`) refuses a second placement only if one is `active`. Since 0057 a
+`stopped` placement paid for today is still running until midnight, so a new one for the same product is allowed.
+- **Reproduced:** a brand starts a 3-day placement at ₹200/day (₹200 charged), stops it at noon, and presses Start again for
+  the same product. **Another ₹200 is charged for the same day**, so ₹400 is paid for one day. `sponsored('customer')` lists
+  the product twice. Every entry balances, but the brand pays twice for one day of display. The double charge was possible
+  before 0057 too. 0057 makes it plainly a double payment, because both placements now show at once.
+- **Fix (0058):** `start_ad` also refuses while a `stopped` placement for that product has today paid: "This product is
+  already shown until midnight (today is paid) — start the new placement tomorrow". This is checked under the same
+  per-product lock, with no new lock and no money moved. From tomorrow it can start (`checks_0058`). `checks_0058`
+  **fails on 0057 alone** and passes with 0058. If Param would rather let the new placement start at once and charge it from
+  tomorrow, that is a different rule and is his to choose. The refusal is the change that invents nothing.
+
+#### L1: nit (fixed on this branch). Specs not updated with 0057 (rule 2)
+Only the CHANGELOGs mentioned 0057. `specs/engage/SPEC.md` (paused when not live, stopped shows until midnight, S1),
+plain-English tests 11–13, and `specs/orders/SPEC.md` (Replace closed on exit) are now updated.
+
+#### N1: nit, no change. Replace and the exit box can pass each other in the same moment
+`place_replace` checks `shop_exiting` without a lock that `send_return` also takes. `send_return` (`0021:203`) locks only
+the return row. If the owner presses "Send" on the exit box and "Place Replace" in the same instant, both can succeed.
+The result is the state before 0057, which the fee reserve handles (0049/0051): the worst case is the day-30 due of L2.
+This needs two clicks within milliseconds by the same shop. To close it, `send_return` would take the `shop-balance` lock
+for exit boxes and `place_replace` would check after taking it. Not worth the risk to a reviewed money function now.
+
+#### N2: nit, no change. A product taken down in the middle of the day keeps that day's ₹200
+It was paid at 00:20 and is hidden from the takedown on. Decision 0038 §2 covers "that night's charge", so this is as decided.
+It is the same as 0055 N1 (ads switched off in the middle of a day).
+
+#### N3: nit, no change. Wording and view counts
+An organisation already `exited` gets "Your Refund box is on its way…" (true, but odd). `count_views` counts only
+`active`, so views of a stopped placement before midnight are not counted for the brand's report. Neither involves money.
+
+### What is on branch `review/money-pr2-0057` (from PR head `1e3bd15`)
+- `supabase/migrations/0058_money_review_0057_fixes.sql` (S1) and `db/tests/checks_0058.sql`.
+- `specs/engage/SPEC.md`, `specs/engage/CHANGELOG.md`, `specs/engage/tests/plain-english.md` (tests 11–13), `specs/orders/SPEC.md` (L1), and this report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

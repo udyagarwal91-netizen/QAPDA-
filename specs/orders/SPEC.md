@@ -27,6 +27,7 @@ Sources: PRD 16 (box and piece QR), 18 (franchisee fee model), 13.1 (B2B returns
 
 ## Replace and Refund (within 30 days, QR intact — `canReturnToBrand`)
 - **Replace:** pieces scanned into a return box; equal MRP value of fast sellers ordered; no money; reverse freight charged.
+- Replace is closed once the shop's Refund box is sent or received by the brand, or the shop has exited (0057, decision 0038).
 - **Refund (exit):** pieces returned; franchisee credited half their MRP from the fee (`feeRefund`); all goods → full fee.
 - Return box may differ from the original box (re-boxing); a new return-box serial is issued.
 - After day 30 nothing can be returned; the daily clock posts `pieceDay30Close` for the brand.

@@ -35,3 +35,7 @@
 ## 0.4.0 — 2026-11-28
 - Migration 0057 (money code): a placement whose product is not live is paused with no charge; a placement stopped
   today keeps showing until midnight (no further charge). Decision 0038 (Param).
+
+## 0.4.1 — 2026-11-28
+- Migration 0058 (money code, from the money review of 0057): a product whose placement was stopped today (still shown
+  until midnight) cannot be started again the same day, so today is not charged twice (S1). SPEC and tests 11–13.
