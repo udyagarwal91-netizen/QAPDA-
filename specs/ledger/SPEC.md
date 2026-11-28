@@ -67,6 +67,8 @@ Positive balances paid out (second approval above threshold); a negative franchi
 - Statements line by line since the party's previous statement (`settle.statement_lines`), CSV download; disputes within
   7 days of the run hold payout / recovery until QAPDA decides (`settle.disputes`); daily reconciliation of captured
   payments against their ledger entries (`settle.reconciliation`). Migration 0060, decision 0039.
+  0063 (decision 0040): a due under an open dispute does not block Refill; when QAPDA decides, an open due gets 3
+  fresh days to pay from the decision (a part-recovered or paid due keeps its date). One dispute per statement.
   0061: each statement also shows its opening balance (previous statement's cutoff), closing balance (this cutoff) and
   what earlier open statements already cover, so opening + lines = closing and the amount ties. Reconciliation also
   flags an entry whose amount differs from the payment, and no longer flags a replaced (voided) attempt of a payment

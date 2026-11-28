@@ -1658,3 +1658,44 @@ names only shops and brands. Whether exited shops and riders get access is for P
 - `core/ledger/src/client.ts` and `core/ledger/ledger.test.ts` (CSV opening / closing rows), `specs/ledger/SPEC.md`,
   `specs/ledger/CHANGELOG.md`, `specs/ledger/tests/plain-english.md` (tests 5–6), and this report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0063 (fresh session, 28 Nov 2026)
+Scope: `supabase/migrations/0063_disputed_due_clock.sql` with `db/tests/checks_0063.sql`, against decision 0040 (Param's
+"A" to Q1 above). PR head `ed3623d`. `pnpm install`, `pnpm test` (139 passed) and `pnpm db:test` (all checks passed, with
+the new `checks_0064.sql`) were run locally. The qapda-qa database was not touched.
+
+**Verdict: OK to merge.** The migration does what decision 0040 says. Nothing below changes money behaviour.
+
+| Check | Result |
+|---|---|
+| Decision 0040 | A due under an open dispute does not block Refill (`0063:5-10`). Recovery was already held by 0060 (`0060:130`). On the decision, an open due gets `now() + 3 days` (`0063:25-27`), and `recover_due` refuses until then. |
+| Part-recovered / paid due | Only `status = 'open'` is restarted. A part-recovered or paid due keeps its date, and a part-recovered one blocks Refill again as soon as the dispute is decided. A due is still `open` while the shop is paying (there is no `processing` state for dues, `0048:18`), so nothing is missed. Proven in `checks_0064.sql`. |
+| Nothing from earlier lost | `refill_blocked`: the latest earlier version is `0022:208` (0061 did not re-create it). 0063 keeps it the same, plus `not settle.disputed`. `decide_dispute`: the latest earlier version is `0060:77` (0061 did not re-create it). It keeps the staff-only check, the row lock, the open-only check, the 5-character note and the audit. |
+| Disputing forever | It is not possible. `settle.disputes` has one row per statement (primary key), and a second dispute is refused even after a decision (`0060:71`, proven in `checks_0064.sql`). There is a 7-day window from the run (`0060:69`). The weekly run raises a new due only for new debt (`0044:107`), so an old due is never reissued for a fresh dispute. The longest Refill stays open is as long as staff take to decide, plus 3 days. |
+| Grants | `create or replace` keeps them: `refill_blocked` is internal only (`0022:330`), and `decide_dispute` is `authenticated, service_role`, staff-checked inside (`0060:165-166`). Both functions are `security definer` with `search_path = ''`. |
+| Locks | `decide_dispute` locks the dispute row, then the statement row. `dispute_statement` locks the statement and only reads `disputes` (it never waits on that row). `pay_due`, `recover_due` and `start_payout` lock only the statement (plus the shop-balance advisory lock) and never lock `disputes`. There is no cycle. |
+| Entries | 0063 posts nothing. |
+
+### Findings
+#### L1: low (fixed on branch). Spec and test script not updated (rule 2)
+The commit changed `CHANGELOG.md` but not `specs/ledger/SPEC.md` or `specs/ledger/tests/plain-english.md`. **Fix:** I added a
+SPEC line for 0063 and plain-English tests 7–8.
+
+#### L2: low (fixed on branch). The checks did not cover the cases that must not change
+`checks_0063.sql` covers only an open due. **Fix:** `db/tests/checks_0064.sql` (tests only, no migration). A ₹2,500 due with
+₹1,000 already taken from the fee (part_recovered) and a paid ₹500 due are both disputed and decided. Both keep their
+date, the paid one stays paid, and the part-recovered one blocks Refill again right after the decision. A second dispute is refused.
+
+#### N1: nit, no change. The audit's `new_due_by` can differ from the date stored
+`0063:29` logs `now() + 3 days`, but the stored date is `greatest(due_by, now() + 3 days)`. They differ only if staff ran
+the settlement with a cutoff in the future. Logging the stored value would be exact. This does not affect money.
+
+#### Q1: for Param, no change. Staff have no deadline to decide a dispute
+While a dispute is open, that due neither blocks Refill nor is taken from the fee. Example: a shop disputes a ₹3,000 due.
+If staff take three weeks to decide, the shop refills for three weeks and gets 3 more days after that. This is what
+decision 0040 says. The shop cannot stretch it (one dispute, 7 days), but staff delay can. Param may want a target time
+for deciding, or the Disputed statements list sorted oldest first. That is an operations choice, not a code rule.
+
+### What is on branch `review/money-pr2-0063` (from PR head `ed3623d`)
+- `db/tests/checks_0064.sql`, `specs/ledger/SPEC.md`, `specs/ledger/tests/plain-english.md`, `specs/ledger/CHANGELOG.md` and this report. There is no new migration.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
