@@ -1733,3 +1733,125 @@ for deciding, or the Disputed statements list sorted oldest first. That is an op
 ### What is on branch `review/money-pr2-0063` (from PR head `ed3623d`)
 - `db/tests/checks_0064.sql`, `specs/ledger/SPEC.md`, `specs/ledger/tests/plain-english.md`, `specs/ledger/CHANGELOG.md` and this report. There is no new migration.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0064 + Razorpay function (fresh session, 28 Nov 2026)
+Scope: `supabase/migrations/0064_razorpay_orders.sql`, `db/tests/checks_0064_razorpay.sql`, `supabase/functions/razorpay/index.ts`,
+`core/payments/src/index.ts` (`payWithRazorpay`) and its use in Store OS (`sell`, `cart`, `money`), Brand Panel
+(`wallet/actions`) and the Customer app (`cart`). Read against decisions 0041 and 0027, `specs/payments/SPEC.md`, and
+`payments.capture` as last re-created in `0035:11`, with `payments.void_if_open` (`0020:240`). Commit `f5be6e2`.
+`pnpm install`, `pnpm test` (139 passed), `pnpm db:test` (all checks passed) and `pnpm typecheck` were run locally. The
+qapda-qa database was not touched and Razorpay was not called.
+
+**Verdict: Not OK to merge** (`f5be6e2` as it is). It cannot mark anything paid without real money, but a customer's
+money can be taken and then forgotten (R1, R2). With migration 0065 and the function edits on `review/money-pr2-0064`,
+it is fit to merge once 0065 has its own fresh review (rule 8) and Param has seen R6 and R7.
+
+### What holds (no change needed)
+| Check | Result |
+|---|---|
+| Forged answer | The function recomputes the HMAC-SHA256 of `order_id|payment_id` with the key secret and compares in constant time. A browser cannot make a valid signature without the secret. |
+| Replay onto another QAPDA payment | `razorpay_order_id` must equal this payment's `gateway_order_id`, which is unique (`0017:121`), and the signature binds the Razorpay payment id to that order. Razorpay's own record must name the same order. `gateway_payment_id` is unique too (`0017:122`). Another payment's answer cannot be reused. |
+| Amount / currency | Razorpay's record must show exactly `amount_paise` and `INR`. The order is created for the stored amount. Checkout's own amount is never trusted. |
+| Order reuse | `attach_order` locks the row. It accepts only a `razorpay` payment still `created` whose order is the `order_pending_` placeholder. It is idempotent for the same id and refuses a second, different order (proven in `checks_0064_razorpay.sql`). Two `order` calls at once leave one attached order. The other caller gets an error, and its Razorpay order is never paid. |
+| Failed / void capture | A Razorpay status other than `captured` (after capturing an `authorized` one) is refused. `payments.capture` refuses a `failed` row. |
+| Caller | A valid login is required, and only `created_by` (the person who started the payment) can create the order or verify. This is defence in depth: even a stranger with a valid signed answer would only record the real payment. |
+| Secrets | The key secret and service key are function secrets only. The browser gets only `key_id` (public by design). Nothing is logged. Razorpay's error description is echoed, which is harmless. |
+| `payments.capture` on retries | It locks the row and returns without posting when already `captured`. Ledger idempotency keys (`gw-fee:`, `wallet:`, …) stop a double posting. |
+| Grants | `attach_order` is `security definer`, `search_path = ''`, revoked from `public, anon, authenticated` and granted to `service_role` only (proven in the checks). `capture` and `fail` were already server-only (`0017:432`). `test_decide` stays mock-only. |
+| Feature switch (rule 7) | Razorpay is used only when `config.settings.payment_gateway.mode = 'razorpay'`. In mock mode the test buttons remain. |
+
+### Findings
+#### R1: high (fixed on branch). Money taken for a closed payment was refused and forgotten
+`payments.void_if_open` closes a payment when its order is cancelled (`0020:238`: "a late gateway confirmation is then
+refused"). With Razorpay this can happen after the customer has paid. Two cases:
+- The customer pays in Checkout (or UPI) while the order is cancelled.
+- The customer pays twice on the same Razorpay order.
+
+With auto-capture on the Razorpay account, the money is captured at Razorpay. The function then answers 409 `This
+payment is already failed`, or `already captured`. Nothing records the money and nothing refunds it. Example: a customer
+pays ₹1,299 for an online order that the shop declined a moment earlier. Razorpay holds the ₹1,299, QAPDA's books show
+nothing, and there is no list to find it.
+**Fix:** migration 0065 adds `payments.unmatched`, with one row per Razorpay payment. It has `org_id` and RLS, and only QAPDA staff can read it. The function also no longer captures an `authorized` payment whose QAPDA payment is closed (Razorpay releases an uncaptured
+authorisation on its own). Nothing is posted to the ledger for unmatched money. Whether to refund it automatically is Q2.
+
+#### R2: medium (fixed on branch). The "still open?" check was outside the lock, and a retry looked like a failure
+The function read `status = 'created'` at the start, then called Razorpay (seconds), then `payments.capture`. A cancel in
+between fell into R1. A retried verify after a successful one, such as a flaky network on the shop's phone, returned 409
+`already captured`. The app showed an error and the cashier might take the money a second time.
+**Fix:** `payments.capture_gateway(payment, gateway_payment, order_id, amount)` (service role only) locks the row. It
+re-checks the order and the amount, then does one of three things:
+- records the payment if it is still `created` (`'captured'`);
+- answers `'already'` for the same Razorpay payment;
+- otherwise writes a `payments.unmatched` row (`'unmatched'`).
+
+The function answers 200 for `'captured'` and `'already'`, and a clear 409 ("do not pay again") for `'unmatched'`.
+`payments.capture` itself is unchanged. Proven in `db/tests/checks_0065_review.sql`: wrong amount, wrong order and bad id
+are refused. The first capture posts the recharge and fee once. A retry answers `already` with no second posting. A
+second payment and a payment after cancel are listed once each, and nothing is posted for them. Grants are checked, and
+a shop owner cannot read the list.
+
+#### R3: low (fixed on branch). Two verify calls at once
+If two verify calls run together, both capture at Razorpay. The second capture call fails ("already captured"), and its
+error body was taken as the payment, so that caller got 402. **Fix:** the function reads the payment back from Razorpay
+after capturing, and re-checks the order and amount.
+
+#### R4: low (fixed on branch). Inputs were not type-checked
+A non-string `razorpay_signature` (for example an array) could throw a 500. **Fix:** every input is now checked as a
+string with a strict format before use:
+- the payment id must be a uuid;
+- `pay_…` for the Razorpay payment id;
+- 64 hex characters for the signature.
+
+The Razorpay payment id is also checked before it goes into a Razorpay URL.
+
+#### R5: low (fixed on branch). "Payment window closed — nothing was charged" could be false
+With UPI, the customer can pay in the UPI app and then close the window. The message now says: "If money already left
+your account, do not pay again; check with QAPDA first".
+
+#### R6: medium (open, for Param). The fee booked is the configured 2%, not Razorpay's real fee
+`payments.capture` books `fee_bps` (default 200 = 2.00%) as QAPDA's cost (0027, correctly QAPDA's). Razorpay's own record,
+after capture, carries the real `fee` and `tax` (GST at 18% on the fee). On the standard plan that is about 2.36%, more on
+some cards and international cards, and 0% on some UPI. Example: ₹10,000 refill. Booked fee ₹200, Razorpay keeps about
+₹236. Escrow in the books is then ₹36 higher than the bank, and reconciliation (0060/0061) will show the gap. Booking
+`pay.fee` (and deciding whether GST on the fee is a cost or input credit) changes postings, so it is not done here. Q1.
+
+#### R7: medium (go-live, no code). Test keys on production would make test cards "pay" real orders
+On Razorpay test keys, anyone can pay with a test card, and the function would record it as real money. Decision 0041
+keeps test keys on QA only, but nothing in code stops them reaching production. **Go-live checklist:** production function
+secrets must be `rzp_live_…`. Better: at go-live, add a guard so production refuses a `rzp_test_` key. It could check
+an environment name secret, for example. This is not added now so QA keeps working unchanged.
+
+#### R8: info. Only the person who started the payment can pay it
+A payment started by the server (bot, service role) has no `created_by`, so it cannot use Razorpay. A second cashier in
+the same shop cannot finish a colleague's bill either. This is safe. It is noted in case a WhatsApp pay-link flow is
+planned (that would need the webhook or a pay link, not this function).
+
+### What the planned webhook must add (closed browser after paying)
+1. Verify `X-Razorpay-Signature` as HMAC-SHA256 over the **raw** body with the **webhook secret**, which is a separate secret
+   from the key secret. Do this before parsing. There is no user login and no `created_by` check.
+2. Handle `payment.captured` and `order.paid`. Find the QAPDA payment by `gateway_order_id = payload.payment.entity.order_id`,
+   and cross-check `notes.qapda_payment`. Apply the same amount and INR checks, then call `payments.capture_gateway`. That
+   makes the webhook and the browser verify safe to run in any order. On an `authorized` event, capture only through the same path.
+3. Remove duplicate events using `x-razorpay-event-id` (or rely on `capture_gateway`'s `'already'`). Answer 2xx quickly. Razorpay
+   retries for 24 hours.
+4. Do not mark a QAPDA payment `failed` on `payment.failed`. The customer can retry on the same order.
+5. A sweep for `created` Razorpay payments older than about 15 minutes: fetch `/orders/{id}/payments` and record a captured one
+   through `capture_gateway`. This covers missed webhooks.
+6. Later: `refund.processed` / `refund.failed` to close `payments.unmatched` rows and real refunds.
+7. Book the real fee (R6) if Param agrees.
+
+### Questions for Param
+- **Q1 (R6):** Should QAPDA's books use Razorpay's real fee per payment (and its GST) instead of a flat 2%?
+- **Q2 (R1):** Money Razorpay took for a cancelled or already-paid payment is now listed for staff. Should it be refunded
+  in full automatically (through the Razorpay API), or should staff decide each one, for example to match it to a new order?
+  Who in QAPDA staff owns that list, and how fast?
+- **Q3 (R7):** At go-live, may we add a hard guard so production refuses Razorpay test keys?
+
+### What is on branch `review/money-pr2-0064` (from `f5be6e2`)
+- `supabase/migrations/0065_money_review_0064_fixes.sql` (R1, R2). It is money code and needs its own fresh review (rule 8).
+- `db/tests/checks_0065_review.sql`.
+- `supabase/functions/razorpay/index.ts` (R1–R4).
+- `core/payments/src/index.ts` (R5).
+- `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
+- This report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

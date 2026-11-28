@@ -45,7 +45,7 @@ export async function payWithRazorpay(c: FunctionsClient, paymentId: string, lab
           .then(() => resolve({ ok: true }))
           .catch((e: Error) => resolve({ ok: false, reason: 'failed', message: e.message }));
       },
-      modal: { ondismiss: () => resolve({ ok: false, reason: 'closed', message: 'Payment window closed — nothing was charged' }) },
+      modal: { ondismiss: () => resolve({ ok: false, reason: 'closed', message: 'Payment window closed. If money already left your account, do not pay again; check with QAPDA first' }) },
     });
     rz.on('payment.failed', (r) => resolve({ ok: false, reason: 'failed', message: r.error?.description ?? 'Payment failed' }));
     rz.open();

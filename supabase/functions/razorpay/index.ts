@@ -31,14 +31,16 @@ Deno.serve(async (req) => {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
   const { data: who } = await admin.auth.getUser(token);
   if (!who?.user) return reply(401, { error: 'Log in again' });
-  let body: Record<string, string>;
+  let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply(400, { error: 'Bad request' }); }
-  const { data: p } = await admin.schema('payments').from('payments').select('*').eq('id', body.payment ?? '').maybeSingle();
+  const str = (k: string) => (typeof body?.[k] === 'string' ? (body[k] as string) : '');
+  if (!/^[0-9a-f-]{36}$/i.test(str('payment'))) return reply(404, { error: 'Payment not found' });
+  const { data: p } = await admin.schema('payments').from('payments').select('*').eq('id', str('payment')).maybeSingle();
   if (!p || p.created_by !== who.user.id) return reply(404, { error: 'Payment not found' });
   if (p.gateway !== 'razorpay') return reply(409, { error: 'This payment is not a Razorpay payment' });
-  if (p.status !== 'created') return reply(409, { error: `This payment is already ${p.status}` });
 
   if (body.action === 'order') {
+    if (p.status !== 'created') return reply(409, { error: `This payment is already ${p.status}` });
     let orderId: string = p.gateway_order_id;
     if (orderId.startsWith('order_pending_')) {
       const r = await rzp('/orders', { method: 'POST', body: JSON.stringify({ amount: p.amount_paise, currency: 'INR', receipt: String(p.id).slice(0, 40),
@@ -53,19 +55,27 @@ Deno.serve(async (req) => {
   }
 
   if (body.action === 'verify') {
-    const { razorpay_order_id: oid, razorpay_payment_id: pid, razorpay_signature: sig } = body;
-    if (!oid || !pid || !sig || oid !== p.gateway_order_id) return reply(400, { error: 'This payment answer is not for this order' });
+    const oid = str('razorpay_order_id'), pid = str('razorpay_payment_id'), sig = str('razorpay_signature');
+    if (oid !== p.gateway_order_id || !/^pay_[A-Za-z0-9]{6,40}$/.test(pid) || !/^[0-9a-f]{64}$/.test(sig))
+      return reply(400, { error: 'This payment answer is not for this order' });
     if (!sameText(await hmacHex(KEY_SECRET, `${oid}|${pid}`), sig)) return reply(400, { error: 'Payment signature does not match' });
-    // Ask Razorpay itself: right order, right amount, and captured (capture it if only authorised).
-    let pay = await (await rzp(`/payments/${pid}`)).json();
+    // Ask Razorpay itself: right order, right amount, INR, and captured.
+    const fetchPay = async () => { const r = await rzp(`/payments/${pid}`); return r.ok ? await r.json() : null; };
+    let pay = await fetchPay();
     if (pay?.order_id !== oid || Number(pay?.amount) !== Number(p.amount_paise) || pay?.currency !== 'INR') return reply(400, { error: 'Payment does not match the order' });
     if (pay.status === 'authorized') {
-      const c = await rzp(`/payments/${pid}/capture`, { method: 'POST', body: JSON.stringify({ amount: p.amount_paise, currency: 'INR' }) });
-      pay = await c.json();
+      // Capture only while QAPDA's payment is still open; an uncaptured authorisation is released by Razorpay on its own.
+      if (p.status !== 'created') return reply(409, { error: `This payment is already ${p.status} — your money was not taken and will be released by your bank` });
+      await rzp(`/payments/${pid}/capture`, { method: 'POST', body: JSON.stringify({ amount: p.amount_paise, currency: 'INR' }) });
+      pay = await fetchPay();   // read it back: a second verify running at the same time may have captured it first
     }
-    if (pay?.status !== 'captured') return reply(402, { error: `Payment is ${pay?.status ?? 'not complete'}` });
-    const { error } = await admin.schema('payments').rpc('capture', { payment: p.id, gateway_payment: pid });
+    if (pay?.status !== 'captured' || pay?.order_id !== oid || Number(pay?.amount) !== Number(p.amount_paise))
+      return reply(402, { error: `Payment is ${pay?.status ?? 'not complete'}` });
+    // Open-check and capture happen under one row lock in the database (0065). A closed or already-paid payment is listed
+    // for QAPDA staff (payments.unmatched) instead of being forgotten.
+    const { data: done, error } = await admin.schema('payments').rpc('capture_gateway', { payment: p.id, gateway_payment: pid, order_id: oid, amount: p.amount_paise });
     if (error) return reply(409, { error: error.message });
+    if (done === 'unmatched') return reply(409, { error: 'This payment was already closed or paid. QAPDA has a record of the money you paid — do not pay again.' });
     return reply(200, { ok: true });
   }
   return reply(400, { error: 'Unknown action' });

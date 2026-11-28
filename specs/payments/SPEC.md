@@ -25,4 +25,9 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
 - Apps call `payWithRazorpay` from `@qapda/payments` (opens Razorpay Checkout). Shop bill, refill, due, brand wallet
   recharge and customer checkout use it when the gateway is `razorpay`; in `mock` mode the test buttons remain.
 - QA runs on Razorpay **test** keys. Live keys go only on production after a full test (go-live guide).
+- Recording (migration 0065): the function calls `payments.capture_gateway`, which locks the payment, re-checks order and
+  amount, and records it only if still `created`. The same Razorpay payment again → "already paid" (no second posting).
+  A payment closed meanwhile (order cancelled) or a second Razorpay payment on a paid order → a row in `payments.unmatched`
+  (QAPDA staff only; no ledger entry) for staff to refund or match. An authorised (uncaptured) payment on a closed QAPDA
+  payment is not captured; Razorpay releases it.
 - Next: Razorpay webhook (signed; covers a closed browser after paying) and real refunds through the Razorpay API.
