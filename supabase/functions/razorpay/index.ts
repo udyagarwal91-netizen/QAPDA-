@@ -114,7 +114,7 @@ async function sendRefund(f: { id: string; gateway_payment_id: string; amount_pa
   if (!PAY_ID.test(f.gateway_payment_id)) { await pays().rpc('refund_result', { refund: f.id, gateway_refund: null, result: 'failed', err: 'Bad Razorpay payment id' }); return 'failed'; }
   const status = (s: string) => (s === 'processed' ? 'processed' : s === 'failed' ? 'failed' : 'sent');
   // Never refund twice: if an earlier attempt reached Razorpay, record that one instead of sending again.
-  const list = await rzpJson(`/payments/${f.gateway_payment_id}/refunds`);
+  const list = await rzpJson(`/payments/${f.gateway_payment_id}/refunds?count=100`);
   if (!list.ok || !Array.isArray(list.body?.items)) return 'unknown';   // stays 'sending'; looked up again on the next run (X1)
   const earlier = (list.body.items as { id: string; status: string; notes?: Record<string, unknown> }[]).find((x) => x?.notes?.qapda_refund === f.id);
   if (earlier) { await pays().rpc('refund_result', { refund: f.id, gateway_refund: earlier.id, result: status(earlier.status) }); return status(earlier.status); }
