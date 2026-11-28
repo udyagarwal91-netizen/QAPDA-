@@ -9,10 +9,12 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { formatINR } from '@qapda/ledger';
 import { cancelSale, createSale, offlineRef, packFresh, PAY_LABEL, ringUp, ringUpOffline, testPaymentDecision, type OfflinePack, type PayMethod, type RingUp, type SaleResult } from '@qapda/pos';
 import { parseScan } from '@qapda/inventory-qr';
+import { payWithRazorpay, type FunctionsClient } from '@qapda/payments';
+
 import { Scanner } from '../src/scanner';
 import { addBill, getPack, isOnline, queued, refreshPack, syncAll } from '../src/offline';
 import { loadSessionOrOffline, type ShopSession } from '../src/session';
-import { rpc } from '../src/supabase';
+import { rpc, supabase } from '../src/supabase';
 import { Brand, Button, Card, Field, Notice, P, Screen } from '../src/ui';
 
 type Line = Extract<RingUp, { ok: true }> & { qty: number };
@@ -149,7 +151,9 @@ export default function Sell() {
               <Button title="Customer paid (test)" busy={busy} onPress={() => void decide(true)} />
               <Button title="Payment failed (test)" variant="outline" disabled={busy} onPress={() => void decide(false)} />
             </>
-          ) : <P>Waiting for Razorpay… (order {p.gateway_order_id})</P>}
+          ) : <Button title={`Pay ${formatINR(waiting.total_paise)} with Razorpay`} busy={busy} onPress={() => { setBusy(true); setMsg(null);
+              void payWithRazorpay(supabase as unknown as FunctionsClient, p.id, 'Shop bill').then((r) => { if (r.ok) router.replace(`/invoice/${waiting.sale}`); else setMsg({ tone: 'danger', text: r.message }); })
+                .catch((e: Error) => setMsg({ tone: 'danger', text: e.message })).finally(() => setBusy(false)); }} />}
           <Button title="Cancel this bill" variant="ghost" disabled={busy} onPress={() => void giveUp()} />
         </Card>
         {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}

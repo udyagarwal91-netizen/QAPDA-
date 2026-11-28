@@ -1,5 +1,8 @@
 # Changelog — b2c
 
+## 28 Nov 2026 — Pay with Razorpay (decision 0041)
+- When the gateway is Razorpay, payment screens open Razorpay Checkout; the server verifies the payment. Test buttons stay in mock mode.
+
 ## 0.1.0 — 2026-11-27
 - Migration 0023 (money code — fresh review before merge): online orders end to end. core/b2c client. Customer web app.
   Decision 0018.

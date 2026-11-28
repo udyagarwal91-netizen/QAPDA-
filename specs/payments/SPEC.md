@@ -13,3 +13,16 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
   Razorpay order and receives the webhook (signature checked) and calls `payments.capture`. Apps never hold the secret.
 - Purpose `wallet` (migration 0029): a brand's wallet recharge; on capture `engage.recharge_paid` posts `wallet_recharge`.
   The brand owner or accounts can play the test decision for their own recharge.
+
+## Razorpay checkout (migration 0064, decision 0041)
+- Edge Function `razorpay` (server only; holds `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` as function secrets, never in apps
+  or git). Signed-in callers only.
+  - `order`: only the person who started the payment, only a `razorpay` payment still `created`. Creates the Razorpay
+    order for exactly the stored amount in INR and records it once (`payments.attach_order`, service role only).
+  - `verify`: checks the Razorpay signature (HMAC-SHA256 of `order_id|payment_id`, constant-time compare), then asks
+    Razorpay for the payment and checks order, amount and currency; captures it if only authorised; then calls
+    `payments.capture`. The browser's word alone never marks anything paid.
+- Apps call `payWithRazorpay` from `@qapda/payments` (opens Razorpay Checkout). Shop bill, refill, due, brand wallet
+  recharge and customer checkout use it when the gateway is `razorpay`; in `mock` mode the test buttons remain.
+- QA runs on Razorpay **test** keys. Live keys go only on production after a full test (go-live guide).
+- Next: Razorpay webhook (signed; covers a closed browser after paying) and real refunds through the Razorpay API.

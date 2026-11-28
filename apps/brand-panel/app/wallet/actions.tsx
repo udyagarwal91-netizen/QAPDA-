@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { rpc } from '@qapda/auth-ui';
 import { AD_PLACE_LABEL, AI_LABEL, aiRun, costBefore, recharge, rechargeProblem, sendCampaign, startAd, stopAd, testPay, type AdPlace, type AiAction, type AiResult, type Wallet } from '@qapda/engage';
 import { formatINR } from '@qapda/ledger';
+import { payWithRazorpay, type FunctionsClient } from '@qapda/payments';
 import { browserSupabase } from '@qapda/supabase';
 import { Button, Field, Input, Notice, Select } from '@qapda/ui';
 
@@ -33,9 +34,13 @@ export function Recharge({ orgId }: { orgId: string }) {
   if (paying) return (
     <div className="flex flex-col gap-2">
       <p className="text-lg font-semibold">Pay {formatINR(paying.amount)}</p>
-      {paying.test && <Notice tone="warning">TEST PAYMENT GATEWAY — no real money. The live app opens Razorpay here.</Notice>}
-      <div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void decide(true)}>Pay (test)</Button>
-        <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>Payment fails (test)</Button></div>
+      {paying.test ? (<>
+        <Notice tone="warning">TEST PAYMENT GATEWAY — no real money. The live app opens Razorpay here.</Notice>
+        <div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void decide(true)}>Pay (test)</Button>
+          <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>Payment fails (test)</Button></div>
+      </>) : <div><Button disabled={busy} onClick={() => { setBusy(true);
+          void payWithRazorpay(browserSupabase() as unknown as FunctionsClient, paying.id, 'Wallet recharge').then((r) => { if (r.ok) { setMsg({ tone: 'success', text: `${formatINR(paying.amount)} added to your wallet.` }); setPaying(null); router.refresh(); } else setMsg({ tone: 'danger', text: r.message }); })
+            .catch((e: Error) => setMsg({ tone: 'danger', text: e.message })).finally(() => setBusy(false)); }}>Pay with Razorpay</Button></div>}
     </div>
   );
   return (

@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { formatINR, myBalance, payDue, STATEMENT_STATUS, type MyBalance, type Statement } from '@qapda/ledger';
 import { mySummary } from '@qapda/engage';
+import { payWithRazorpay, type FunctionsClient } from '@qapda/payments';
 import { testPaymentDecision } from '@qapda/pos';
 import { loadSession, type ShopSession } from '../src/session';
 import { StatementDetails } from '../src/statement';
@@ -65,9 +66,13 @@ export default function Money() {
       </Card>
       {paying ? (
         <Card title={`Pay ${formatINR(paying.amount)}`}>
-          {paying.test ? <Notice tone="warning">TEST PAYMENT GATEWAY — no real money.</Notice> : null}
-          <Button title="I have paid (test)" busy={busy} onPress={() => void decide(true)} />
-          <Button title="Payment failed (test)" variant="outline" disabled={busy} onPress={() => void decide(false)} />
+          {paying.test ? (<>
+            <Notice tone="warning">TEST PAYMENT GATEWAY — no real money.</Notice>
+            <Button title="I have paid (test)" busy={busy} onPress={() => void decide(true)} />
+            <Button title="Payment failed (test)" variant="outline" disabled={busy} onPress={() => void decide(false)} />
+          </>) : <Button title={`Pay ${formatINR(paying.amount)} with Razorpay`} busy={busy} onPress={() => { setBusy(true);
+              void payWithRazorpay(supabase as unknown as FunctionsClient, paying.id, 'Due to QAPDA').then((r) => { if (r.ok) { setPaying(null); setMsg({ tone: 'success', text: 'Paid. Thank you.' }); load(); } else setMsg({ tone: 'danger', text: r.message }); })
+                .catch((e: Error) => setMsg({ tone: 'danger', text: e.message })).finally(() => setBusy(false)); }} />}
         </Card>
       ) : null}
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}

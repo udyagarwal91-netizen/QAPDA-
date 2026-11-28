@@ -1,5 +1,8 @@
 # Changelog — brand-panel
 
+## 28 Nov 2026 — Pay with Razorpay (decision 0041)
+- When the gateway is Razorpay, payment screens open Razorpay Checkout; the server verifies the payment. Test buttons stay in mock mode.
+
 ## 0.3.0 — 2026-11-25
 - Step 4: Products list, five-tab product editor (Setup, Images, SKUs, Selling units, Buyer view) with live side panel,
   Save / Go live with reasons, CSV bulk upload with per-row problems. Switches `catalog.listing`, `catalog.bulk_upload`.

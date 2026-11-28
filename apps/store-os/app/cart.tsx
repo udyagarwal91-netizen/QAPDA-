@@ -6,13 +6,14 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, View } from 'react-native';
+import { payWithRazorpay, type FunctionsClient } from '@qapda/payments';
 import { formatINR } from '@qapda/ledger';
 import { cartTotal, cancelMyOrder, firstOrderCheck, placeFirstOrder, placeRefill, placeReplace, placeUpgrade, refillCheck, refillPay, refillPrices, refillRoom, refillSuggestions, type RefillSuggestion, replaceCredit, upgradeCheck,
   type RefillMethod, type RefillPrice, type RefillResult, type RefillRoom } from '@qapda/orders';
 import { testPaymentDecision } from '@qapda/pos';
 import { clearCart, readCart, writeCart, type StoredLine } from '../src/cart';
 import { loadSession, type ShopSession } from '../src/session';
-import { rpc } from '../src/supabase';
+import { rpc, supabase } from '../src/supabase';
 import { Brand, Button, Card, Notice, P, Screen, useTheme } from '../src/ui';
 
 export default function Cart() {
@@ -105,7 +106,9 @@ export default function Cart() {
               <Button title="I have paid (test)" busy={busy} onPress={() => void decide(true)} />
               <Button title="Payment failed (test)" variant="outline" disabled={busy} onPress={() => void decide(false)} />
             </>
-          ) : <P>Waiting for Razorpay… (order {waiting.payment.gateway_order_id})</P>}
+          ) : <Button title={`Pay ${formatINR(waiting.pay_paise)} with Razorpay`} busy={busy} onPress={() => { setBusy(true); setErr(null);
+              void payWithRazorpay(supabase as unknown as FunctionsClient, waiting.payment!.id, 'Refill').then((r) => { if (r.ok) router.replace('/orders?placed=1'); else setErr(r.message); })
+                .catch(fail).finally(() => setBusy(false)); }} />}
           <Button title="Cancel this refill" variant="ghost" disabled={busy} onPress={() => void cancelMyOrder(rpc(), waiting.order, 'Cancelled before paying').then(() => router.replace('/orders')).catch(fail)} />
         </Card>
         {err && <Notice tone="danger">{err}</Notice>}

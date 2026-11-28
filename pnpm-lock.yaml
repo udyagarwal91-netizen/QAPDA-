@@ -105,6 +105,9 @@ importers:
       '@qapda/orders':
         specifier: workspace:*
         version: link:../../core/orders
+      '@qapda/payments':
+        specifier: workspace:*
+        version: link:../../core/payments
       '@qapda/supabase':
         specifier: workspace:*
         version: link:../../packages/supabase
@@ -166,6 +169,9 @@ importers:
       '@qapda/ledger':
         specifier: workspace:*
         version: link:../../core/ledger
+      '@qapda/payments':
+        specifier: workspace:*
+        version: link:../../core/payments
       '@qapda/pos':
         specifier: workspace:*
         version: link:../../core/pos
@@ -230,6 +236,9 @@ importers:
       '@qapda/orders':
         specifier: workspace:*
         version: link:../../core/orders
+      '@qapda/payments':
+        specifier: workspace:*
+        version: link:../../core/payments
       '@qapda/pos':
         specifier: workspace:*
         version: link:../../core/pos
@@ -313,6 +322,8 @@ importers:
   core/ledger: {}
 
   core/orders: {}
+
+  core/payments: {}
 
   core/pos: {}
 

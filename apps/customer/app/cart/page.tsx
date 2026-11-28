@@ -5,6 +5,7 @@ import { km, nearbyShops, placeOrder, placeOrderAt, type NearbyShop } from '@qap
 import { formatINR } from '@qapda/ledger';
 import { rpc } from '@qapda/auth-ui';
 import { testPaymentDecision } from '@qapda/pos';
+import { payWithRazorpay, type FunctionsClient } from '@qapda/payments';
 import { browserSupabase } from '@qapda/supabase';
 import { Button, Card, CardContent, Field, Input, Notice } from '@qapda/ui';
 import { Frame } from '../../lib/frame';
@@ -59,9 +60,13 @@ export default function Cart() {
       <Card><CardContent className="flex flex-col gap-3 pt-6">
         <p className="text-2xl font-semibold">{formatINR(paying.total)}</p>
         <p className="text-sm text-muted-foreground">Pay by UPI or card. No cash on delivery.</p>
-        {paying.test && <Notice tone="warning">TEST PAYMENT GATEWAY — no real money. The live app opens Razorpay here.</Notice>}
-        <Button disabled={busy} onClick={() => void decide(true)}>Pay (test)</Button>
-        <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>Payment fails (test)</Button>
+        {paying.test ? (<>
+          <Notice tone="warning">TEST PAYMENT GATEWAY — no real money. The live app opens Razorpay here.</Notice>
+          <Button disabled={busy} onClick={() => void decide(true)}>Pay (test)</Button>
+          <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>Payment fails (test)</Button>
+        </>) : <Button disabled={busy} onClick={() => { setBusy(true); setErr(null);
+            void payWithRazorpay(browserSupabase() as unknown as FunctionsClient, paying.payment, 'QAPDA order').then((r) => { if (r.ok) { save([]); router.push(`/orders/${paying.order}`); } else setErr(r.message); })
+              .catch((e: Error) => setErr(e.message)).finally(() => setBusy(false)); }}>Pay {formatINR(paying.total)} with Razorpay</Button>}
         {err && <Notice tone="danger">{err}</Notice>}
       </CardContent></Card>
     </Frame>
