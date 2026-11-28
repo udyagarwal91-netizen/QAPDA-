@@ -2146,3 +2146,104 @@ multiplies Razorpay calls.
 - `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
 - This report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0069–0070 (fresh session, 28 Nov 2026)
+Scope: commit `7c7dbda` on `claude/keen-tesla-679xam`. That covers `supabase/migrations/0069_money_review_0067_fixes.sql`
+(U2, U4, U5, U6), `0070_razorpay_sweep_closed.sql` (U8), `db/tests/checks_0069_review.sql`, the function changes since
+`246473d` in `supabase/functions/razorpay/index.ts` (U1, U7, U8) and the Admin reconciliation page (U3). I read them
+against CLAUDE.md, decision 0042, `specs/payments/SPEC.md` and the review of 0067–0068 above, and compared every
+redefined function with its 0067 version. `pnpm install`, `pnpm test` (139 passed), `pnpm db:test` (all checks passed,
+before and after my fixes) and `pnpm typecheck` were run. The function was type-checked with `deno check` (Deno 2.1.4,
+with a local stub for the esm.sh import). The qapda-qa database was not touched, and Razorpay was not called.
+
+**Verdict: Not OK to merge** (`7c7dbda` as it is). Each of U1–U7 is correct, and nothing in 0069–0070 can refund money
+twice, or refund money that belongs to an open or captured payment. But U8 is not complete. A second payment on a paid
+order was watched for only 2 hours, and it could be passed over for all of that time (V1). Under load, the sweep could
+run out of time before sending refunds (V2). With the fixes on `review/money-pr2-0069` (migration 0071, function and
+Admin edits, with checks), it is **OK to merge once 0071 has its own fresh review** (rule 8).
+
+### What holds (no change needed)
+| Check | Result |
+|---|---|
+| U1 (function) | `whole()` accepts only a JSON integer ≥ 0. `null`, `""`, a missing value or a negative are all sent as null, so `fee_for` uses the configured rate. The unmatched row then gets `fee_paise` null, and U6 books the configured rate. Correct and complete. |
+| U2 rotation | `open_gateway_payments` marks what it returns and orders by "never asked, then asked longest ago". Every open payment of the last 3 days is reached within (count ÷ 50) runs. It is `volatile` plpgsql, and supabase-js `rpc` uses POST, so it runs read-write. |
+| U2/U8 locking | Both claim queries lock with `for update skip locked` inside one statement, so a sweep never waits on a payment row that a cancel or capture holds. The outer update touches only rows its own subquery locked, so it adds no deadlock. Two sweeps at once: the second takes different rows, or the same ones again (open list, under 50 rows). That is harmless: `capture_gateway` locks the payment and answers `already`, and a second capture POST to Razorpay fails without effect. The closed list also skips anything asked about in the last 10 minutes. `payments.payments` has no triggers, so setting `gateway_checked_at` has no side effects. |
+| U4 | Only a refusal (no Razorpay refund id) is re-claimed, at most 5 times. A refund Razorpay created and then failed stays `failed`, and staff see it (U3). A row stuck in `sending` is still looked up at Razorpay before any resend. |
+| U5 cannot block a legitimate refund | The callers are `b2c.cancel` (the whole `total_paise`, which equals the payment, `0023:39/51`, before delivery only) and `refund_lines` (distinct lines, at or after delivery). Their legitimate sum can never exceed the payment, so counting failed rows never blocks one. A refusal is retried on the same row, not on a new one. Unmatched refunds (a different Razorpay payment) are left out. |
+| U6 cannot refund twice | The back-fill covers only unresolved rows, and only once per row (`source_key 'unmatched:<id>'` unique, `on conflict do nothing`, the same key as the trigger). No staff function ever resolved or captured an unmatched row. `capture_gateway` never captures a Razorpay payment that is listed as unmatched. If staff refunded one by hand, Razorpay refuses a full refund of money that is already refunded (see V6). The fee fall-back is booked once, under `gw-fee-unmatched:<id>`, on the first `processed` only. |
+| U7 | The touch moves a still-pending refund to the back of the follow-up queue. `processed` stays final. (A race with `refund.failed`: see V4.) |
+| U3 | Staff can read `payments.refunds` (RLS: QAPDA staff or the payment's own org). No money changes. (Hidden rows: see V5.) |
+| U8, closed or second money: listed and refunded exactly once | Sweep, webhook and browser verify all go through `settle`, then `capture_gateway`. That function locks the QAPDA payment row. A `failed` or `captured` row never goes back to `created`. Money on a closed order, or a captured payment other than the recorded one, is inserted into `payments.unmatched` once (`gateway_payment_id` unique, `on conflict do nothing`). The trigger then queues exactly one full refund (`source_key` unique), and the refund goes to that Razorpay payment. In any order and any number of repeats, the outcome is one row and one refund. |
+| U8, never refunds money that belongs to a payment | The recorded Razorpay payment is skipped (`x.id === p.gateway_payment_id`; a captured row always has it set). Only Razorpay-`captured` money is ever listed. An `authorized` payment on a closed or paid order is never captured by QAPDA (`released`, or skipped), so QAPDA never takes a second payment itself. `gateway_order_id` is unique, so a Razorpay order belongs to exactly one QAPDA payment. |
+| Grants | Every new or redefined function is `security definer`, `search_path = ''`, revoked from `public`, `anon` and `authenticated`, and granted to `service_role`. This is proven for both sweep lists. |
+| Ledger and paise | Neither migration writes journal rows except through `ledger.post_entry`. The only entry is the fee one (gateway_fees Dr / escrow_cash Cr, the same amount), and it is idempotent by key. There are no updates or deletes of ledger rows. Every amount is `bigint` paise, and the function passes Razorpay's integer paise. |
+
+### Findings
+#### V1: medium (fixed, 0071). A second payment on a paid order could be passed over
+`closed_gateway_payments` sorted only by "asked about longest ago". Closed payments are asked about again every rotation
+for 3 days, and every cancelled checkout counts as one. With about 240 or more of them, the rotation takes over 2 hours.
+Now take a payment that sat open for more than 15 minutes, so the open sweep had already asked about it. It was then
+paid, and it sorted behind all of those closed payments. Its 2-hour window ended before it was asked about. Also, a
+second payment that Razorpay captures more than 2 hours later (a late bank authorisation with auto-capture) was never
+looked for. In both cases the money relied on the webhook alone, which is the gap U8 set out to close.
+**Fix (0071):**
+- a payment not asked about since it was closed or paid comes first;
+- captured payments are watched for 3 days, like closed ones.
+
+The number of calls stays at 30 or fewer per run. Proven: a payment paid since its last check is picked ahead of 40
+closed payments, and one captured a day ago is still watched.
+
+#### V2: medium (fixed, function). Under load the sweep could run out of time before refunds
+One run makes these Razorpay calls, one after another:
+- up to 50 order look-ups, plus 1–3 calls for each paid order;
+- up to 30 look-ups of closed orders;
+- up to 40 calls to send refunds;
+- up to 20 refund follow-ups.
+
+That is about 90–130 calls on a normal run, and about 240 at worst. Refunds came last. A slow Razorpay or a busy run
+could reach the Edge Function's time limit (about 150 s with no reply). Refunds would then wait run after run, and that
+is the money going back to customers. **Fix:** each run sends refunds first, then follows up sent ones, then checks open
+and closed payments. It starts no new Razorpay call after 100 s. Work it does not reach is safe: a claimed refund is
+looked up at Razorpay before any resend, and a payment is simply asked about on a later run. Call volume is unchanged.
+
+#### V3: low (fixed, function). Only the first captured payment on an open order was tried
+The open sweep settled only `items.find(captured)`. Suppose an order has a payment that is already listed (an owner
+refused to record it, and the payment stays open), and the customer then pays again. If Razorpay listed the old payment
+first, every sweep picked it again ('unmatched', no change). The new money was then neither recorded nor refunded
+without the webhook. **Fix:** every captured payment on an open order is settled. The first is recorded; any other is
+listed and refunded. An authorised payment is still captured only when none was captured.
+
+#### V4: low (fixed, 0071). A failed refund could be turned back to `sent`
+The U7 touch can land after a `refund.failed` webhook (Razorpay answered "pending" just before the refund failed). It then
+rewrote the final `failed` as `sent` and cleared the error. The next follow-up would find `failed` again, so no money
+moved, but for that time staff saw a wrong status. **Fix:** once a refund has failed at Razorpay, `sent` does not change
+it. Proven.
+
+#### V5: low (fixed, Admin). New failed refunds could be hidden
+The card showed the 100 oldest refunds not yet `processed`. Failed refunds never leave that list (there is no way to
+close one), and normal refunds stay `sent` for 5–7 days. Once there were 100 of them, a new failure was not shown, and the
+badge stopped at 100. **Fix:** failed refunds are listed first, newest first, then the refunds in progress, oldest first.
+Both have exact counts on the badge. No money changes.
+
+#### V6: low (open, for Param or staff). Unmatched money refunded by hand before 0067
+The U6 back-fill queues a refund for these rows. Razorpay refuses it (the money is already refunded), so it shows as
+`failed` for good, and nothing records that it was handled. The fee Razorpay kept on those payments is never booked, so
+`gateway_fees` is understated by that amount. No money is paid twice. This affects only rows written by 0065/0066, which
+is QA data unless they also exist on production. A staff action to close a failed refund (and book the fee) is a new
+feature, so it is not added here. Until then, staff can see these rows in Admin → Reconciliation.
+
+### Still open
+- Decision 0042 §2: the name of the staff member who watches Admin → Reconciliation.
+- Before live keys: confirm the webhook is active on the live account (payment.captured, payment.authorized, order.paid,
+  refund.processed, refund.failed). The sweep is now a full back-up for 3 days after each payment is opened, closed or paid.
+  Money paid on a payment left open for more than 3 days still relies on the webhook.
+
+### What is on branch `review/money-pr2-0069` (from `7c7dbda`)
+- `supabase/migrations/0071_money_review_0069_fixes.sql` (V1, V4). This is money code and needs its own fresh review
+  (rule 8).
+- `db/tests/checks_0071_review.sql`.
+- `supabase/functions/razorpay/index.ts` (V2, V3). It must be redeployed with verify_jwt off.
+- `apps/admin/app/reconciliation/page.tsx` (V5).
+- `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
+- This report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

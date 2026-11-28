@@ -127,31 +127,20 @@ async function sendRefund(f: { id: string; gateway_payment_id: string; amount_pa
 async function sweep(): Promise<Response> {
   const out = { payments: {} as Record<string, number>, refunds: {} as Record<string, number> };
   const count = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
-  const { data: open } = await pays().rpc('open_gateway_payments');
-  for (const p of (open ?? []) as Row[]) {
-    const r = await rzpJson(`/orders/${p.gateway_order_id}/payments`);
-    if (!r.ok) { count(out.payments, 'unknown'); continue; }
-    const items = (r.body?.items ?? []) as Pay[];
-    const best = items.find((x) => x.status === 'captured') ?? items.find((x) => x.status === 'authorized');
-    if (!best || !PAY_ID.test(best.id)) { count(out.payments, 'not_paid'); continue; }
-    count(out.payments, await settle({ ...p, status: 'created' }, best.id));
-  }
-  // Closed or just-paid payments: any other money Razorpay took on their orders is listed and refunded (0070, U8).
-  const { data: closed } = await pays().rpc('closed_gateway_payments');
-  for (const p of (closed ?? []) as (Row & { gateway_payment_id: string | null })[]) {
-    const r = await rzpJson(`/orders/${p.gateway_order_id}/payments`);
-    if (!r.ok) { count(out.payments, 'unknown'); continue; }
-    for (const x of (r.body?.items ?? []) as Pay[]) {
-      if (x.status !== 'captured' || !PAY_ID.test(x.id) || x.id === p.gateway_payment_id) continue;
-      count(out.payments, 'late_' + await settle(p, x.id));
-    }
-  }
+  // Stop starting new Razorpay calls after 100 s, well inside the Edge Function's limit (review of 0069, V2). Work not
+  // reached waits for the next run: a claimed refund is looked up at Razorpay before any resend, a payment is asked again.
+  const deadline = Date.now() + 100_000, late = () => Date.now() > deadline;
+  // Money going back first, so a busy run never starves refunds (V2).
   const { data: due } = await pays().rpc('refunds_to_send', { max_rows: 20 });
-  for (const f of (due ?? []) as { id: string; gateway_payment_id: string; amount_paise: number }[]) count(out.refunds, await sendRefund(f));
+  for (const f of (due ?? []) as { id: string; gateway_payment_id: string; amount_paise: number }[]) {
+    if (late()) { count(out.refunds, 'deferred'); continue; }
+    count(out.refunds, await sendRefund(f));
+  }
   // Refunds Razorpay accepted but has not finished: ask again (so nothing depends on the webhook alone).
-  const { data: sent } = await pays().from('refunds').select('id, gateway_refund_id').eq('status', 'sent')
+  const { data: sent } = late() ? { data: [] } : await pays().from('refunds').select('id, gateway_refund_id').eq('status', 'sent')
     .lt('updated_at', new Date(Date.now() - 5 * 60_000).toISOString()).order('updated_at').limit(20);
   for (const f of (sent ?? []) as { id: string; gateway_refund_id: string }[]) {
+    if (late()) break;
     if (!/^rfnd_[A-Za-z0-9]{6,40}$/.test(f.gateway_refund_id ?? '')) continue;
     const r = await rzpJson(`/refunds/${f.gateway_refund_id}`);
     if (!r.ok || !r.body?.status) { count(out.refunds, 'unknown'); continue; }
@@ -161,6 +150,30 @@ async function sweep(): Promise<Response> {
     } else {   // touch it so the next run asks about the next 20 (normal refunds take days)
       await pays().rpc('refund_result', { refund: f.id, gateway_refund: f.gateway_refund_id, result: 'sent' });
       count(out.refunds, 'still_pending');
+    }
+  }
+  const { data: open } = late() ? { data: [] } : await pays().rpc('open_gateway_payments');
+  for (const p of (open ?? []) as Row[]) {
+    if (late()) break;
+    const r = await rzpJson(`/orders/${p.gateway_order_id}/payments`);
+    if (!r.ok) { count(out.payments, 'unknown'); continue; }
+    const items = ((r.body?.items ?? []) as Pay[]).filter((x) => PAY_ID.test(x?.id ?? ''));
+    // Every captured payment is recorded or listed (V3: the first may already be listed); an authorised one is
+    // captured only when none was captured, so QAPDA never takes a second payment itself.
+    const captured = items.filter((x) => x.status === 'captured');
+    const tryThese = captured.length ? captured : items.filter((x) => x.status === 'authorized').slice(0, 1);
+    if (!tryThese.length) { count(out.payments, 'not_paid'); continue; }
+    for (const x of tryThese) count(out.payments, await settle({ ...p, status: 'created' }, x.id));
+  }
+  // Closed or paid payments: any other money Razorpay took on their orders is listed and refunded (0070/0071, U8).
+  const { data: closed } = late() ? { data: [] } : await pays().rpc('closed_gateway_payments');
+  for (const p of (closed ?? []) as (Row & { gateway_payment_id: string | null })[]) {
+    if (late()) break;
+    const r = await rzpJson(`/orders/${p.gateway_order_id}/payments`);
+    if (!r.ok) { count(out.payments, 'unknown'); continue; }
+    for (const x of (r.body?.items ?? []) as Pay[]) {
+      if (x.status !== 'captured' || !PAY_ID.test(x.id) || x.id === p.gateway_payment_id) continue;
+      count(out.payments, 'late_' + await settle(p, x.id));
     }
   }
   return reply(200, out);

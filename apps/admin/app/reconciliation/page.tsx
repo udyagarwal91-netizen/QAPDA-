@@ -19,9 +19,14 @@ export default async function Recon({ searchParams }: { searchParams: Promise<{ 
     .is('resolved_at', null).order('created_at', { ascending: false }).limit(100);
   const unmatched = (um.data ?? []) as { id: string; org_id: string; amount_paise: number; reason: string; gateway_payment_id: string; created_at: string }[];
   // Customer and automatic refunds Razorpay has not confirmed yet (decision 0042: staff see every case).
-  const rf = await sb.schema('payments').from('refunds')
-    .select('id, org_id, amount_paise, reason, status, attempts, last_error, gateway_refund_id, created_at')
-    .neq('status', 'processed').order('created_at', { ascending: true }).limit(100);
+  // Failed ones first, newest first, so a new failure is never hidden behind older ones (review of 0069, V5).
+  const cols = 'id, org_id, amount_paise, reason, status, attempts, last_error, gateway_refund_id, created_at';
+  const [rfFailed, rfOpen] = await Promise.all([
+    sb.schema('payments').from('refunds').select(cols, { count: 'exact' }).eq('status', 'failed').order('created_at', { ascending: false }).limit(100),
+    sb.schema('payments').from('refunds').select(cols, { count: 'exact' }).in('status', ['queued', 'sending', 'sent']).order('created_at', { ascending: true }).limit(100),
+  ]);
+  const rf = { error: rfFailed.error ?? rfOpen.error, data: [...(rfFailed.data ?? []), ...(rfOpen.data ?? [])] };
+  const refundCount = (rfFailed.count ?? 0) + (rfOpen.count ?? 0), failedCount = rfFailed.count ?? 0;
   const refunds = (rf.data ?? []) as { id: string; org_id: string; amount_paise: number; reason: string; status: string; attempts: number; last_error: string | null; gateway_refund_id: string | null; created_at: string }[];
   const orgIds = [...new Set([...unmatched.map((u) => u.org_id), ...refunds.map((f) => f.org_id)])];
   const orgs = orgIds.length ? (await sb.schema('identity').from('organisations').select('id, name').in('id', orgIds)).data ?? [] : [];
@@ -44,7 +49,7 @@ export default async function Recon({ searchParams }: { searchParams: Promise<{ 
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Refunds not yet confirmed by Razorpay <Badge tone={refunds.some((f) => f.status === 'failed') ? 'danger' : refunds.length ? 'warning' : 'success'}>{refunds.length}</Badge></CardTitle>
+            <CardTitle>Refunds not yet confirmed by Razorpay <Badge tone={failedCount ? 'danger' : refundCount ? 'warning' : 'success'}>{failedCount ? `${failedCount} failed · ${refundCount}` : refundCount}</Badge></CardTitle>
             <CardDescription>Money going back to a customer's payment (cancelled order, Try and Buy at the door, customer return) or unmatched money. Sent every 15 minutes; normal refunds take 5–7 days at the bank. A failed one needs staff: check it in the Razorpay dashboard.</CardDescription>
           </CardHeader>
           <CardContent className="text-sm">{rf.error ? <p className="text-destructive">{rf.error.message}</p> : refunds.length === 0 ? <p className="text-muted-foreground">None.</p>

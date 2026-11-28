@@ -1,5 +1,13 @@
 # core/payments — changelog
 
+## 28 Nov 2026 — Money review of 0069–0070 (0071)
+- The closed-payments sweep looks first at payments paid or closed since they were last asked about, and watches captured
+  payments for 3 days (was 2 hours), so a second payment is not left to the webhook alone. A refund Razorpay failed can no
+  longer be turned back to `sent` by a late "still pending" answer.
+- Function: the sweep sends refunds first and stops starting Razorpay calls after 100 s; on an open payment every captured
+  Razorpay payment is recorded or listed, not only the first. Admin → Reconciliation shows failed refunds first, with counts.
+- Checks: `db/tests/checks_0071_review.sql`.
+
 ## 28 Nov 2026 — Money review of 0067–0068 (0069)
 - The sweep rotates through open Razorpay payments (`gateway_checked_at`), so old abandoned checkouts cannot hide a
   paid-but-unrecorded one. A refund Razorpay itself failed is no longer re-sent; staff see it. Refunds of one payment are

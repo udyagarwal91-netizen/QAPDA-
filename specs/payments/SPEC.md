@@ -56,3 +56,9 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
   Razorpay created and then failed stays `failed` for staff. Refunds are capped at the payment counting every refund but
   unmatched ones. On a processed unmatched refund without a Razorpay fee, the configured rate is booked. Admin →
   Reconciliation lists every refund not yet `processed`, with its status and error.
+- Review of 0069 (migration 0070, 0071): the sweep also asks Razorpay about payments closed or captured in the last 3 days
+  (`payments.closed_gateway_payments`, at most 30 per run; those not asked since they closed or were paid come first). Any
+  other captured Razorpay payment on their orders is listed in `payments.unmatched` and refunded in full. Each run sends
+  refunds first, then follows up sent ones, then checks open and closed payments, and starts no Razorpay call after 100 s.
+  On an open payment every captured Razorpay payment is recorded or listed; an authorised one is captured only when none
+  was captured.
