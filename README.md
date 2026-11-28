@@ -79,6 +79,10 @@ pnpm build       # build the web apps
 pnpm dev:admin   # run Admin on http://localhost:3001 (Brand Panel: pnpm dev:brand, port 3002)
 ```
 
+## Going live
+Everything that needs no outside account is built and merged. What Param connects next (Razorpay, WhatsApp provider,
+AI model, maps, Expo, domain, production database) and the business inputs still owed: `docs/go-live/README.md`.
+
 ## Next phase
 
 See `specs/platform/BUILD-PLAN.md`. The next slice needs the accounts listed there.

@@ -51,3 +51,6 @@
 
 ## Quality watch — 2026-11-27
 - Riders: quality watch per shop product sold online (rating, complaints), suggest price, pause / resume. Migration 0040, decision 0030.
+
+## Overdue disputes — 2026-11-28
+- Settlements: a dispute open for more than 7 days is marked "Over 7 days — decide now" (PRD 20.5; review of 0063, Q1).

@@ -36,7 +36,7 @@ export default async function Settlements() {
             <CardHeader><CardTitle>Disputed statements ({disputes.length})</CardTitle><CardDescription>Held: no payout or recovery until decided. Decide within 7 days from the piece scan log (PRD 20.5).</CardDescription></CardHeader>
             <CardContent className="flex flex-col gap-3">{disputes.map((d) => (
               <div key={d.statement_id} className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm">
-                <span><b>{name.get(d.org_id) ?? 'Party'}</b> · raised {when(d.raised_at)} · “{d.reason}”</span>
+                <span><b>{name.get(d.org_id) ?? 'Party'}</b> · raised {when(d.raised_at)} · “{d.reason}”{Date.now() - Date.parse(d.raised_at) > 7 * 86400_000 ? <Badge tone="danger">Over 7 days — decide now</Badge> : null}</span>
                 <DecideDispute id={d.statement_id} />
               </div>))}
             </CardContent>
