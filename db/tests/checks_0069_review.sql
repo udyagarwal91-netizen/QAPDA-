@@ -86,3 +86,24 @@ do $$ begin
 end $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
+
+-- 0070 (U8): recently closed and just-captured Razorpay payments are offered to the sweep, rotating, server only.
+reset role;
+do $$ declare p uuid; n int; begin
+  insert into payments.payments (org_id, purpose, ref_id, amount_paise, method, gateway, gateway_order_id, status, decided_at, failure_reason)
+    values ('10000000-0000-0000-0000-00000000000a', 'wallet', gen_random_uuid(), 50000, 'upi', 'razorpay', 'order_T70CLOSED001', 'failed', now() - interval '1 hour', 'test') returning id into p;
+  select count(*) into n from payments.closed_gateway_payments() c where c.id = p;
+  assert n = 1, 'closed payment offered';
+  select count(*) into n from payments.closed_gateway_payments() c where c.id = p;
+  assert n = 0, 'not offered again within 10 minutes';
+  update payments.payments set decided_at = now() - interval '4 days', gateway_checked_at = null where id = p;
+  select count(*) into n from payments.closed_gateway_payments() c where c.id = p;
+  assert n = 0, 'older than 3 days: not offered';
+  raise notice 'ok: the sweep checks recently closed Razorpay payments for money paid late, in rotation';
+end $$;
+set role authenticated;
+do $$ begin
+  begin perform payments.closed_gateway_payments(); raise exception 'FAIL: user ran the sweep list';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;

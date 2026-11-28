@@ -136,6 +136,16 @@ async function sweep(): Promise<Response> {
     if (!best || !PAY_ID.test(best.id)) { count(out.payments, 'not_paid'); continue; }
     count(out.payments, await settle({ ...p, status: 'created' }, best.id));
   }
+  // Closed or just-paid payments: any other money Razorpay took on their orders is listed and refunded (0070, U8).
+  const { data: closed } = await pays().rpc('closed_gateway_payments');
+  for (const p of (closed ?? []) as (Row & { gateway_payment_id: string | null })[]) {
+    const r = await rzpJson(`/orders/${p.gateway_order_id}/payments`);
+    if (!r.ok) { count(out.payments, 'unknown'); continue; }
+    for (const x of (r.body?.items ?? []) as Pay[]) {
+      if (x.status !== 'captured' || !PAY_ID.test(x.id) || x.id === p.gateway_payment_id) continue;
+      count(out.payments, 'late_' + await settle(p, x.id));
+    }
+  }
   const { data: due } = await pays().rpc('refunds_to_send', { max_rows: 20 });
   for (const f of (due ?? []) as { id: string; gateway_payment_id: string; amount_paise: number }[]) count(out.refunds, await sendRefund(f));
   // Refunds Razorpay accepted but has not finished: ask again (so nothing depends on the webhook alone).
