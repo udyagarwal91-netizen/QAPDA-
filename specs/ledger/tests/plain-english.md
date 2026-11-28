@@ -39,3 +39,6 @@ Each line is a situation and the result you should see. Every one is also an aut
    shows Opening balance ₹3,000, the ₹2,000 of lines, Closing balance ₹5,000, On earlier statements ₹3,000 — it adds up.
 6. (0061) Shop pays a due by UPI, cancels, pays again and it goes through → Reconciliation shows no mismatch for the
    cancelled try. A payment whose ledger entry is for a different amount shows "ledger entry amount differs".
+7. (0063) Shop owes a ₹150 due, now past its date → Refill is blocked. Dispute it → Refill opens again while QAPDA checks.
+   Admin decides "due stands" → Recover from fee is refused for 3 days ("The shop has until …"); Refill stays open until then.
+8. (0063) After the decision, Dispute the same statement again → "This statement is already disputed".

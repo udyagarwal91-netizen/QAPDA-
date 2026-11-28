@@ -130,3 +130,5 @@
 ## Disputed due clock — 2026-11-28
 - Migration 0063 (money code): `refill_blocked` ignores dues under an open dispute; `decide_dispute` gives an open due 3
   fresh days from the decision. Decision 0040 (Param).
+- Fresh money review of 0063 (docs/reviews/money-review-pr2.md, "Review of 0063"): OK to merge. Added
+  `db/tests/checks_0064.sql` (part-recovered / paid dues keep their date; no second dispute) and SPEC / test-script lines.
