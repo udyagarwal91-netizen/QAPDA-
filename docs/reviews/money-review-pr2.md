@@ -1855,3 +1855,94 @@ planned (that would need the webhook or a pay link, not this function).
 - `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
 - This report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0065 (fresh session, 28 Nov 2026)
+Scope: commit `e1825fb`. That covers `supabase/migrations/0065_money_review_0064_fixes.sql` (`payments.capture_gateway` and
+`payments.unmatched`), `db/tests/checks_0065_review.sql`, and the changes to `supabase/functions/razorpay/index.ts` and
+`core/payments/src/index.ts`. I read them against decisions 0041 and 0027, `specs/payments/SPEC.md`, the R1–R8 findings
+above, `payments.capture` (`0035:11`), `payments.void_if_open` (`0020:240`), every caller of `void_if_open`, and the five
+owner handlers (`pos.payment_captured`, `orders.refill_paid`, `settle.due_paid`, `b2c.order_paid`, `engage.recharge_paid`).
+`pnpm install`, `pnpm test` (139 passed), `pnpm db:test` (all checks passed, before and after the fixes) and `pnpm typecheck`
+were run locally. I also ran a two-session race test on a throwaway local Postgres. The qapda-qa database was not touched,
+and Razorpay was not called. The Deno function could not be type-checked, because there is no Deno here.
+
+**Verdict: Not OK to merge** (`e1825fb` as it is). R1 is not fully closed. Under a cancel at the same moment, a customer's
+money can still be taken by Razorpay and then recorded nowhere (S1, proven below). Migration 0066 and the function edit on
+`review/money-pr2-0065` fix it. With them, it is **OK to merge once 0066 has its own fresh review** (rule 8). Before Razorpay
+is used beyond QA, S5 also needs an Admin screen, and Param still has to answer Q1–Q3.
+
+### What holds in 0065 (no change needed)
+| Check | Result |
+|---|---|
+| Nothing paid without real money | `capture_gateway` is reached only after the signature check, and only after Razorpay's own record shows `captured`, the same order, the same amount and INR. It is `service_role` only (proven). Apps and the public cannot call it. |
+| No double posting | The payment row is locked. The same Razorpay payment again answers `'already'`. A different Razorpay payment on a paid order goes to `unmatched` and posts nothing. The ledger idempotency keys still stop any repeat (proven in `checks_0065_review.sql`). |
+| Closed payment | A `failed` (voided) payment is never revived. The money is listed with the reason. The function does not capture an `authorized` payment once the QAPDA payment is closed. |
+| R2 retry | A retried verify now answers 200 ("paid"), not 409. The cashier is not pushed to take the money twice. |
+| R3, R4 | Razorpay's record is read back after capture. Inputs are checked as strings with strict formats before use. Both are correct. |
+| `payments.unmatched` | It has `org_id` (FK to organisations) and RLS is on. The select policy is `identity.is_qapda_staff()` only. `public`, `anon` and `authenticated` have no insert, update or delete, and `service_role` writes. One row per Razorpay payment (unique). Amount is `bigint` paise with `> 0`. It is not a ledger table, so append-only is not affected. Nothing is posted for unmatched money. |
+| Money | Integer paise throughout. 0065 posts no journal entry of its own. |
+| Feature switch | Unchanged: Razorpay is used only when `payment_gateway.mode = 'razorpay'`. |
+
+### Findings
+#### S1: high (fixed on branch). A cancel at the same moment deadlocks, and when capture loses, the money is lost
+`capture_gateway` locks the **payment** row first. Then `payments.capture` calls the owner, which locks **its own** row
+(bill, refill, due, b2c order or recharge). Every cancel path locks the other way round: `b2c.cancel` (`0035:37`),
+`orders.cancel_my_order` (`0020:262`), `settle.pay_due` (`0048:16`) and `settle.void_statement` (`0044:80`) lock the owner
+row, then call `payments.void_if_open`. If the two overlap, Postgres detects a deadlock and aborts one of them.
+- If **capture** is aborted, its whole call rolls back, including any `unmatched` row. The function returns 409
+  "deadlock detected". The cancel then commits and voids the payment. Razorpay has the money, the payment is `failed`, and
+  nothing is listed. This is exactly the R1 loss.
+- Reproduced on a local test database with two sessions (cancel-style lock order against `capture_gateway`). The capture
+  side got `ERROR: deadlock detected`. Afterwards the payment was `failed`, `gateway_payment_id` was empty, and there were
+  0 `unmatched` rows.
+- The same loss happens for any other error raised while recording. For example, an owner refuses the money ("Recharge
+  not found for this payment") and the whole call rolls back with nothing listed.
+
+**Fix (0066 + function):**
+- A lock clash (deadlock, serialisation failure, lock timeout, cancel) is passed back unchanged. The function retries the
+  whole call up to 3 more times. Once the cancel has committed, the retry finds the payment closed and lists the money.
+- Any other recording error is caught in a sub-transaction. The owner's half-done work is rolled back, the money is listed
+  as "Paid but could not be recorded: …", and nothing is posted.
+- A Razorpay payment that is already listed is never recorded later by a retry. It stays with staff, so it cannot be
+  refunded and recorded both (Q2).
+- I re-ran the race against 0066. When capture loses, the retry answers `unmatched`, the payment is `failed`, and there is 1
+  row for staff. When cancel loses, the capture is `captured` and there are 0 rows. The cancel errors and can be retried;
+  `b2c.cancel` then refunds as before.
+- `checks_0066_review.sql` proves the following. A refused payment is listed once with its reason and is not marked paid.
+  Nothing is posted for it. A retry stays listed and does not record the money.
+
+#### S2: low (fixed on branch). The database's amount check compared QAPDA's amount with itself
+The function passed `p.amount_paise` (QAPDA's own number) to `capture_gateway`, so the check `p.amount_paise <> amount`
+could never fail. The function's own check against Razorpay held, so this was not exploitable. **Fix:** the function now
+passes Razorpay's `pay.amount`, so the database check is a real second check.
+
+#### S3: low (fixed on branch). The checks were not null-safe
+`p.gateway_order_id <> null` is not true, so a missing order id or amount passed the check. A missing Razorpay payment id
+also passed the format check (`null !~ …`). Only the server can call this function, and it always sends values. **Fix:**
+missing inputs are refused, and the comparisons use `is distinct from` (proven).
+
+#### S4: low (open, no change). A cancel that loses the clash shows an error
+When the cancel side is the one aborted, the shop or customer sees a database error on "Cancel". Trying again works: the
+order is then paid, and `b2c.cancel` refunds it as before. A cleaner fix is a single lock order for all owners, which is a
+cross-module change. It is left for the webhook work.
+
+#### S5: medium (open, before Razorpay goes beyond QA). Nobody can see the unmatched list yet
+Rows are written and staff may read them, but no Admin screen shows `payments.unmatched`, and there is no way to mark a row
+resolved: `resolved_*` can be written only by the service role. Until a screen exists, "listed for staff" means a staff
+member has to run a query. This needs Q2's answer (refund or match, and who owns the list). It is not a code fix here.
+
+#### S6: info. A payment can still go unrecorded if all retries fail
+If all 4 attempts hit a lock clash, or the function crashes after Razorpay captured the money, the customer is told "do not
+pay again; ask QAPDA to check this payment", but nothing is listed. Only the planned webhook and sweep (items 2 and 5 above)
+close this. They should be in place before live keys.
+
+### Questions for Param
+None new. Q1–Q3 above still stand. S5 depends on Q2.
+
+### What is on branch `review/money-pr2-0065` (from `e1825fb`)
+- `supabase/migrations/0066_money_review_0065_fixes.sql` (S1, S3). This is money code and needs its own fresh review (rule 8).
+- `db/tests/checks_0066_review.sql` (S1, S3; it also proves QAPDA staff can read the unmatched list).
+- `supabase/functions/razorpay/index.ts` (S1 retry, S2).
+- `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
+- This report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

@@ -73,7 +73,17 @@ Deno.serve(async (req) => {
       return reply(402, { error: `Payment is ${pay?.status ?? 'not complete'}` });
     // Open-check and capture happen under one row lock in the database (0065). A closed or already-paid payment is listed
     // for QAPDA staff (payments.unmatched) instead of being forgotten.
-    const { data: done, error } = await admin.schema('payments').rpc('capture_gateway', { payment: p.id, gateway_payment: pid, order_id: oid, amount: p.amount_paise });
+    // Razorpay's own amount goes to the database, which checks it again against the payment (0066, S2). A lock clash with a
+    // cancel at the same moment (0066, S1) is retried: once the cancel has committed, the retry lists the money for staff.
+    const transient = new Set(['40P01', '40001', '55P03']);
+    let done: unknown = null, error: { code?: string; message: string } | null = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, 150 * attempt));
+      ({ data: done, error } = await admin.schema('payments').rpc('capture_gateway', { payment: p.id, gateway_payment: pid, order_id: oid, amount: Number(pay.amount) }));
+      if (!error || !transient.has(error.code ?? '')) break;
+    }
+    if (error && transient.has(error.code ?? ''))
+      return reply(503, { error: 'Your payment reached Razorpay but QAPDA could not record it yet. Do not pay again; ask QAPDA to check this payment.' });
     if (error) return reply(409, { error: error.message });
     if (done === 'unmatched') return reply(409, { error: 'This payment was already closed or paid. QAPDA has a record of the money you paid — do not pay again.' });
     return reply(200, { ok: true });

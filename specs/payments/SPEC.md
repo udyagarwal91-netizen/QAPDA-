@@ -30,4 +30,7 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
   A payment closed meanwhile (order cancelled) or a second Razorpay payment on a paid order → a row in `payments.unmatched`
   (QAPDA staff only; no ledger entry) for staff to refund or match. An authorised (uncaptured) payment on a closed QAPDA
   payment is not captured; Razorpay releases it.
+- Migration 0066: if recording fails for any other reason (the owner refuses the money), it is listed in
+  `payments.unmatched` too, never lost. A clash with a cancel at the same moment is retried by the function. Money already
+  listed stays with staff and is not recorded by a later retry.
 - Next: Razorpay webhook (signed; covers a closed browser after paying) and real refunds through the Razorpay API.

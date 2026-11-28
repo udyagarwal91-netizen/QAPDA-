@@ -1,5 +1,14 @@
 # core/payments — changelog
 
+## 28 Nov 2026 — Money review of 0065 (0066)
+- `payments.capture_gateway`: if recording the money fails (the bill, refill, due, order or recharge refuses it), the
+  Razorpay payment is listed in `payments.unmatched` instead of being lost; nothing is posted. A lock clash with a cancel
+  at the same moment is passed back, and the function retries (then the money is recorded, or listed if the cancel won).
+  A Razorpay payment already listed is never recorded later by a retry; it stays with staff. Missing inputs are refused.
+- Function: sends Razorpay's own amount to the database check; retries a lock clash up to 3 times, then answers
+  "do not pay again; ask QAPDA to check".
+- Checks: `db/tests/checks_0066_review.sql` (also proves QAPDA staff can read the unmatched list).
+
 ## 28 Nov 2026 — Money review of 0064 (0065)
 - `payments.capture_gateway` (server only): checks the payment is still open and records it under one row lock; a retried
   verify of the same Razorpay payment answers "paid".
