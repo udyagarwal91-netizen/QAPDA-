@@ -96,8 +96,18 @@ do $$ begin
 end $$;
 
 -- Replace order: up to the credit, no money.
+-- Since 0057 (Param, decision 0038) a shop whose Refund box is on its way cannot place Replace orders. Shop F sent one
+-- above, so: check the refusal, then treat that exit box as not sent for the rest of this test only, and put it back.
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
+do $$ begin
+  begin perform orders.place_replace('10000000-0000-0000-0000-00000000000f', pg_temp.box1()); raise exception 'FAIL: replace while leaving';
+  exception when raise_exception then if sqlerrm like 'FAIL:%' then raise; end if; assert sqlerrm like '%Refund box is on its way%', sqlerrm; end;
+  raise notice 'ok: a shop whose Refund box is on its way cannot place Replace orders (decision 0038)';
+end $$;
+reset role;
+update orders.returns set status = 'cancelled' where id = current_setting('qapda.ret_e')::uuid;   -- test only, restored below
+set role authenticated;
 do $$ declare o uuid; n int := (select count(*) from ledger.journal_entries); begin
   assert orders.replace_credit('10000000-0000-0000-0000-00000000000f') = 120000, 'credit ₹1,200';
   o := orders.place_replace('10000000-0000-0000-0000-00000000000f', pg_temp.box1());
@@ -108,6 +118,7 @@ do $$ declare o uuid; n int := (select count(*) from ledger.journal_entries); be
   raise notice 'ok: replace credit buys fast sellers of equal value; no credit, no replace';
 end $$;
 reset role;
+update orders.returns set status = 'inspected' where id = current_setting('qapda.ret_e')::uuid;   -- restored
 do $$ begin
   assert (select count(*) from ledger.journal_entries where kind in ('refill_paid') and order_id in (select id from orders.b2b_orders where kind = 'replace')) = 0, 'replace posts no money';
   raise notice 'ok: a replace order moves no money';

@@ -138,5 +138,5 @@ export function Sponsor({ orgId, products, rate, wallet }: { orgId: string; prod
 
 export function StopAd({ id }: { id: string }) {
   const router = useRouter();
-  return <Button size="sm" variant="outline" onClick={() => { if (window.confirm('Stop this placement? The ad stops showing now. Today’s charge is not refunded; later days are not charged.')) void stopAd(rpc(browserSupabase()), id).then(() => router.refresh()); }}>Stop</Button>;
+  return <Button size="sm" variant="outline" onClick={() => { if (window.confirm('Stop this placement? It keeps showing until midnight (today is paid); later days are not charged.')) void stopAd(rpc(browserSupabase()), id).then(() => router.refresh()); }}>Stop</Button>;
 }

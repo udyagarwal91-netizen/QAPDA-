@@ -55,3 +55,6 @@
 
 ## Money review of 0051 / 0052 / 0053 — 2026-11-27
 - Migration 0054: `shop_exiting` counts an exit box only once it is sent (M1). SPEC: `replace_credit` by brand part (0053).
+
+## Replace closed on exit — 2026-11-28
+- Migration 0057 (money code): `place_replace` refuses once the shop's Refund box is sent / received or the shop has exited. Decision 0038 (Param).

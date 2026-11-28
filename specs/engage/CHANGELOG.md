@@ -31,3 +31,7 @@
 ## 0.3.4 — 2026-11-27
 - Migration 0056 (money code, from the money review of 0055): a placement can be bought only while `engage.ads` is on for
   everyone. A brand switched on by itself no longer pays day 1 for a placement customers cannot see (R1).
+
+## 0.4.0 — 2026-11-28
+- Migration 0057 (money code): a placement whose product is not live is paused with no charge; a placement stopped
+  today keeps showing until midnight (no further charge). Decision 0038 (Param).
