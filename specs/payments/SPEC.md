@@ -37,3 +37,17 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
   it answers "do not pay again; ask QAPDA to check this payment" (never a bare error the app shows as failed). A statement
   timeout is retried like a lock clash.
 - Next: Razorpay webhook (signed; covers a closed browser after paying) and real refunds through the Razorpay API.
+
+## Real fee, refunds, webhook, sweep (migrations 0067–0068, decision 0042)
+- Fee: `payments.capture_gateway(…, fee, tax)` books Razorpay's own `fee` (incl. GST) via `payments.capture_with_fee`;
+  `gateway_tax_paise` keeps the GST part. `payments.fee_for` falls back to the configured rate.
+- `payments.refunds`: one row per gateway refund (queued → sending → sent → processed / failed; `source_key` unique).
+  `payments.request_refund` is called by the owning module (b2c cancel, Try and Buy at the door, customer return).
+  Unmatched money is queued for a full refund automatically (trigger). Refunds never exceed the payment.
+  On `processed` for unmatched money, the fee Razorpay kept is booked as `gateway_fee` (`gw-fee-unmatched:`).
+- Function `razorpay` (verify_jwt off; every route checks its caller): webhook (HMAC of the raw body with
+  `RAZORPAY_WEBHOOK_SECRET`; payment.captured / authorized / order.paid / refund.processed / refund.failed), sweep every
+  15 minutes from pg_cron through pg_net with a shared secret (Vault `razorpay_sweep_url`, `razorpay_sweep_secret`;
+  function secret `QAPDA_SWEEP_SECRET`): records paid-but-unrecorded payments, sends queued refunds (looks up Razorpay
+  first so a refund is never sent twice), follows up sent refunds.
+- Keys guard: `QAPDA_ENV=production` refuses non-live keys; other projects refuse live keys.

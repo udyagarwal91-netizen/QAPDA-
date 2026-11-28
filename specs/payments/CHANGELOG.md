@@ -1,5 +1,10 @@
 # core/payments — changelog
 
+## 28 Nov 2026 — Real fee, automatic refunds, webhook and sweep (0067–0068, decision 0042)
+- Razorpay's own fee booked per payment; GST part kept. Refund queue sent through Razorpay; unmatched money refunded automatically.
+- Webhook and 15-minute sweep in the `razorpay` function; production refuses test keys.
+- Checks: `db/tests/checks_0067.sql`. Tested live on QA with Razorpay test mode (real fee recorded; automatic refund processed).
+
 ## 28 Nov 2026 — Money review of 0066 (function only)
 - Razorpay function: a statement timeout (57014) is retried like a lock clash; any other failure to record the money, or to
   read Razorpay's record (before or after capture), answers 503 "do not pay again; ask QAPDA to check this payment"

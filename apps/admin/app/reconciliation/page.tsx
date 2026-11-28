@@ -32,7 +32,7 @@ export default async function Recon({ searchParams }: { searchParams: Promise<{ 
         <Card>
           <CardHeader>
             <CardTitle>Razorpay money not matched to a payment <Badge tone={unmatched.length ? 'danger' : 'success'}>{unmatched.length}</Badge></CardTitle>
-            <CardDescription>Razorpay took this money, but the QAPDA payment was already cancelled or already paid. Nothing is in the books for it. Refund it from the Razorpay dashboard (automatic refunds wait for Param's decision).</CardDescription>
+            <CardDescription>Razorpay took this money, but the QAPDA payment was already cancelled or already paid. Nothing is in the books for it. Each is refunded in full automatically within 15 minutes (decision 0042); it leaves this list once Razorpay confirms the refund.</CardDescription>
           </CardHeader>
           <CardContent className="text-sm">{um.error ? <p className="text-destructive">{um.error.message}</p> : unmatched.length === 0 ? <p className="text-muted-foreground">None.</p>
             : unmatched.map((u) => <p key={u.id}>{new Date(u.created_at).toLocaleString('en-IN')} · {orgName.get(u.org_id) ?? '—'} · <b>{formatINR(u.amount_paise)}</b> · {u.reason} · Razorpay {u.gateway_payment_id}</p>)}</CardContent>

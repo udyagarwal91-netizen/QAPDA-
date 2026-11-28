@@ -50,6 +50,8 @@ Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
 - Replace: slow for fast within the limit, within 30 days. Refund: half the MRP of goods returned within 30 days (all → full fee).
 - Online sales: QAPDA collects, keeps an agreed configurable cut (service charge on own goods), pays the balance weekly.
 - QAPDA pays every payment-gateway fee (online, POS UPI/card, refills, dues, wallet top-ups) out of its own margin (Param, 27 Nov 2026; decision 0027).
+  The fee booked is Razorpay's real fee per payment (GST part kept apart). Razorpay money that cannot be matched to an open
+  payment is refunded in full automatically; customer refunds go back through Razorpay. Production refuses test keys (decision 0042).
 - On goods bought from QAPDA, QAPDA fixes MRP, selling price, discounts and the retailer's margin — online and in the shop.
   The POS must show QAPDA's price and must not allow the retailer to change or discount it.
 - The retailer controls price only on his own products (online and in his shop).
