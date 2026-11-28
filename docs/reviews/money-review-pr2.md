@@ -2318,3 +2318,71 @@ before production volume nears that level.
 - `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
 - This report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0072 (fresh session, 28 Nov 2026)
+Scope: commit `6562219` on `claude/keen-tesla-679xam`. That covers `supabase/migrations/0072_money_review_0071_fixes.sql`
+(`payments.gateway_not_checked`), `db/tests/checks_0072_review.sql`, and the function changes in
+`supabase/functions/razorpay/index.ts` (15-second Razorpay timeouts, W2; hand-back of unreached payments, W1). I read them
+against CLAUDE.md, decision 0042, `specs/payments/SPEC.md` and the review of 0071 above. `pnpm install`, `pnpm test`
+(139 passed), `pnpm db:test` (all checks passed, before and after my fix) and `pnpm typecheck` were run. The function was
+type-checked (strict, local stub for `Deno` and the esm.sh import) and run with Razorpay and the database stubbed
+(`specs/payments/tests/function-check-0072.mjs`). The qapda-qa database was not touched, and Razorpay was not called.
+
+**Verdict: Not OK to merge** (`6562219` as it is). W1 and W2 are fixed correctly, and `gateway_not_checked` is safe. But
+the W2 timeout makes a refund-resend path reachable (X1): a refund look-up whose answer is cut off reads as "no earlier
+refund", and the refund is sent again. With the fix on `review/money-pr2-0072` (function only, no migration, with a
+check), it is **OK to merge once the X1 fix has its own fresh review** (rule 8). It is a small function edit.
+
+### What holds (no change needed)
+| Check | Result |
+|---|---|
+| W1 fixed | Rows not reached before the budget (open and closed lists) and closed rows Razorpay did not answer are handed back and come first next run. Proven by `checks_0072_review.sql`; also by the function check (a closed look-up cut off is handed back, after X1). |
+| `gateway_not_checked` only moves `gateway_checked_at` | One `update` that sets only `gateway_checked_at = null`, only for `gateway = 'razorpay'` rows stamped in the last 5 minutes, at most 200 ids (the two lists hand out 50 + 30). No trigger is on `payments.payments`, so nothing else fires. No status, amount, payment id or ledger row is touched. |
+| Service role only | `security definer`, `search_path = ''`, revoked from `public`, `anon`, `authenticated`, granted to `service_role`; the check proves a logged-in user is refused. |
+| Concurrent sweeps | The closed list skips rows stamped in the last 10 minutes, so another run cannot have asked about a row this run hands back. On the open list two runs can share rows; a hand-back then only causes one extra look-up next run. |
+| W2: timed-out refund POST | `rzpJson` catches the abort and returns no answer: `sendRefund` returns `unknown`, the refund stays `sending`, is reclaimed after 10 minutes and is looked up by `notes.qapda_refund` before any POST. (See X1 for the look-up itself.) |
+| W2: timed-out capture | The capture POST's error is swallowed and the payment is read back from Razorpay; it is recorded only if Razorpay says `captured` for this order and amount. A read-back that times out returns `unknown`; nothing is recorded. |
+| W2: timed-out order creation | Throws, the payer gets an error, no order is attached; a Razorpay order may exist that nobody was given, so no money can arrive on it. Same as a network error before. |
+| W2: webhook | A timeout inside `settle` gives `unknown`, the webhook answers 500 and Razorpay retries. |
+| Ledger | 0072 posts no journal entry and changes no ledger row. The function changes call no new database function except `gateway_not_checked`. |
+
+### Findings
+#### X1: medium (fixed, function). A refund look-up cut off by the timeout led to the refund being sent again
+`rzpJson` returned `ok: true` whenever Razorpay's headers came back, even when the body could not be read
+(`r.json().catch(() => null)`). The 15 s timeout (W2) also covers reading the body, so a slow answer now often ends exactly
+that way. `sendRefund` asks Razorpay for the payment's refunds before sending. If that list was cut off, it read as an
+empty list, found no earlier refund and POSTed a new one. When the earlier POST had reached Razorpay (the very case the
+look-up is for: a refund left `sending` after a timeout), the customer was refunded twice. Razorpay stops a second full
+refund (it would exceed the payment), but a partial customer refund (part cancel, return) can be paid out twice. The same
+gap applied to a non-JSON answer or one with no `items`. Before 0072 this needed a dropped connection mid-body; the
+timeout makes it ordinary under load. **Fix:** an answer counts only with a readable JSON body, and `sendRefund` sends
+only after a readable `items` list without the refund. Anything else leaves it `sending` for the next run. The fix also
+hands back a closed-order look-up cut off the same way (W1). Proven by `specs/payments/tests/function-check-0072.mjs`: the
+old code sends a second refund in all three cut-off cases; the fixed code sends none, still records an earlier refund it
+finds, and still sends exactly once when the list is readable and empty.
+
+#### X2: low (open). The refund look-up reads only Razorpay's first page
+`/payments/{id}/refunds` returns 10 refunds by default. A payment with more than 10 refunds could have its earlier attempt
+on a later page, and it would be sent again. Rare for one payment. Suggested fix: add `?count=100`. Not fixed (low).
+
+#### X3: low (open). A long step can outlast the 5-minute hand-back window
+`late()` is checked per payment, not per Razorpay payment inside it. A closed order with several captured payments makes up
+to three 15 s calls for each. If the hand-back comes more than 5 minutes after a row was claimed, that row is not handed
+back and only loses its place (W1 as before). The Edge Function's own limit makes this unlikely. Nothing is refunded
+wrongly.
+
+#### X4: info (open). An open-list look-up Razorpay did not answer is not handed back
+Only closed rows are handed back on no answer (as W1 describes). An open payment goes to the back of the open rotation
+(50 per run); the webhook and the payer's own verify still record it. Acceptable.
+
+#### Still open (unchanged)
+- W3 (closed list capacity), V6, decision 0042 §2 (staff member who watches Admin → Reconciliation), and the live webhook
+  events before live keys.
+
+### What is on branch `review/money-pr2-0072` (from `6562219`)
+- `supabase/functions/razorpay/index.ts` (X1). Money code: needs its own fresh review (rule 8). It must be redeployed with
+  verify_jwt off.
+- `specs/payments/tests/function-check-0072.mjs` (check for X1).
+- `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
+- This report. No new migration was needed.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

@@ -1,5 +1,11 @@
 # core/payments — changelog
 
+## 28 Nov 2026 — Money review of 0072 (function only, no migration)
+- Function: a Razorpay answer counts only if its body could be read. Before, a refund look-up whose answer was cut off
+  by the 15 s timeout (or was not JSON, or had no list) read as "no earlier refund" and the refund was sent again. Now the
+  refund stays 'sending' and is looked up again on the next run. A closed-order look-up cut off the same way is handed back.
+- Checks: `node specs/payments/tests/function-check-0072.mjs`.
+
 ## 28 Nov 2026 — Money review of 0071 (0072)
 - Payments the sweep claimed but did not reach before its 100 s budget (or whose closed-order look-up Razorpay did not
   answer) are handed back and asked about first on the next run, so a just-paid payment keeps its place in the closed

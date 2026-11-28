@@ -27,7 +27,9 @@ const reply = (status: number, body: unknown) => new Response(JSON.stringify(bod
 // Safe everywhere: a refund POST that timed out stays 'sending' and is looked up before any resend; a capture is read back.
 const rzp = (path: string, init?: RequestInit) =>
   fetch(`https://api.razorpay.com/v1${path}`, { ...init, signal: AbortSignal.timeout(15_000), headers: { Authorization: 'Basic ' + btoa(`${KEY_ID}:${KEY_SECRET}`), 'Content-Type': 'application/json' } });
-const rzpJson = async (path: string, init?: RequestInit) => { try { const r = await rzp(path, init); return { ok: r.ok, body: await r.json().catch(() => null) }; } catch { return { ok: false, body: null }; } };
+// An answer counts only with a readable body (review of 0072, X1): a body cut off by the timeout is "no answer", never
+// "no refunds" or "no payments".
+const rzpJson = async (path: string, init?: RequestInit) => { try { const r = await rzp(path, init); const body = await r.json().catch(() => null); return { ok: r.ok && body !== null && typeof body === 'object', body }; } catch { return { ok: false, body: null }; } };
 
 async function hmacHex(secret: string, text: string): Promise<string> {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -113,8 +115,8 @@ async function sendRefund(f: { id: string; gateway_payment_id: string; amount_pa
   const status = (s: string) => (s === 'processed' ? 'processed' : s === 'failed' ? 'failed' : 'sent');
   // Never refund twice: if an earlier attempt reached Razorpay, record that one instead of sending again.
   const list = await rzpJson(`/payments/${f.gateway_payment_id}/refunds`);
-  if (!list.ok) return 'unknown';   // stays 'sending'; looked up again on the next run
-  const earlier = (list.body?.items ?? []).find((x: { notes?: Record<string, unknown> }) => x?.notes?.qapda_refund === f.id);
+  if (!list.ok || !Array.isArray(list.body?.items)) return 'unknown';   // stays 'sending'; looked up again on the next run (X1)
+  const earlier = (list.body.items as { id: string; status: string; notes?: Record<string, unknown> }[]).find((x) => x?.notes?.qapda_refund === f.id);
   if (earlier) { await pays().rpc('refund_result', { refund: f.id, gateway_refund: earlier.id, result: status(earlier.status) }); return status(earlier.status); }
   const sent = await rzpJson(`/payments/${f.gateway_payment_id}/refund`, { method: 'POST',
     body: JSON.stringify({ amount: f.amount_paise, speed: 'normal', receipt: f.id.slice(0, 40), notes: { qapda_refund: f.id } }) });

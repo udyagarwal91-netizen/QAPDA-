@@ -65,3 +65,5 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
 - Review of 0071 (migration 0072): payments a sweep list handed out but the run did not ask about (time budget reached,
   or Razorpay did not answer a closed-payment look-up) are handed back (`payments.gateway_not_checked`, service role only)
   and come first on the next run. Every Razorpay call gives up after 15 s.
+- Review of 0072: a Razorpay answer counts only when its body is readable. A refund is sent only after Razorpay has
+  returned a readable list of the payment's refunds without it; anything else leaves it 'sending' for the next run.
