@@ -1,5 +1,10 @@
 # core/payments — changelog
 
+## 28 Nov 2026 — Money review of 0066 (function only)
+- Razorpay function: a statement timeout (57014) is retried like a lock clash; any other failure to record the money, or to
+  read Razorpay's record (before or after capture), answers 503 "do not pay again; ask QAPDA to check this payment"
+  instead of a raw 409/402/500 the app showed as "failed". No migration: 0066 needs no change.
+
 ## 28 Nov 2026 — Money review of 0065 (0066)
 - `payments.capture_gateway`: if recording the money fails (the bill, refill, due, order or recharge refuses it), the
   Razorpay payment is listed in `payments.unmatched` instead of being lost; nothing is posted. A lock clash with a cancel
