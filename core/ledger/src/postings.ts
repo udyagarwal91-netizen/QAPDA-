@@ -29,11 +29,12 @@ export function franchiseeFeePaid(b: Base & { franchiseeId: string; amount: Pais
 
 /**
  * A piece passes day 30 at the retailer without being returned: the brand is owed its full rate.
- * For first-stock pieces this is paid out of the fee; for refilled pieces, out of the refill payment.
+ * For first-stock pieces (and their replacements) this is paid out of the fee (PRD 17.1: "brands are paid for it out of
+ * the fee"); for refilled pieces, out of the refill payment already made (stock clearing).
  */
-export function pieceDay30Close(b: Base & { brandId: string; franchiseeId: string; brandRate: Paise }): JournalEntry {
+export function pieceDay30Close(b: Base & { brandId: string; franchiseeId: string; brandRate: Paise; paidFrom?: 'refill' | 'fee' }): JournalEntry {
   return entry({ ...b, kind: 'piece_day30_close' }, [
-    [O('stock_clearing', b.franchiseeId), 'debit', b.brandRate],
+    [O(b.paidFrom === 'fee' ? 'franchisee_fee_held' : 'stock_clearing', b.franchiseeId), 'debit', b.brandRate],
     [O('brand_payable', b.brandId), 'credit', b.brandRate],
   ]);
 }
@@ -60,12 +61,29 @@ export function refillPaid(
     brand += r.brandRate * l.qty;
     qapda += r.qapdaShare * l.qty;
   }
+  // QAPDA's share is refill price − brand rate; when a margin above the brand-rate floor makes it negative, QAPDA funds
+  // the gap (decision 0007): the margin account is debited instead of credited. The brand always gets its full rate.
   const e = entry({ ...b, kind: 'refill_paid' }, [
     [b.paidFrom === 'payment' ? Q('escrow_cash') : O('franchisee_payable', b.franchiseeId), 'debit', pay],
+    ...(qapda < 0 ? [[Q('qapda_b2b_margin'), 'debit', -qapda] as [AccountRef, 'debit' | 'credit', Paise]] : []),
     [O('stock_clearing', b.franchiseeId), 'credit', brand],
-    [Q('qapda_b2b_margin'), 'credit', qapda],
+    ...(qapda > 0 ? [[Q('qapda_b2b_margin'), 'credit', qapda] as [AccountRef, 'debit' | 'credit', Paise]] : []),
   ]);
   return { ...e, totals: { mrp, pay, brand, qapda } };
+}
+
+/**
+ * A paid refill (or one brand's part of it) is cancelled before dispatch: the shop gets its money back in its balance
+ * with QAPDA (paid out in the weekly settlement), and the brand cost and QAPDA's share are undone.
+ */
+export function refillCancelled(b: Base & { franchiseeId: string; pay: Paise; brand: Paise }): JournalEntry {
+  const qapda = b.pay - b.brand;
+  return entry({ ...b, kind: 'refill_cancelled' }, [
+    [O('stock_clearing', b.franchiseeId), 'debit', b.brand],
+    ...(qapda > 0 ? [[Q('qapda_b2b_margin'), 'debit', qapda] as [AccountRef, 'debit' | 'credit', Paise]] : []),
+    [O('franchisee_payable', b.franchiseeId), 'credit', b.pay],
+    ...(qapda < 0 ? [[Q('qapda_b2b_margin'), 'credit', -qapda] as [AccountRef, 'debit' | 'credit', Paise]] : []),
+  ]);
 }
 
 /** Customer pays online or to the rider's QAPDA UPI QR; held until the return window closes. */
@@ -79,7 +97,8 @@ export function customerPayment(b: Base & { gross: Paise; gatewayFee: Paise }): 
 
 /**
  * Online sale, posted when the customer's return window closes. QAPDA keeps its agreed cut
- * (brand goods) or service charge (retailer's own goods) and the gateway fee; the retailer gets the balance.
+ * (brand goods) or service charge (retailer's own goods); the retailer gets the balance. The gateway fee was booked as
+ * QAPDA's cost when the customer paid (customerPayment) — QAPDA pays it (decision 0027).
  */
 export function onlineSale(
   b: Base & { franchiseeId: string; goods: 'brand' | 'own'; sellingPrice: Paise; cutBps: Bps; gatewayFee: Paise },
@@ -88,16 +107,16 @@ export function onlineSale(
   return entry({ ...b, kind: 'online_sale' }, [
     [Q('collections_pending'), 'debit', s.sellingPrice],
     [Q(b.goods === 'brand' ? 'qapda_online_cut' : 'qapda_service_charge'), 'credit', s.qapdaCut],
-    [Q('gateway_fees'), 'credit', s.gatewayFee],
     [O('franchisee_payable', b.franchiseeId), 'credit', s.toRetailer],
   ]);
 }
 
-/** Shop sale paid on the QAPDA UPI QR or card: the money is passed to the retailer, less the gateway fee. */
+/** Shop sale paid on the QAPDA UPI QR or card: the full amount is passed to the retailer; QAPDA pays the gateway fee (decision 0027). */
 export function posDigitalPayment(b: Base & { franchiseeId: string; amount: Paise; gatewayFee: Paise }): JournalEntry {
   return entry({ ...b, kind: 'pos_digital_payment' }, [
     [Q('escrow_cash'), 'debit', b.amount - b.gatewayFee],
-    [O('franchisee_payable', b.franchiseeId), 'credit', b.amount - b.gatewayFee],
+    ...(b.gatewayFee > 0 ? [[Q('gateway_fees'), 'debit', b.gatewayFee] as [AccountRef, 'debit' | 'credit', Paise]] : []),
+    [O('franchisee_payable', b.franchiseeId), 'credit', b.amount],
   ]);
 }
 
@@ -128,21 +147,13 @@ export function reverseFreight(b: Base & { franchiseeId: string; amount: Paise }
   ]);
 }
 
-/** Territory referral share: from the franchisee who fulfilled to the home franchisee (PRD 19.6). */
-export function referralShare(
-  b: Base & { fulfillingId: string; homeId: string; sellingPrice: Paise; shareBps: Bps },
-): JournalEntry {
-  const amount = pctOf(b.sellingPrice, b.shareBps);
-  return entry({ ...b, kind: 'referral_share' }, [
-    [O('franchisee_payable', b.fulfillingId), 'debit', amount],
-    [O('franchisee_payable', b.homeId), 'credit', amount],
-  ]);
-}
-
-/** Step 4 — refund: half the MRP of goods returned (all goods returned → full fee), never more than the fee held. */
-export function feeRefund(b: Base & { franchiseeId: string; returnedMrp: Paise; feeHeld: Paise }): JournalEntry {
+/**
+ * Step 4 — refund: half the MRP of fee-funded goods returned (all goods returned → full fee), never more than the free fee:
+ * the fee held less the brand cost still reserved for the shop's other open fee-funded pieces (decision 0028).
+ */
+export function feeRefund(b: Base & { franchiseeId: string; returnedMrp: Paise; feeHeld: Paise; feeReserved?: Paise }): JournalEntry {
   assertPaise(b.returnedMrp, 'returnedMrp');
-  const refund = Math.min(Math.floor(b.returnedMrp / 2), b.feeHeld);
+  const refund = Math.min(Math.floor(b.returnedMrp / 2), Math.max(b.feeHeld - (b.feeReserved ?? 0), 0));
   return entry({ ...b, kind: 'fee_refund' }, [
     [O('franchisee_fee_held', b.franchiseeId), 'debit', refund],
     [O('franchisee_payable', b.franchiseeId), 'credit', refund],
@@ -163,5 +174,24 @@ export function walletUsage(
   return entry({ ...b, kind: 'wallet_usage' }, [
     [O('wallet', b.orgId), 'debit', b.amount],
     [Q(rev), 'credit', b.amount],
+  ]);
+}
+
+/** Gateway fee kept by the gateway on a refill, due or wallet payment (those postings record the full amount in escrow). QAPDA bears it. */
+export function gatewayFee(b: Base & { amount: Paise }): JournalEntry {
+  return entry({ ...b, kind: 'gateway_fee' }, [
+    [Q('gateway_fees'), 'debit', b.amount],
+    [Q('escrow_cash'), 'credit', b.amount],
+  ]);
+}
+
+/** A refilled piece returned on exit: the shop gets back the refill price it paid; the refill posting is reversed (decision 0028). */
+export function refillReturned(b: Base & { franchiseeId: string; refillPrice: Paise; brandRate: Paise }): JournalEntry {
+  const share = b.refillPrice - b.brandRate;
+  return entry({ ...b, kind: 'reversal' }, [
+    [O('franchisee_payable', b.franchiseeId), 'credit', b.refillPrice],
+    [O('stock_clearing', b.franchiseeId), 'debit', b.brandRate],
+    ...(share > 0 ? [[Q('qapda_b2b_margin'), 'debit', share] as [AccountRef, 'debit' | 'credit', Paise]] : []),
+    ...(share < 0 ? [[Q('qapda_b2b_margin'), 'credit', -share] as [AccountRef, 'debit' | 'credit', Paise]] : []),
   ]);
 }

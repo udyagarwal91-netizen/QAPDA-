@@ -4,3 +4,4 @@ export * from './pricing';
 export * from './journal';
 export * from './postings';
 export * from './settlement';
+export * from './client';

@@ -35,7 +35,7 @@ export interface RefillPrice {
   retailerMargin: Paise;
   /** What the retailer pays to refill this piece. */
   refillPrice: Paise;
-  /** What QAPDA keeps: refill price minus brand rate. */
+  /** What QAPDA keeps: refill price minus brand rate. Negative = QAPDA funds the gap (decision 0007). */
   qapdaShare: Paise;
 }
 
@@ -46,7 +46,6 @@ export function refillPrice(mrp: Paise, brandRate: Paise, marginBps: Bps = DEFAU
   if (marginBps < MIN_REFILL_MARGIN_BPS) throw new Error('Refill margin cannot be below 20%');
   const retailerMargin = pctOf(mrp, marginBps);
   const price = mrp - retailerMargin;
-  if (price < brandRate) throw new Error('Refill margin too high: refill price would be below the brand rate');
   return { mrp, brandRate, retailerMargin, refillPrice: price, qapdaShare: price - brandRate };
 }
 
@@ -66,5 +65,6 @@ export function splitOnlineSale(sellingPrice: Paise, cutBps: Bps, gatewayFee: Pa
   assertPaise(gatewayFee, 'gatewayFee');
   if (cutBps < 0 || cutBps > 10000) throw new Error('cut must be 0–100%');
   const qapdaCut = pctOf(sellingPrice, cutBps);
-  return { sellingPrice, qapdaCut, gatewayFee, toRetailer: sellingPrice - qapdaCut - gatewayFee };
+  // QAPDA pays the gateway fee out of its own cut (Param, 27 Nov 2026; decision 0027): the retailer gets price − cut.
+  return { sellingPrice, qapdaCut, gatewayFee, toRetailer: sellingPrice - qapdaCut };
 }

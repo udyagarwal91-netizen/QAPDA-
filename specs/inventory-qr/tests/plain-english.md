@@ -33,3 +33,17 @@
     Remove them → box seals. Pieces from two brands in one box are accepted.
 21. The brand opens the return box and one packed piece is missing → shown as missing.
 22. All of the above are off until QAPDA turns the switch on, for everyone or for one pilot retailer.
+
+## Step 6 — Brand Panel stickers and packing station (tested live 26 Nov 2026)
+
+23. Brand Panel → Stickers. Choose a live SKU, 8 pieces, roll. A PDF downloads with 8 stickers; scan one with a phone: it opens that piece.
+24. Choose an SKU whose MRP is not yet approved → refused. Ask for 0 or 3000 → refused.
+25. Void one sticker with a reason. Try to pack it later → "voided".
+26. Orders → open a paid order → Open the packing station. The screen lists each box to pack with its exact contents.
+27. Start box 1. Scan pieces with the laptop camera (or type the serial). Hold one piece in front of the camera for 5 seconds → counted once.
+28. Scan a piece twice by hand → "scanned twice". Scan a piece of the wrong size → shown as wrong; Seal stays off.
+29. Fix the box → Seal turns on. Seal → box label PDF downloads: "BOX 1 OF 8", order, pieces, from brand, to shop, every serial.
+    Scan the label's QR → it opens that box.
+30. Try Dispatch with boxes still to pack → "N box(es) still to pack".
+31. Seal all boxes → Dispatch. The shop's Store OS → My orders shows "On the way".
+32. QAPDA cancels a brand's part before dispatch → its sealed boxes are unpacked, the pieces are the brand's stock again.

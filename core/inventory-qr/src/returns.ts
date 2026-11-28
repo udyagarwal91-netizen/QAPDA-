@@ -44,3 +44,20 @@ export function dailyClock(p: PieceState, now: string): 'none' | 'alert' | 'clos
   if (d === ALERT_DAY) return 'alert';
   return 'none';
 }
+
+export interface ReturnWindow { days: number; daysLeft: number; stage: 'open' | 'closing' | 'closed' }
+/**
+ * Where a piece on the shop's shelf stands in its 30-day window: 'closing' from day 25 (the alert day) — return or
+ * replace it now if it is not selling; 'closed' from day 30 — no longer returnable.
+ */
+export function returnWindow(receivedAt: string, now: string): ReturnWindow {
+  const days = Math.max(0, daysAtRetailer(receivedAt, now));
+  const daysLeft = Math.max(0, RETURN_WINDOW_DAYS - days);
+  return { days, daysLeft, stage: days >= RETURN_WINDOW_DAYS ? 'closed' : days >= ALERT_DAY ? 'closing' : 'open' };
+}
+
+/** A stock count is due when the last finished one is older than the cycle (default monthly, PRD 19.5). */
+export const AUDIT_CYCLE_DAYS = 30;
+export function auditDue(lastFinishedAt: string | null, now: string, cycleDays = AUDIT_CYCLE_DAYS): boolean {
+  return !lastFinishedAt || daysAtRetailer(lastFinishedAt, now) >= cycleDays;
+}

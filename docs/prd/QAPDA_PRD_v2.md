@@ -1197,7 +1197,7 @@ All online money comes to the QAPDA account, so **QAPDA fixes the MRP, selling p
 |--------------------------------------------------|---------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Selling price — brand goods (online and POS)     | QAPDA                           | Up to MRP. Default is MRP; QAPDA can lower it for a city, category, campaign or retailer. The POS shows the QAPDA price and the retailer cannot change it                                                                                        |
 | Customer discounts & offers                      | QAPDA                           | Low prices and campaign offers to attract customers (first order, festive, clearance), funded from the online cut. Brand rate is never touched                                                                                                   |
-| QAPDA cut on online sales                        | QAPDA, agreed with the retailer | QAPDA collects every online payment, keeps an **agreed cut** (configurable per retailer, category or campaign) plus the gateway fee, and pays the retailer the balance weekly. A higher cut lets QAPDA sell aggressively at low prices or offers |
+| QAPDA cut on online sales                        | QAPDA, agreed with the retailer | QAPDA collects every online payment, keeps an **agreed cut** (configurable per retailer, category or campaign), and pays the retailer the balance weekly. QAPDA pays the gateway fee out of its cut (Param, 27 Nov 2026). A higher cut lets QAPDA sell aggressively at low prices or offers |
 | MRP — goods bought from QAPDA                    | QAPDA                           | Set by QAPDA after the brand audit (Section 14.1); the brand cannot list a different MRP                                                                                                                                                         |
 | Price — retailer's own products (online and POS) | Retailer                        | Retailer sets his own price and discounts. QAPDA can suggest a different online price; the retailer decides                                                                                                                                      |
 | Service charge & delivery fee                    | QAPDA                           | Service charge on online sales of own products. B2C delivery fee is **paid by the customer**, set by product price slabs (Section 20.6). Rates configurable                                                                                      |
@@ -1306,7 +1306,7 @@ QAPDA is a franchise operating system for small retailers. From one panel the re
 
 - Invoice is issued from the retailer's GSTIN to the customer — **the retailer is the seller in B2C**. QAPDA's B2B invoice to the retailer is generated in the background
 
-- Payment options: QAPDA UPI QR, card, or cash. **QAPDA UPI and card payments land in the QAPDA account** and are paid to the retailer weekly, less the gateway fee. Cash stays with the retailer; he pays for the goods when he refills
+- Payment options: QAPDA UPI QR, card, or cash. **QAPDA UPI and card payments land in the QAPDA account** and are paid to the retailer weekly in full; QAPDA pays the gateway fee (Param, 27 Nov 2026). Cash stays with the retailer; he pays for the goods when he refills
 
 - POS returns and exchanges within the shop's own policy, scanned back into stock
 
@@ -1361,12 +1361,12 @@ Each franchisee gets a **protected territory**, as is standard in franchise mode
 | 1        | Customer's delivery address is matched to the **home franchisee** whose territory contains it                                                                                                                                                         |
 | 2        | If the home franchisee has the piece in stock and is open, the order goes to him. He must accept within 5 minutes (configurable)                                                                                                                      |
 | 3        | If he has no stock, does not accept in time, or is closed, the order goes to the **nearest franchisee with stock** within delivery range                                                                                                              |
-| 4        | The home franchisee earns a **territory referral share** (default 3% of selling price, configurable) on orders from his territory fulfilled by another franchisee — paid from the fulfilling franchisee's margin, never taking it below the 20% floor |
+| 4        | ~~Territory referral share~~ — **removed by Param, 27 Nov 2026** (decision 0028). No share is paid between franchisees; routing (steps 1–3) stays |
 | 5        | Repeated stock-outs in a territory trigger a refill suggestion to the home franchisee                                                                                                                                                                 |
 
-- If a customer deliberately picks a specific store from "nearby stores", that choice is respected; the referral share still applies when the store is outside the customer's territory
+- If a customer deliberately picks a specific store from "nearby stores", that choice is respected
 
-- **Own goods** are routed only to the retailer who owns them and are shown only within his delivery radius; no referral share
+- **Own goods** are routed only to the retailer who owns them and are shown only within his delivery radius
 
 - WhatsApp orders follow the same routing
 
@@ -1399,7 +1399,7 @@ The engine keeps one running account per party. Every money event posts a line t
 
 | **Account** | **Credited With**                                                                                                                                    | **Debited With**                                                                                        |
 |-------------|------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
-| Retailer    | Online sales (balance after QAPDA cut and gateway fee), shop UPI sales on the QAPDA QR, delivery fees for his own boy, fee refund on exit            | Refill orders paid from his balance, reverse freight and B2C reverse pickups, territory referral shares |
+| Retailer    | Online sales (balance after QAPDA cut; QAPDA pays the gateway fee), shop UPI sales on the QAPDA QR, delivery fees for his own boy, fee refund on exit            | Refill orders paid from his balance, reverse freight and B2C reverse pickups |
 | Brand       | Full brand rate on every piece not returned within its 30-day window                                                                                 | AI / WhatsApp / ad credits (if not prepaid), return reversals                                           |
 | Rider       | Per-delivery earnings, incentives                                                                                                                    | Cash shortfalls (should be none under the UPI-only rule)                                                |
 | QAPDA       | Refill share (refill price − brand rate), online cut, service charge on own products, delivery fees, franchisee fee held, AI / WhatsApp / ad credits | Rider payouts, gateway costs, refunds                                                                   |
@@ -1411,9 +1411,9 @@ The engine keeps one running account per party. Every money event posts a line t
 | Franchisee fee paid               | Fee recorded against the retailer, held in QAPDA account; purchase limit unlocked.                                                             |
 | Refill order                      | Retailer pays MRP minus his refill margin (UPI or from his balance). QAPDA keeps refill price − brand rate; the brand is paid at day 30.       |
 | Piece passes day 30 at retailer   | Brand credited its full rate for that piece (paid in the next weekly cycle). The piece is no longer returnable.                                |
-| Online B2C sale — brand goods     | After the customer return window: QAPDA keeps its agreed cut and the gateway fee; retailer credited the balance.                               |
-| Online B2C sale — own product     | After the customer return window: retailer credited the agreed price less QAPDA service charge and gateway fee.                                |
-| POS sale paid by QAPDA UPI / card | Paid to the retailer less the gateway fee.                                                                                                     |
+| Online B2C sale — brand goods     | After the customer return window: QAPDA keeps its agreed cut and pays the gateway fee from it; retailer credited the balance.                               |
+| Online B2C sale — own product     | After the customer return window: retailer credited the agreed price less QAPDA service charge; QAPDA pays the gateway fee.                                |
+| POS sale paid by QAPDA UPI / card | Paid to the retailer in full; QAPDA pays the gateway fee (Param, 27 Nov 2026).                                                                 |
 | POS sale — cash                   | Nothing posts; the retailer keeps the cash and pays for the goods when he refills.                                                             |
 | POS sale — own product            | No settlement; stock and sales reports only.                                                                                                   |
 | Customer return within window     | Sale reversed; nothing settles.                                                                                                                |

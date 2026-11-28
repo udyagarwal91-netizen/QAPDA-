@@ -1,3 +1,3 @@
 # core/notify
 
-Built in a later phase — see specs/platform/BUILD-PLAN.md.
+Not connected yet. WhatsApp messages wait in `engage.outbox` (core/engage) until a WhatsApp provider (BSP) sends them. See decision 0024.

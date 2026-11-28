@@ -27,3 +27,8 @@ Next.js web app for brands. Sources: PRD 14 (Brand Panel), 15 (listing), 16 (pac
 Screens 1–5 of this slice are built: Register & KYC, Team (+ Bank details, My account) in step 2; Products,
 Create / edit product (five tabs), Bulk upload in step 4. Screens 6–10 (Orders, Packing station, Stickers screen,
 Consignment stock, Settlements) come with the order flow. Test scripts: `specs/auth/tests`, `specs/catalog/tests`.
+
+## Built (26 Nov 2026)
+Screens 6–8: Orders (to pack, pick list), Packing station (scan by camera or scanner, live short / over / wrong list,
+seal only when exact, box label PDF, dispatch), Stickers (roll or A4 PDF, void). Offline packing is not built yet — the
+packing station needs internet to seal. Test script: `specs/inventory-qr/tests/plain-english.md` (23–32).

@@ -64,5 +64,28 @@ Implements PRD Section 16 (box and piece QR) and the 30-day window in Sections 1
 - `config.feature_switches` + `config.switch_on(key)`: all switches start off; a row for one organisation
   turns a feature on for a pilot. Only QAPDA (service role) can change them.
 
+## Database (migration 0015) — stickers and packing
+- `inventory.serial_valid` — the same check letter rule as `src/serial.ts`, in the database.
+- `inventory.issue_pieces(sku, serials)` — brand owner or packing role; MRP must be approved; 1–2000 per run; each serial once.
+  The browser makes the serials (`issueStickers`), the database checks and records them. `inventory.void_piece` voids a
+  reprinted or damaged sticker; a voided piece is refused everywhere.
+- `inventory.pack_box` — box contents must equal the order line exactly (missing, extra, wrong SKU, scanned twice, voided,
+  another brand's piece are refused); `unpack_boxes`, `dispatch_boxes`.
+- Brand Panel: Stickers screen (50 × 25 mm roll or A4) and packing station (phone camera or USB scanner; a piece held in
+  front of the camera counts once).
+
+## Database (migration 0016) — receive by box
+- `inventory.receive_box(box, shop, missing)` — dispatched pieces not reported missing become `received`, holder = shop,
+  `received_at` = now (30-day clock); box `received`; one accepted scan for the box and a rejected scan per missing piece.
+- `inventory.box_contents`, `box_status`, `box_received`, `log_box_refused` — for the orders module, which never reads
+  inventory tables. `catalog.sku_label` gives product, colour, size for the shop's screen.
+- The sticker and box label PDFs load their PDF and QR libraries only when a PDF is made.
+
+## Database (migration 0019) — shop stock and stock count (decision 0014)
+- `inventory.shop_stock(shop)`: brand pieces on the shelf (received / closed) with brand, product, MRP and receipt date.
+- `inventory.audits`, `audit_scans`; `start_audit` (one open per shop), `audit_scan` (own in-stock pieces once; others
+  refused and logged), `audit_missing`, `finish_audit` (owner: not counted → `sold`, logged as 'audit'), `abandon_audit`.
+- core: `returnWindow` (open / closing from day 25 / closed from day 30), `auditDue` (monthly), client calls.
+
 ## Open questions
 See `docs/OPEN-QUESTIONS.md` #1 (sticker standard) and #2 (mixed return boxes); built on the defaults listed there.

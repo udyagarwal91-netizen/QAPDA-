@@ -9,3 +9,25 @@
 
 ## 0.1.0 — 2026-11-20
 - Step 1: app frame.
+
+## 0.4.0 — 2026-11-26
+- Orders: to pack (oldest first), ship-to, boxes to pack (exact contents), pick list, Start packing.
+
+## 0.5.0 — 2026-11-26
+- Stickers screen (roll 50 × 25 mm or A4 PDF, void a sticker), packing station (camera or scanner, exact-contents check,
+  seal + box label PDF, dispatch). Switches `inventory.qr_stickers`, `inventory.box_labels`.
+
+## 0.6.0 — 2026-11-26
+- Order page: number of boxes dispatched, "Received by the shop", and receiving problems raised by the shop.
+
+## 0.7.0 — 2026-11-27
+- Returns: boxes on the way, "Box arrived — check it" (scan each piece; confirm; missing reported), checked list.
+
+## 0.8.0 — 2026-11-27
+- Settlements: amount owed now, weekly statements and their payout references.
+
+## 0.9.0 — 2026-11-27
+- Consignment stock: pieces and value at each shop, returnable / closing / past day 30, sold, on the way.
+
+## Wallet, AI & WhatsApp — 2026-11-27
+- Migration 0029: new Wallet & AI screen (/wallet); catalogue managers can use it for AI listing. Decision 0024.

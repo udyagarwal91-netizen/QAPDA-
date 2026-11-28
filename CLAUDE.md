@@ -48,12 +48,14 @@ Architecture (both approved 20 Nov 2026). Module specs live in `specs/`.
   floor QAPDA pays the difference, decision 0007). QAPDA keeps refill price − brand rate (negative = QAPDA funds it).
   The retailer's margin is earned only on refill. Most specific margin wins: retailer > fee tier > category > brand > global.
 - Replace: slow for fast within the limit, within 30 days. Refund: half the MRP of goods returned within 30 days (all → full fee).
-- Online sales: QAPDA collects, keeps an agreed configurable cut (service charge on own goods) + gateway fee, pays the balance weekly.
+- Online sales: QAPDA collects, keeps an agreed configurable cut (service charge on own goods), pays the balance weekly.
+- QAPDA pays every payment-gateway fee (online, POS UPI/card, refills, dues, wallet top-ups) out of its own margin (Param, 27 Nov 2026; decision 0027).
 - On goods bought from QAPDA, QAPDA fixes MRP, selling price, discounts and the retailer's margin — online and in the shop.
   The POS must show QAPDA's price and must not allow the retailer to change or discount it.
 - The retailer controls price only on his own products (online and in his shop).
 - Shop cash sales post no money; every brand piece sold must still be scanned (stock).
 - Only QR-intact pieces within 30 days of receipt can be returned.
+- The fee is reserved for the brand cost of fee-funded pieces until their 30 days pass; refunds and due recovery use only the free part; the fee never goes negative. Refill pieces returned on exit refund the refill price paid; a replacement piece or unused replace credit gives back only fee (decision 0034). No territory referral share (decision 0028). Unspent Replace credit keeps its fee reserved until the replacement is ordered; released on exit (decision 0035). Payouts above the threshold need a second staff member; no cap on the threshold (decision 0034). Once a Refund box is on its way, Replace is closed (decision 0038). A disputed due does not block Refill; 3 days to pay restart after QAPDA decides (decision 0040).
 - Freight: B2B forward QAPDA; B2B and B2C reverse franchisee; B2C forward customer delivery fee by price slab.
 
 ## Commands

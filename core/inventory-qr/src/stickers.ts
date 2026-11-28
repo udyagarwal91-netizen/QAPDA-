@@ -9,14 +9,22 @@
  * QR codes are drawn as vector squares, so they stay sharp on any printer.
  * The standard PDF fonts have no ₹ sign, so the MRP is printed as "Rs.".
  */
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from 'pdf-lib';
-import QRCode from 'qrcode';
+import type { PDFFont, PDFPage } from 'pdf-lib';
+// The PDF and QR libraries load only when a PDF is made, so apps that never print (the shop app) do not load them.
+type Libs = { pdf: typeof import('pdf-lib'); qr: typeof import('qrcode') };
+let libs: Libs | null = null;
+async function loadLibs(): Promise<Libs> {
+  if (!libs) {
+    const [pdf, qr] = await Promise.all([import('pdf-lib'), import('qrcode')]);
+    libs = { pdf, qr: ((qr as unknown as { default?: Libs['qr'] }).default ?? qr) as Libs['qr'] };
+  }
+  return libs;
+}
 import { assertPaise, formatINR } from '../../ledger/src/index';
 import { boxUrl, isValidSerial, pieceUrl } from './serial';
 
 const PT_PER_MM = 72 / 25.4;
 const mm = (v: number) => v * PT_PER_MM;
-const BLACK = rgb(0, 0, 0);
 
 export interface SheetLayout {
   name: string;
@@ -135,7 +143,7 @@ export function checkPrintRun(items: StickerItem[]): string[] {
 
 /** Draws a QR code with its top-left corner at (xPt, yTopPt) in PDF points. */
 function drawQr(page: PDFPage, text: string, xPt: number, yTopPt: number, sidePt: number) {
-  const qr = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const qr = libs!.qr.create(text, { errorCorrectionLevel: 'M' });
   const n = qr.modules.size;
   const quiet = 2; // modules of white border inside the drawn square
   const cell = sidePt / (n + quiet * 2);
@@ -150,7 +158,7 @@ function drawQr(page: PDFPage, text: string, xPt: number, yTopPt: number, sidePt
         y: yTopPt - (r + quiet + 1) * cell,
         width: (c - start) * cell,
         height: cell,
-        color: BLACK,
+        color: libs!.pdf.rgb(0, 0, 0),
       });
     }
   }
@@ -164,6 +172,7 @@ function fit(font: PDFFont, text: string, maxSize: number, widthPt: number): num
 }
 
 async function newDoc(title: string) {
+  const { PDFDocument, StandardFonts } = (await loadLibs()).pdf;
   const doc = await PDFDocument.create();
   doc.setTitle(title);
   doc.setCreator('QAPDA');
@@ -208,6 +217,40 @@ export async function stickerSheetPdf(items: StickerItem[], layout: SheetLayout 
     page.drawText(serialLine, {
       x: textX, y: top - h + pad + mm(0.5), size: fit(mono, serialLine, 9, textW), font: mono,
     });
+  });
+  return doc.save();
+}
+
+export interface ShopLabel { code: string; name: string; pricePaise: number; variant?: string }
+
+/** Price labels for a shop's own products: QR of the product code, name, "Rs. 99", code. One label per piece. */
+export async function shopLabelPdf(labels: ShopLabel[], layout: SheetLayout = ROLL_50x25): Promise<Uint8Array> {
+  if (!labels.length) throw new Error('Cannot print: nothing to print');
+  for (const l of labels) {
+    if (!/^[A-Z0-9-]{4,32}$/.test(l.code)) throw new Error(`Cannot print: ${l.code} is not a valid product code`);
+    assertPaise(l.pricePaise, 'price');
+    if (l.pricePaise <= 0) throw new Error(`Cannot print: ${l.code} has no price`);
+  }
+  const { doc, regular, bold, mono } = await newDoc('Shop price labels');
+  const pages: PDFPage[] = [];
+  for (let p = 0; p < pageCount(labels.length, layout); p++) pages.push(doc.addPage([mm(layout.pageWidthMm), mm(layout.pageHeightMm)]));
+  labels.forEach((l, i) => {
+    const at = placement(i, layout);
+    const page = pages[at.page]!;
+    const pad = mm(1.5), left = mm(at.xMm), top = mm(layout.pageHeightMm - at.yMm), h = mm(layout.labelHeightMm), w = mm(layout.labelWidthMm);
+    const qrSide = Math.min(h - 2 * pad, w * 0.45);
+    drawQr(page, l.code, left + pad, top - pad, qrSide);
+    const textX = left + pad + qrSide + mm(1), textW = w - (textX - left) - pad;
+    const price = `Rs. ${formatINR(l.pricePaise).replace('₹', '')}`;
+    let y = top - pad - mm(3.2);
+    page.drawText(price, { x: textX, y, size: fit(bold, price, 9, textW), font: bold });
+    y -= mm(2.6);
+    page.drawText('(Incl. of all taxes)', { x: textX, y, size: fit(regular, '(Incl. of all taxes)', 5.5, textW), font: regular });
+    for (const line of [l.name, l.variant].filter((x): x is string => !!x)) {
+      y -= mm(3);
+      page.drawText(line, { x: textX, y, size: fit(regular, line, 7, textW), font: regular });
+    }
+    page.drawText(l.code, { x: textX, y: top - h + pad + mm(0.5), size: fit(mono, l.code, 9, textW), font: mono });
   });
   return doc.save();
 }

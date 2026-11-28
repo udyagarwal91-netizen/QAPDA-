@@ -42,6 +42,11 @@ Sources: PRD 15 (listing and master SKU), 17 (pricing), 14.1 (MRP audit). Screen
   global; 20% minimum, up to 100% (decision 0007); never edited; resolved by `catalog.refill_margin(...)` and stored
   on each order when placed.
 
+## Built (26 Nov 2026) — the shop's own products (migration 0018, decision 0013)
+- `catalog.own_items` (one sellable variant of an own product: code, colour, size, the shop's price, optional MRP,
+  stock) and `catalog.own_stock_moves` (every change). `save_own_item` (owner), `adjust_own_stock` (owner or cashier),
+  `own_item_for_sale` and `move_own_stock` for the POS. core/catalog: `ownItemProblems`, `rupeesToPaise`, client.
+
 ## Built in step 4 (25 Nov 2026) — decision 0008
 - **Save**: `catalog.save_product(prod, mode)` — Brand Owner or Catalog Manager of an approved brand. Checks name, codes
   (unique in the brand), MRP and rate (rate ≤ 50% of MRP), category, stock; calculates pieces per box; new or changed MRP →

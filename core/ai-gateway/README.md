@@ -1,3 +1,3 @@
 # core/ai-gateway
 
-Built in a later phase — see specs/platform/BUILD-PLAN.md.
+Not connected yet. Until it is, `engage.ai_run` (core/engage) uses a built-in writer and refunds image actions. See decision 0024.
