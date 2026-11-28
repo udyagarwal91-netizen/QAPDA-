@@ -1,5 +1,11 @@
 # core/payments — changelog
 
+## 28 Nov 2026 — Fresh review of the X1/X2 function fix (no code change)
+- The refund look-up asks Razorpay for up to 100 earlier refunds (`?count=100`, X2).
+- Checks: `function-check-0072.mjs` now also proves that a Razorpay refusal with an HTTP error and a JSON error body is
+  still recorded as 'failed', that a cut-off, non-JSON or empty answer to the refund POST records nothing (stays
+  'sending'), that a refused look-up sends nothing, and that the look-up reads `?count=100`.
+
 ## 28 Nov 2026 — Money review of 0072 (function only, no migration)
 - Function: a Razorpay answer counts only if its body could be read. Before, a refund look-up whose answer was cut off
   by the 15 s timeout (or was not JSON, or had no list) read as "no earlier refund" and the refund was sent again. Now the

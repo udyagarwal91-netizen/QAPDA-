@@ -2386,3 +2386,56 @@ Only closed rows are handed back on no answer (as W1 describes). An open payment
 - `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
 - This report. No new migration was needed.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of the X1/X2 function fix (fresh session, 28 Nov 2026)
+Scope: commits `8fbe726` (X1: `rzpJson` counts an answer only with a readable JSON body; `sendRefund` sends only after a
+readable `items` list) and `9b8e010` (X2: the refund look-up reads `?count=100`) in `supabase/functions/razorpay/index.ts`,
+and `specs/payments/tests/function-check-0072.mjs`. Read against CLAUDE.md, decision 0042 and the review of 0072 above
+(X1–X4). Every caller of `rzpJson` was traced. `node specs/payments/tests/function-check-0072.mjs` (13 checks, all ok; the
+pre-X1 code `6562219` fails 5 of them), `pnpm test` (139 passed) and `pnpm db:test` (all checks passed) were run. The
+qapda-qa database was not touched and Razorpay was not called.
+
+**Verdict: OK to merge** (`8fbe726` + `9b8e010`). No path found that sends a refund twice, records a payment wrongly or
+loses money. No medium or high finding; no function change was needed. The function must be redeployed with verify_jwt
+off (as before).
+
+### What holds
+| Check | Result |
+|---|---|
+| Razorpay refusing (HTTP error with JSON error body) | `ok` is false but `body` keeps the parsed error, so `sendRefund` still reaches `sent.body?.error` and records `failed` with Razorpay's description. Proven for 400 and 500 (new checks). A `failed` row with no Razorpay id is retried after 30 min (at most 5 times) and is looked up first, so a 500 where Razorpay did create the refund is found and recorded, not resent. |
+| Refund POST with no readable answer | Cut off, a non-JSON error page (502), or a 200 with neither `id` nor `error`: returns `unknown`, records nothing, stays `sending`, reclaimed after 10 min and looked up before any resend (new checks). |
+| Refund look-up | Sends only when the list is readable and holds an `items` array without this refund. A refused look-up (400 JSON) sends nothing (new check). An earlier refund found is recorded with its own status. |
+| `fetchPay` (capture path, webhook, sweep) | A body that is not an object now returns `null` → `unknown`; before, `null` was returned as a payment and `settle` would have thrown on `pay.order_id`. Safer. An unreadable answer can never record a payment: `capture_gateway` runs only after Razorpay says `captured` for this order, amount and INR. |
+| Refund status follow-up (`/refunds/{id}`) | Needs `ok` and a `status`; otherwise `unknown`, asked again next run. Unchanged in effect. |
+| Order payment lists (open and closed) | Not readable → open: `unknown`, asked again; closed: handed back (W1), proven by the existing check. |
+| `?count=100` | Razorpay's "fetch refunds for a payment" takes `count` (default 10, max 100). Read on the look-up only; the check proves the URL. |
+| 15-second timeouts | Every timed-out call ends as "no answer": refund POST → `sending` → looked up; capture POST → swallowed and read back; order creation → error to the payer, no order attached; webhook → 500, Razorpay retries. The Edge Function being stopped mid-call ends the same way. None of these posts a journal entry. |
+| Ledger | Nothing in these commits posts or changes a journal entry. |
+
+### Findings
+#### Y1: low (open). A look-up Razorpay keeps refusing leaves the refund `sending` for ever
+If `/payments/{id}/refunds` answers with an error every time (for example the payment belongs to the other key set),
+`sendRefund` returns `unknown` on every run: the refund is reclaimed every 10 minutes with `attempts` rising, but never
+becomes `failed`, so it does not stand out in Admin → Reconciliation as a failure. No money moves. This existed before X1.
+Suggested: after N `sending` attempts, record `failed` with the look-up's error (look-up only, never the POST).
+
+#### Y2: info (open). `?count=100` should be seen working on test keys before live keys
+If Razorpay ever rejected the parameter, every refund would stay `sending` (safe, but stuck; see Y1). Razorpay documents
+it; confirm once on the test account with one real refund.
+
+#### Y3: info (open). An open or closed order list that is readable but has no `items` reads as "no payments"
+Open list: counted `not_paid`, asked again next rotation. Closed list: treated as answered and not handed back (like X4).
+No money is recorded or refunded wrongly; the webhook and the payer's verify still record a payment. Acceptable.
+
+#### Y4: info (open). Over 100 refunds on one payment
+The look-up reads only the first 100. Not a realistic case for one payment.
+
+#### Still open (unchanged)
+- X3, X4, W3, V6, decision 0042 §2 (staff member who watches Admin → Reconciliation), and the live webhook events before
+  live keys.
+
+### What is on branch `review/money-pr2-x1` (from `7f756a0`)
+- `specs/payments/tests/function-check-0072.mjs` (new checks: Razorpay refusal and no-answer cases for the refund POST,
+  refused look-up, `?count=100`).
+- `specs/payments/CHANGELOG.md` and this report. No function or migration change.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
