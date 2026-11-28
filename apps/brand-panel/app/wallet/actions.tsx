@@ -38,9 +38,10 @@ export function Recharge({ orgId }: { orgId: string }) {
         <Notice tone="warning">TEST PAYMENT GATEWAY — no real money. The live app opens Razorpay here.</Notice>
         <div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void decide(true)}>Pay (test)</Button>
           <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>Payment fails (test)</Button></div>
-      </>) : <div><Button disabled={busy} onClick={() => { setBusy(true);
+      </>) : <div><Button disabled={busy} onClick={() => { setBusy(true); setMsg(null);
           void payWithRazorpay(browserSupabase() as unknown as FunctionsClient, paying.id, 'Wallet recharge').then((r) => { if (r.ok) { setMsg({ tone: 'success', text: `${formatINR(paying.amount)} added to your wallet.` }); setPaying(null); router.refresh(); } else setMsg({ tone: 'danger', text: r.message }); })
             .catch((e: Error) => setMsg({ tone: 'danger', text: e.message })).finally(() => setBusy(false)); }}>Pay with Razorpay</Button></div>}
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
     </div>
   );
   return (

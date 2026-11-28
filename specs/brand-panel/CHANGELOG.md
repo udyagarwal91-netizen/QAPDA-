@@ -1,5 +1,8 @@
 # Changelog — brand-panel
 
+## 28 Nov 2026 — Wallet shows Razorpay errors
+- A Razorpay error during a recharge (for example the gateway refusing) is now shown on the payment step instead of nothing happening.
+
 ## 28 Nov 2026 — Pay with Razorpay (decision 0041)
 - When the gateway is Razorpay, payment screens open Razorpay Checkout; the server verifies the payment. Test buttons stay in mock mode.
 
