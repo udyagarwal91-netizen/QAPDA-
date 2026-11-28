@@ -118,3 +118,11 @@
 - Migration 0060 (money code): `ledger.party_lines`, `settle.statement_lines`, `settle.disputes`, `dispute_statement`
   (7 days), `decide_dispute`, hold in `start_payout` / `recover_due`, `settle.reconciliation(day)`. Store OS My money and
   Brand Panel Settlements: lines, CSV, dispute. Admin: disputes on Settlements, new Reconciliation page. Decision 0039.
+
+## Review of 0060 — 2026-11-28 (branch review/money-pr2-0060)
+- Migration 0061 (money code, display and checks only — no posting changed): `settle.statement_lines` returns
+  `opening_paise`, `closing_paise`, `on_earlier_statements_paise`; `settle.reconciliation` checks entry amounts, ignores a
+  voided attempt when a later one for the same due / refill / order / recharge was captured, and reads payments and
+  ledger through module functions (`payments.decided_between`, `payments.captured_exists`, `ledger.entry_gateway_paise`,
+  `ledger.balance_at`). CSV adds opening / closing rows. Checks: `db/tests/checks_0061.sql`.
+  Report: docs/reviews/money-review-pr2.md ("Review of 0060").

@@ -260,4 +260,11 @@ describe('statements (decision 0039)', () => {
       lines: [{ at: '2026-11-27T10:00:00Z', kind: 'online_sale', note: 'Online sale, "big"', order_id: 'o1', piece: null, paise: 50000 }] });
     expect(csv.split('\n')[1]).toBe('2026-11-27 10:00:00,online_sale,"Online sale, ""big""",o1,,500.00');
   });
+  it('CSV shows the opening and closing balance so the lines add up to the statement (0061)', () => {
+    const csv = statementCsv({ statement: 's', from: '', to: '', amount_paise: 200000, direction: 'payout',
+      opening_paise: 300000, closing_paise: 500000, on_earlier_statements_paise: 300000,
+      lines: [{ at: '2026-11-27T10:00:00Z', kind: 'online_sale', note: null, order_id: null, piece: null, paise: 200000 }] }).split('\n');
+    expect(csv[1]).toBe(',,Opening balance,,,3000.00');
+    expect(csv.slice(-3)).toEqual([',,Closing balance,,,5000.00', ',,On earlier statements,,,3000.00', ',,Statement payout,,,2000.00']);
+  });
 });

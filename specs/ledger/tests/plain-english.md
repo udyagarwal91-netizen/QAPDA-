@@ -35,3 +35,7 @@ Each line is a situation and the result you should see. Every one is also an aut
 2. Write what is wrong → Dispute → "money is held". Admin → Settlements → Disputed statements: Start payout is refused until Decide.
 3. A statement older than 7 days → Dispute → "The 7-day dispute window … has closed".
 4. Admin → Reconciliation → today: payments total; "Everything matches" (or the payment that has no ledger entry).
+5. (0061) Last week ₹3,000 was owed and not yet paid; this week ₹2,000 more sold → the new statement is ₹2,000. The CSV
+   shows Opening balance ₹3,000, the ₹2,000 of lines, Closing balance ₹5,000, On earlier statements ₹3,000 — it adds up.
+6. (0061) Shop pays a due by UPI, cancels, pays again and it goes through → Reconciliation shows no mismatch for the
+   cancelled try. A payment whose ledger entry is for a different amount shows "ledger entry amount differs".

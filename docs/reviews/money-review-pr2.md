@@ -1567,3 +1567,94 @@ decisions 0036 and 0038. Param's decisions were not reopened.
 
 ### What is on branch `review/money-pr2-0058`
 - This report only. No migration was needed (no 0059). No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0060 (28 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0060_statements_disputes_reconciliation.sql` or `checks_0060.sql`. Reviewed at PR head `ca29948`,
+against decision 0039 and PRD 20.5. Param's decisions were not reopened.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (138 passed; 139 with this branch), `pnpm typecheck`, `pnpm db:test` (all checks pass, before and
+  after 0061). Throwaway local Postgres only; nothing was run against qapda-qa.
+- `start_payout` was diffed against 0044 and `recover_due` against 0048 (no later migration redefines either): the only
+  change in each is the one new `settle.disputed(...)` line (`0060:98`, `0060:119`). Approval threshold, second-person rule,
+  shop-balance lock, balance re-check, due-date check, debt cap and fee-free cap are byte-for-byte unchanged. Grants carry over
+  (`create or replace` keeps 0046's).
+- Each reconciliation key was checked against the posting it must match: `pos:` + payment id (`0036:75`), `refill:` + order
+  (`0020:201`), `due:` + statement (`0022:179`), `b2c-pay:` + order (`0023:228`), `wallet:` + recharge (`0029:63`). All match.
+- With 0061 removed, `checks_0061` fails; with it, it passes.
+
+### Verdict: **OK after fixes** (0061 on this branch). Holds, dispute window, staff-only rules and keys are right. One should-fix (S1) and three low findings, all fixed in 0061. Two questions for Param, no change made.
+
+### What is right (checked, no change needed)
+| Check | Result |
+|---|---|
+| Who sees lines | `settle.statement_lines` → `settle.can_see`: QAPDA staff, or owner / brand owner / accounts of that org (`can_act`, approved org, active membership). Another shop gets "Statement not found" (`checks_0060`). Only that party's `<party>_payable` account is read. |
+| Which lines | Every line on the party's account with `occurred_at` after the previous statement's cutoff and up to this cutoff, the same `occurred_at <= cutoff` rule `ledger.party_balances` uses for the weekly run. |
+| Window | 7 days from `settle.runs.created_at` (the run, as decision 0039 says), not from the cutoff. |
+| One dispute | Primary key on `statement_id`, plus the statement row lock, so a second dispute (even after a decision) is refused. |
+| Decide | `decide_dispute`: QAPDA staff only, open disputes only, written note, audit row. No money moves (corrections are reversing entries, as always). |
+| Holds | Disputed payout: `start_payout` refused. Disputed due: `recover_due` refused. Both check after taking the statement row lock that `dispute_statement` also takes, so a dispute and a payout cannot pass each other. |
+| Reconciliation | QAPDA staff only. IST day. Keys match every purpose (above). |
+| Grants | Helpers (`party_lines`, `can_see`, `disputed`) revoked from public, `service_role` only. The four RPCs: `authenticated`, `service_role`, each checks the caller. All `security definer`, `search_path = ''`. |
+| Locks | No lock cycle. `dispute_statement`: statement row → insert dispute. `start_payout` / `recover_due`: statement row → shop-balance advisory (as before). `decide_dispute`: dispute row only. `pay_due` / `due_paid`: statement row. Nothing takes them the other way round. |
+| Entries balance | 0060 posts nothing. |
+
+### Findings
+#### S1: should fix (fixed in 0061). The lines do not add up to the statement
+`0060:28-43`. The lines are what moved since the previous statement, but the amount is the balance at this cutoff less what
+earlier open statements already cover (`settle.run_week`, `0044:89`). Example: last week the shop was owed ₹3,000 (statement A,
+not yet paid). This week it sells ₹2,000 more. Statement B is ₹2,000, its lines +₹2,000. Fine. After A's ₹3,000 is paid, next
+week's ₹1,000 statement shows lines −₹3,000 (payout) and +₹1,000 (sale), which sum to −₹2,000. The shop cannot see how
+the lines make ₹1,000, so it disputes a correct statement, and the hold stops its payout until staff decide.
+**Fix (0061):** `statement_lines` also returns `opening_paise` (balance at the previous statement's cutoff), `closing_paise`
+(balance at this cutoff) and `on_earlier_statements_paise`. Then opening + lines = closing, and closing (−closing for a due) −
+on earlier statements = amount. The CSV shows these as rows (`core/ledger/src/client.ts`). It is display only and does not touch the ledger.
+
+#### R1: low (fixed in 0061). A due paid on the second try shows a false mismatch
+`0060:148-159`. `pay_due` voids the first attempt and starts a new payment for the same statement (`0048:22-23`). Both carry
+the key `due:<statement>`. Example: the shop starts ₹3,000 UPI, cancels, pays again, and it goes through. Reconciliation then
+shows the cancelled ₹3,000 attempt as "ledger entry but payment not captured". Staff who see false alarms every day stop
+reading the list. **Fix:** a payment that was not captured is flagged only if nothing was captured for the same purpose and
+reference. POS is keyed by the payment itself, so it is unaffected.
+
+#### R2: low (fixed in 0061). Reconciliation does not compare amounts
+It only checks that an entry exists. A ₹500 wallet recharge whose entry recorded ₹400 would pass. Today every handler posts
+the payment's own amount, so this is a safety net, which is the point of reconciliation. **Fix:** the entry's gateway money
+(escrow debit plus gateway-fee debit, which is the full amount for all five purposes) must equal the payment. Otherwise it shows
+"ledger entry amount differs from the payment".
+
+#### W1: low (fixed in 0061). Rule 1: settle read payments' and the ledger's tables directly
+`0060:150-151` read `payments.payments` and `ledger.journal_entries` from `settle`. Now it reads them through
+`payments.decided_between`, `payments.captured_exists` and `ledger.entry_gateway_paise` (`service_role` only).
+
+#### Q1: Param to decide, no change. The 3-day due date keeps running during a dispute
+A ₹3,000 due made Monday (due by Thursday) and disputed Tuesday is held from recovery, as decided. But `settle.refill_blocked`
+(`0022:208`) still blocks Refill after Thursday. If QAPDA decides "due stands" next Monday, staff can recover ₹3,000 from the fee
+at once, and the shop never gets its 3 days after the decision. Whether the 3 days restart after a decision, and whether a
+disputed due blocks Refill, are business rules. They are not in decision 0039, so this review leaves them for Param.
+
+#### Q2: no change. A disputed due can still be paid by the shop (`pay_due`)
+I decided this does not matter. Paying is the shop's own choice (for example, to unblock Refill), and no money is taken from
+the fee without it. If QAPDA later decides for the shop, the correction is a reversing entry, as for any other mistake. Blocking
+it would only keep Refill blocked longer.
+
+#### N1: nit, no change. Exited shops and riders cannot open or dispute statements
+`can_see` and `dispute_statement` use `can_act`, which needs an approved organisation, and the role list has no `rider`. A
+shop that has just exited cannot open or dispute its final statement, and that is where disputes are most likely. Decision 0039
+names only shops and brands. Whether exited shops and riders get access is for Param.
+
+#### N2: nit, no change. Small edges
+- A dispute raised after a payout was started does not stop it (the money is already going). That is as designed.
+- `occurred_at` is the transaction's start time, so an entry whose transaction straddles a run's cutoff can land in the
+  earlier statement's window after the fact. This takes milliseconds at the cutoff. The opening and closing balances from S1
+  still tie for each statement.
+- Any member of the org (e.g. a cashier) can read dispute reasons, the same as statements (`0022:92`).
+- Reconciliation does not list payments still waiting (`created`), nor the separate `gw-fee:` entries for refill / due /
+  wallet. These can be added with the Razorpay settlement report.
+
+### What is on branch `review/money-pr2-0060` (from PR head `ca29948`)
+- `supabase/migrations/0061_money_review_0060_fixes.sql` (S1, R1, R2, W1) and `db/tests/checks_0061.sql`. 0061 is money code and needs its own fresh review (rule 8).
+- `core/ledger/src/client.ts` and `core/ledger/ledger.test.ts` (CSV opening / closing rows), `specs/ledger/SPEC.md`,
+  `specs/ledger/CHANGELOG.md`, `specs/ledger/tests/plain-english.md` (tests 5–6), and this report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
