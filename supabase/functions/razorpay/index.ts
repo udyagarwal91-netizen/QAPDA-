@@ -23,8 +23,10 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
 const pays = () => admin.schema('payments');
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+// Every Razorpay call gives up after 15 s (review of 0071, W2), so one slow answer cannot carry the sweep past its budget.
+// Safe everywhere: a refund POST that timed out stays 'sending' and is looked up before any resend; a capture is read back.
 const rzp = (path: string, init?: RequestInit) =>
-  fetch(`https://api.razorpay.com/v1${path}`, { ...init, headers: { Authorization: 'Basic ' + btoa(`${KEY_ID}:${KEY_SECRET}`), 'Content-Type': 'application/json' } });
+  fetch(`https://api.razorpay.com/v1${path}`, { ...init, signal: AbortSignal.timeout(15_000), headers: { Authorization: 'Basic ' + btoa(`${KEY_ID}:${KEY_SECRET}`), 'Content-Type': 'application/json' } });
 const rzpJson = async (path: string, init?: RequestInit) => { try { const r = await rzp(path, init); return { ok: r.ok, body: await r.json().catch(() => null) }; } catch { return { ok: false, body: null }; } };
 
 async function hmacHex(secret: string, text: string): Promise<string> {
@@ -152,9 +154,12 @@ async function sweep(): Promise<Response> {
       count(out.refunds, 'still_pending');
     }
   }
+  // Payments a list handed out but the run did not reach are handed back, so they come first next run (W1).
+  const notAsked: string[] = [];
   const { data: open } = late() ? { data: [] } : await pays().rpc('open_gateway_payments');
-  for (const p of (open ?? []) as Row[]) {
-    if (late()) break;
+  const openRows = (open ?? []) as Row[];
+  for (const [i, p] of openRows.entries()) {
+    if (late()) { notAsked.push(...openRows.slice(i).map((q) => q.id)); break; }
     const r = await rzpJson(`/orders/${p.gateway_order_id}/payments`);
     if (!r.ok) { count(out.payments, 'unknown'); continue; }
     const items = ((r.body?.items ?? []) as Pay[]).filter((x) => PAY_ID.test(x?.id ?? ''));
@@ -167,14 +172,19 @@ async function sweep(): Promise<Response> {
   }
   // Closed or paid payments: any other money Razorpay took on their orders is listed and refunded (0070/0071, U8).
   const { data: closed } = late() ? { data: [] } : await pays().rpc('closed_gateway_payments');
-  for (const p of (closed ?? []) as (Row & { gateway_payment_id: string | null })[]) {
-    if (late()) break;
+  const closedRows = (closed ?? []) as (Row & { gateway_payment_id: string | null })[];
+  for (const [i, p] of closedRows.entries()) {
+    if (late()) { notAsked.push(...closedRows.slice(i).map((q) => q.id)); break; }
     const r = await rzpJson(`/orders/${p.gateway_order_id}/payments`);
-    if (!r.ok) { count(out.payments, 'unknown'); continue; }
+    if (!r.ok) { count(out.payments, 'unknown'); notAsked.push(p.id); continue; }   // not answered: keep its place (W1)
     for (const x of (r.body?.items ?? []) as Pay[]) {
       if (x.status !== 'captured' || !PAY_ID.test(x.id) || x.id === p.gateway_payment_id) continue;
       count(out.payments, 'late_' + await settle(p, x.id));
     }
+  }
+  if (notAsked.length) {
+    const { error } = await pays().rpc('gateway_not_checked', { ids: notAsked });
+    out.payments[error ? 'not_reached_unknown' : 'not_reached'] = notAsked.length;
   }
   return reply(200, out);
 }

@@ -2247,3 +2247,74 @@ feature, so it is not added here. Until then, staff can see these rows in Admin 
 - `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
 - This report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0071 (fresh session, 28 Nov 2026)
+Scope: commit `5ba82cf` on `claude/keen-tesla-679xam`. That covers `supabase/migrations/0071_money_review_0069_fixes.sql`
+(V1, V4), `db/tests/checks_0071_review.sql`, the function changes in `supabase/functions/razorpay/index.ts` (V2, V3) and
+the Admin reconciliation page (V5). I read them against CLAUDE.md, decision 0042, `specs/payments/SPEC.md` and the review
+of 0069–0070 above, and compared both redefined functions with their 0069/0070 versions. `pnpm install`, `pnpm test`
+(139 passed), `pnpm db:test` (all checks passed, before and after my fixes) and `pnpm typecheck` were run. The function was
+type-checked with the repo's TypeScript (strict, with a local stub for `Deno` and the esm.sh import; Deno itself was not
+available here). The qapda-qa database was not touched, and Razorpay was not called. V6 is with Param and was not touched.
+
+**Verdict: Not OK to merge** (`5ba82cf` as it is). V1–V5 are each correct, and nothing in 0071 can send a refund twice,
+refund money that belongs to an open or captured payment, or write to the ledger outside `ledger.post_entry`. But the V2
+time budget undoes the V1 fix in exactly the case it is for: under load, payments the run did not reach are stamped as
+asked and lose their place (W1). With the fixes on `review/money-pr2-0071` (migration 0072, function edits, with checks),
+it is **OK to merge once 0072 has its own fresh review** (rule 8).
+
+### What holds (no change needed)
+| Check | Result |
+|---|---|
+| V1 ordering | "Not asked since it closed or was paid" (`checked_at` null or older than `decided_at`) sorts first, then the rotation. Every path that closes or pays a payment sets `decided_at` (`0017:166/177`, `0020:233/242`, `0022:239`, `0023:424`, `capture_with_fee`), so the test is reliable. A payment the open sweep captures in the same run is held back by the 10-minute rule and comes first on the next run: one extra look-up, harmless. Captured payments are now watched for 3 days. |
+| V1 never refunds a payment's own money | Unchanged from 0070: only Razorpay-`captured` payments other than the recorded `gateway_payment_id` are settled, through `capture_gateway`, which locks the payment and lists the money once (`gateway_payment_id` unique). A customer payment QAPDA refunded itself keeps `status = 'captured'` and its own id, so it is skipped. |
+| V2 refunds first, budget | A refund claimed by `refunds_to_send` but deferred by the budget stays `sending`, is reclaimed after 10 minutes and is looked up at Razorpay (by `notes.qapda_refund`) before any POST, so it can never be half-recorded or sent twice. If the run is killed between the refund POST and `refund_result`, the same lookup applies. (It uses one of the 5 attempts that count only for refusals; acceptable.) |
+| V3 every captured payment | The first captured payment `capture_gateway` sees is recorded; any other is listed in `payments.unmatched` once and refunded once. A payment already listed answers `unmatched` without a new row. A concurrent webhook for the other payment is serialised by the payment lock: one recorded, one refunded. An authorised payment is captured only when none was captured, so QAPDA never takes a second payment itself. |
+| V4 | A refund that failed at Razorpay (`failed` with a Razorpay id) ignores a late `sent`. `processed` stays final. A refusal (no Razorpay id) is still retried by `refunds_to_send`, as before. |
+| V5 | Failed refunds (newest first) and refunds in progress (oldest first) are read separately with exact counts; together they are every refund not `processed`. Read-only, RLS unchanged. |
+| Rotation under concurrent sweeps | Both lists claim with `for update skip locked` in one statement; the closed list also skips anything stamped in the last 10 minutes, so two runs never take the same closed row. Two runs can take the same open rows; `capture_gateway` answers `already`. |
+| Grants | `closed_gateway_payments` and `refund_result` stay `security definer`, `search_path = ''`, revoked from `public`, `anon`, `authenticated`, granted to `service_role`; proven in the checks. |
+| Ledger and paise | 0071 writes no journal rows except the existing idempotent fee entry in `refund_result` (`gw-fee-unmatched:<id>`, gateway_fees Dr / escrow_cash Cr, same amount). No updates or deletes of ledger rows. Every amount is `bigint` paise. |
+
+### Findings
+#### W1: medium (fixed, 0072 and function). Under load, payments the run did not reach looked "asked"
+`open_gateway_payments` and `closed_gateway_payments` stamp `gateway_checked_at = now()` on every row they hand out. When
+the V2 budget stopped the run (the loop `break`s), the rest of the rows kept that stamp although Razorpay was never asked.
+A payment just paid then counted as "asked since it was paid" and lost its place at the front of the closed list, which
+is the V1 fix. It went to the back of a rotation that, under load, takes hours. An open payment likewise went to the back
+of the open rotation. The budget is reached only under load, so this is exactly when V1 matters. The same happened when
+Razorpay did not answer a closed-order look-up. **Fix:** the function hands back every row it did not ask about (and
+closed rows Razorpay did not answer) through `payments.gateway_not_checked(ids)`. It sets only `gateway_checked_at` to
+null, only on Razorpay payments stamped in the last 5 minutes, at most 200 ids, service role only. The rows then come first
+on the next run. It moves no money and changes no status. Proven: a handed-back payment is claimed again at once; an old
+stamp is not cleared; a user cannot call it.
+
+#### W2: low (fixed, function). One slow Razorpay call could carry a run past its budget
+The 100 s check runs only before each step, and Razorpay calls had no timeout. A step can make up to four calls (look-up,
+capture, read-back, record), so one hanging call could run past pg_net's 120 s wait and the Edge Function's limit. Nothing
+is lost (every step is idempotent), but the W1 hand-back would not run. **Fix:** every Razorpay call gives up after 15 s.
+This is safe on every path: a refund POST that timed out stays `sending` and is looked up before any resend; a capture POST
+is read back; a timed-out order creation leaves only an unused Razorpay order and an error for the payer, as a network
+error did before.
+
+#### W3: low (open, watch before volume grows). The closed list has a fixed capacity
+The closed list takes at most 30 payments per run, 2,880 a day. Every Razorpay payment captured or closed in 3 days is in
+it (online, refill, dues, wallet, POS UPI/card if on Razorpay). Above roughly 2,500 such payments a day, the "not asked
+since paid" queue itself grows faster than it is worked, and the newest payments may not get their look before 3 days
+pass; late or second money on them would then rely on the webhook. Nothing is refunded wrongly. Not fixed here: raising
+the limit raises Razorpay call volume and should be sized with real traffic. Suggest checking the sweep's output counts
+before production volume nears that level.
+
+#### Still open (unchanged)
+- V6 (with Param or staff): unmatched money refunded by hand before 0067.
+- Decision 0042 §2: the name of the staff member who watches Admin → Reconciliation.
+- Before live keys: confirm the live webhook (payment.captured, payment.authorized, order.paid, refund.processed,
+  refund.failed).
+
+### What is on branch `review/money-pr2-0071` (from `5ba82cf`)
+- `supabase/migrations/0072_money_review_0071_fixes.sql` (W1). Money code: needs its own fresh review (rule 8).
+- `db/tests/checks_0072_review.sql`.
+- `supabase/functions/razorpay/index.ts` (W1, W2). It must be redeployed with verify_jwt off.
+- `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
+- This report.
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.

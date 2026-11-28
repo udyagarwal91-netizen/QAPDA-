@@ -62,3 +62,6 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
   refunds first, then follows up sent ones, then checks open and closed payments, and starts no Razorpay call after 100 s.
   On an open payment every captured Razorpay payment is recorded or listed; an authorised one is captured only when none
   was captured.
+- Review of 0071 (migration 0072): payments a sweep list handed out but the run did not ask about (time budget reached,
+  or Razorpay did not answer a closed-payment look-up) are handed back (`payments.gateway_not_checked`, service role only)
+  and come first on the next run. Every Razorpay call gives up after 15 s.

@@ -1,5 +1,12 @@
 # core/payments — changelog
 
+## 28 Nov 2026 — Money review of 0071 (0072)
+- Payments the sweep claimed but did not reach before its 100 s budget (or whose closed-order look-up Razorpay did not
+  answer) are handed back and asked about first on the next run, so a just-paid payment keeps its place in the closed
+  list under load. `payments.gateway_not_checked` (service role only) changes only the sweep's `gateway_checked_at`.
+- Function: every Razorpay call times out after 15 s, so one slow answer cannot carry a run past its budget.
+- Checks: `db/tests/checks_0072_review.sql`.
+
 ## 28 Nov 2026 — Money review of 0069–0070 (0071)
 - The closed-payments sweep looks first at payments paid or closed since they were last asked about, and watches captured
   payments for 3 days (was 2 hours), so a second payment is not left to the webhook alone. A refund Razorpay failed can no
