@@ -126,3 +126,7 @@
   ledger through module functions (`payments.decided_between`, `payments.captured_exists`, `ledger.entry_gateway_paise`,
   `ledger.balance_at`). CSV adds opening / closing rows. Checks: `db/tests/checks_0061.sql`.
   Report: docs/reviews/money-review-pr2.md ("Review of 0060").
+
+## Disputed due clock — 2026-11-28
+- Migration 0063 (money code): `refill_blocked` ignores dues under an open dispute; `decide_dispute` gives an open due 3
+  fresh days from the decision. Decision 0040 (Param).
