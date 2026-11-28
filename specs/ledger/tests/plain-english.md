@@ -29,3 +29,9 @@ Each line is a situation and the result you should see. Every one is also an aut
     is released (decision 0034 §3).
 18. He returns ₹600 MRP (₹300 brand) for Replace and uses the whole ₹600 credit on goods with a ₹240 brand cost →
     nothing more stays reserved for Replace (0051; before, ₹60 stayed locked until he left).
+
+## Statements and disputes (0060)
+1. Shop owner → My money → a statement → See lines: each sale / charge with its date and piece; Download (CSV) on the web.
+2. Write what is wrong → Dispute → "money is held". Admin → Settlements → Disputed statements: Start payout is refused until Decide.
+3. A statement older than 7 days → Dispute → "The 7-day dispute window … has closed".
+4. Admin → Reconciliation → today: payments total; "Everything matches" (or the payment that has no ledger entry).

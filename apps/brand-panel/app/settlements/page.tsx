@@ -4,6 +4,7 @@ import { formatINR, SETTLE_SWITCH, STATEMENT_STATUS, type MyBalance, type Statem
 import { serverSupabase } from '@qapda/supabase/server';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@qapda/ui';
 import { BrandShell, brandContext, screenOn, SwitchedOff } from '../../lib/shell';
+import { StatementDetails } from './detail';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,7 @@ export default async function Settlements() {
                   <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                     <span>Week to {new Date(cut.get(x.run_id) ?? '').toLocaleDateString('en-IN', { dateStyle: 'medium' })} · {formatINR(x.amount_paise)}</span>
                     <Badge tone={x.status === 'paid' ? 'success' : 'warning'}>{STATEMENT_STATUS[x.status]}{x.reference ? ` · ${x.reference}` : ''}</Badge>
+                    <StatementDetails id={x.id} />
                   </li>
                 ))}
               </ul>

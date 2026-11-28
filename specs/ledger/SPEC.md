@@ -64,3 +64,6 @@ Positive balances paid out (second approval above threshold); a negative franchi
   Replace credit not yet spent keeps the brand cost of its fee-funded pieces reserved until replacements are ordered
   (replacements use left-over refill money first), never more than half the MRP credit still open; released once the
   shop has sent an exit (Refund) box — a packed box can still be cancelled — or has exited (0049, 0051, 0054; decision 0035).
+- Statements line by line since the party's previous statement (`settle.statement_lines`), CSV download; disputes within
+  7 days of the run hold payout / recovery until QAPDA decides (`settle.disputes`); daily reconciliation of captured
+  payments against their ledger entries (`settle.reconciliation`). Migration 0060, decision 0039.

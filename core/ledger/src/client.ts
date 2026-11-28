@@ -27,3 +27,23 @@ export const STATEMENT_STATUS: Record<Statement['status'], string> = {
   open: 'Open', paid: 'Paid', collected: 'Paid by the shop', recovered: 'Recovered from the fee', part_recovered: 'Partly recovered from the fee', void: 'Cancelled by QAPDA', processing: 'Payout started',
 };
 export const SETTLE_SWITCH = 'settle.statements';
+
+// Statements line by line, disputes and daily reconciliation (PRD 20.5; decision 0039).
+export interface StatementLine { at: string; kind: string; note: string | null; order_id: string | null; piece: string | null; paise: Paise }
+export interface StatementDetail { statement: string; from: string; to: string; amount_paise: Paise; direction: 'payout' | 'due'; lines: StatementLine[] }
+export interface Dispute { statement_id: string; org_id: string; reason: string; raised_at: string; status: 'open' | 'decided'; decision: string | null }
+export const statementLines = (c: RpcClient, statementId: string) => call<StatementDetail>(c, 'statement_lines', { statement: statementId });
+export const disputeStatement = (c: RpcClient, statementId: string, reason: string) => call<void>(c, 'dispute_statement', { statement: statementId, reason });
+export const decideDispute = (c: RpcClient, statementId: string, decision: string) => call<void>(c, 'decide_dispute', { statement: statementId, decision_text: decision });
+export interface Reconciliation { day: string; captured_count: number; captured_paise: Paise; fees_paise: Paise; by_purpose: Record<string, Paise>;
+  mismatches: Array<{ payment: string; purpose: string; amount_paise: Paise; status: string; problem: string }> }
+export const reconciliation = (c: RpcClient, day: string) => call<Reconciliation>(c, 'reconciliation', { day });
+export const DISPUTE_DAYS = 7;
+/** True while a statement made at `runAt` can still be disputed. */
+export const canDispute = (runAt: string, now = Date.now()) => now - Date.parse(runAt) <= DISPUTE_DAYS * 86400_000;
+/** CSV of a statement's lines (rupees with two decimals only for display; amounts are paise in the data). */
+export function statementCsv(d: StatementDetail): string {
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const rows = d.lines.map((l) => [l.at.slice(0, 19).replace('T', ' '), l.kind, l.note ?? '', l.order_id ?? '', l.piece ?? '', (l.paise / 100).toFixed(2)].map((x) => esc(String(x))).join(','));
+  return ['date,type,description,order,piece,amount_rupees', ...rows, `,,Statement ${d.direction},,,${(d.amount_paise / 100).toFixed(2)}`].join('\n');
+}

@@ -10,6 +10,7 @@ import { formatINR, myBalance, payDue, STATEMENT_STATUS, type MyBalance, type St
 import { mySummary } from '@qapda/engage';
 import { testPaymentDecision } from '@qapda/pos';
 import { loadSession, type ShopSession } from '../src/session';
+import { StatementDetails } from '../src/statement';
 import { rpc, supabase } from '../src/supabase';
 import { Brand, Button, Card, Notice, P, Screen } from '../src/ui';
 
@@ -77,6 +78,7 @@ export default function Money() {
             <P muted size={14}>{STATEMENT_STATUS[x.status]}{(x.status === 'recovered' || x.status === 'part_recovered') && x.recovered_paise != null ? ` · ${formatINR(x.recovered_paise)} taken from your fee` : ''}{x.reference && x.reference !== 'gateway' ? ` · ${x.reference}` : ''}</P>
             {x.direction === 'due' && x.status === 'open' ? <P muted size={13}>If you have sold online since, you pay only what you owe now.</P> : null}
             {x.direction === 'due' && x.status === 'open' && !paying ? <Button title="Pay by UPI" busy={busy} onPress={() => void pay(x)} /> : null}
+            <StatementDetails id={x.id} />
           </Card>
         ))}
       </Card>

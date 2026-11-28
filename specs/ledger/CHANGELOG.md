@@ -113,3 +113,8 @@
 ## Money review of 0051 / 0052 / 0053 — 2026-11-27
 - Migration 0054 (money code, needs a short fresh review): unspent Replace credit is released only once an exit box is
   sent (or the shop has exited), not when it is only packed (M1). `checks_0049` / `checks_0051` send the exit box.
+
+## Statements, disputes, reconciliation — 2026-11-28
+- Migration 0060 (money code): `ledger.party_lines`, `settle.statement_lines`, `settle.disputes`, `dispute_statement`
+  (7 days), `decide_dispute`, hold in `start_payout` / `recover_due`, `settle.reconciliation(day)`. Store OS My money and
+  Brand Panel Settlements: lines, CSV, dispute. Admin: disputes on Settlements, new Reconciliation page. Decision 0039.

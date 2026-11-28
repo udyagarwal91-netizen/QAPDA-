@@ -247,3 +247,17 @@ describe('weekly settlement', () => {
     expect(b.get('franchisee_payable:F1')).toBe(0);
   });
 });
+
+import { canDispute, statementCsv } from './src/client';
+describe('statements (decision 0039)', () => {
+  it('can be disputed for 7 days', () => {
+    const t = Date.parse('2026-11-28T00:00:00Z');
+    expect(canDispute('2026-11-22T00:00:00Z', t)).toBe(true);
+    expect(canDispute('2026-11-20T00:00:00Z', t)).toBe(false);
+  });
+  it('downloads as CSV', () => {
+    const csv = statementCsv({ statement: 's', from: '', to: '', amount_paise: 50000, direction: 'payout',
+      lines: [{ at: '2026-11-27T10:00:00Z', kind: 'online_sale', note: 'Online sale, "big"', order_id: 'o1', piece: null, paise: 50000 }] });
+    expect(csv.split('\n')[1]).toBe('2026-11-27 10:00:00,online_sale,"Online sale, ""big""",o1,,500.00');
+  });
+});

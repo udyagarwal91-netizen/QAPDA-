@@ -44,9 +44,10 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Shops see QAPDA campaigns; own goods opted in or out (step 25) | Done, database-tested | `apps/store-os`, `core/catalog`, migration 0041 |
 | Customer picks a nearby store (step 26) | Done, database-tested | `apps/customer`, `core/b2c`, migration 0042 |
 | Sponsored placements paid per day from the brand wallet (step 27) | Done, database-tested; money code in review | `apps/brand-panel`, `apps/customer`, `apps/store-os`, `core/engage`, migration 0050 |
+| Statements line by line with CSV, 7-day disputes with a hold, daily reconciliation (step 28) | Done, database-tested; money code in review | `apps/*`, `core/ledger`, migration 0060 |
 | Real AI model, WhatsApp provider, installable Customer / Fleet apps, maps | Next phases (test stand-ins in place) | `apps/` |
 
-Test results: 136 unit tests and 263 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 138 unit tests and 268 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app

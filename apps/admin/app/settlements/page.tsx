@@ -3,6 +3,7 @@ import { serverSupabase } from '@qapda/supabase/server';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@qapda/ui';
 import { AdminShell, screenOn, staffSession, SwitchedOff, when } from '../../lib/shell';
 import { PayoutAction, RecoverAction, RunButtons } from './actions';
+import { DecideDispute } from './disputes';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,8 @@ export default async function Settlements() {
     sb.schema('settle').from('statements').select('*').order('amount_paise', { ascending: false }).limit(500),
     sb.schema('settle').from('day30_runs').select('run_at, pieces, brand_paise').order('run_at', { ascending: false }).limit(5),
   ]);
+  const { data: disp } = await sb.schema('settle').from('disputes').select('*').eq('status', 'open').order('raised_at');
+  const disputes = (disp ?? []) as Array<{ statement_id: string; org_id: string; reason: string; raised_at: string }>;
   const statements = (sts ?? []) as Statement[];
   const ids = [...new Set(statements.map((x) => x.org_id))];
   const { data: orgs } = ids.length ? await sb.schema('identity').from('organisations').select('id, name').in('id', ids) : { data: [] };
@@ -28,6 +31,17 @@ export default async function Settlements() {
           <p className="mt-1 text-muted-foreground">Day 30: every piece still with a shop 30 days after receipt is owed to its brand (first stock from the fee, refills from the refill payment) — runs daily on its own. Weekly: one statement per brand and shop. Pay payouts by bank transfer and record the UTR here (RazorpayX payouts plug in here later). Shops with a due have 3 days to pay by UPI; after that recover it from the fee.</p>
         </div>
         <Card><CardContent className="pt-6"><RunButtons /></CardContent></Card>
+        {disputes.length > 0 && (
+          <Card>
+            <CardHeader><CardTitle>Disputed statements ({disputes.length})</CardTitle><CardDescription>Held: no payout or recovery until decided. Decide within 7 days from the piece scan log (PRD 20.5).</CardDescription></CardHeader>
+            <CardContent className="flex flex-col gap-3">{disputes.map((d) => (
+              <div key={d.statement_id} className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm">
+                <span><b>{name.get(d.org_id) ?? 'Party'}</b> · raised {when(d.raised_at)} · “{d.reason}”</span>
+                <DecideDispute id={d.statement_id} />
+              </div>))}
+            </CardContent>
+          </Card>
+        )}
         {(d30 ?? []).length > 0 && (
           <Card>
             <CardHeader><CardTitle>Day-30 closes</CardTitle></CardHeader>
