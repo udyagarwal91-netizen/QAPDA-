@@ -47,7 +47,7 @@ Approved documents (20 Nov 2026): **PRD** in `docs/prd/` and **Architecture** in
 | Statements line by line with CSV, 7-day disputes with a hold, daily reconciliation (step 28) | Done, database-tested; money code in review | `apps/*`, `core/ledger`, migration 0060 |
 | Real AI model, WhatsApp provider, installable Customer / Fleet apps, maps | Next phases (test stand-ins in place) | `apps/` |
 
-Test results: 138 unit tests and 268 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
+Test results: 139 unit tests and 275 database checks (also run on qapda-qa: `bash db/tests/remote-qa.sh`), all passing. Every printed QR was decoded from a rendered sticker sheet.
 
 ## Live test links
 - Admin: https://qapda-admin.vercel.app
