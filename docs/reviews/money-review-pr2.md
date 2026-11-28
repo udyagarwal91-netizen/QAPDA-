@@ -1658,3 +1658,38 @@ names only shops and brands. Whether exited shops and riders get access is for P
 - `core/ledger/src/client.ts` and `core/ledger/ledger.test.ts` (CSV opening / closing rows), `specs/ledger/SPEC.md`,
   `specs/ledger/CHANGELOG.md`, `specs/ledger/tests/plain-english.md` (tests 5–6), and this report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0061 (28 Nov 2026, fresh session — CLAUDE.md rule 8)
+
+The reviewer wrote none of `0061_money_review_0060_fixes.sql` or `checks_0061.sql`. Reviewed at PR head `01a11e5` against
+decision 0039 and "Review of 0060". Q1 (3-day due date during a dispute) is Param's and was not decided here.
+
+**How it was checked**
+- `pnpm install`, `pnpm test` (139 passed), `pnpm db:test` (all checks pass, including the new `checks_0061_review.sql`).
+  Throwaway local Postgres only; nothing was run against qapda-qa.
+- 0061 re-creates only `settle.statement_lines` and `settle.reconciliation`, and adds four read-only helpers. No posting,
+  no `start_payout` / `recover_due` / `dispute_statement` / `decide_dispute` / `run_week` change, so holds, the 7-day window
+  and staff-only rules are untouched. The helpers are `service_role` only; the two RPCs keep 0060's grants.
+- `checks_0061_review.sql` (new): a brand, a shop and a rider over five real `settle.run_week` runs, with a statement paid, one
+  voided, one part-recovered, and the shop going from payout to due. All 9 statements tie.
+
+### Verdict: **OK to merge.** S1, R1, R2 and W1 are closed. No new findings above nit.
+
+| Finding | Closed? | Evidence |
+|---|---|---|
+| S1 lines don't add up | Yes | `balance_at` uses `occurred_at <= at` and `party_lines` uses `> prev, <= cut`, so opening + lines = closing exactly (with `prev = -infinity` the opening is 0). Same filter as `ledger.party_balances`, which `run_week` uses, so closing (−closing for a due) − on earlier = amount. Example from the new check: shop due ₹3,000, ₹1,000 recovered, next due ₹2,000: opening −₹3,000, lines +₹1,000, closing −₹2,000, earlier ₹0. Rider: ₹50 then ₹30 then ₹10, with earlier ₹50 / ₹80 shown. Voided statement: the next one starts from its cutoff and picks up its money (earlier ₹0, amount = full balance). |
+| R1 retried due | Yes | A not-captured payment is flagged only if nothing captured for the same purpose and reference. POS is keyed by payment id and keeps the old check. Recovery from the fee uses `recover:`, not `due:`, so it cannot hide or cause a flag. Refill pay method is fixed at placement, so a refill paid from balance has no gateway attempt. |
+| R2 amounts | Yes | Escrow debit + gateway-fee debit on QAPDA accounts = payment amount for all five: POS `0036:72-74` (amount − fee + fee), refill `0020:194` (escrow = amount; its fee is a separate `gw-fee:` entry), due `0022:180`, B2C `0023:229-230`, wallet `0029:64`. Keys unchanged from 0060. |
+| W1 walls | Yes | Same rows and keys as 0060 (`decided_between` = the old `decided_at` window, `entry_gateway_paise` is null exactly when the old `has_entry` was false). The only result changes are R1 and R2. |
+
+#### N1: nit, no change. The amount check is on the total, not the fee split
+`0061:35-36`. A POS entry with escrow ₹990 + fee ₹10 for a ₹1,000 payment whose real fee is ₹20 passes. The fee is QAPDA's own
+cost (decision 0027), so no party is short. It can be added with the Razorpay settlement report.
+
+#### N2: nit, no change. "On earlier statements" is worked out, not looked up
+`0061:66` sets it to closing − amount, so it always ties. It is right (the total of open statements at the run), but it is
+not a list of which statements. A back-dated entry posted after a run would move it. That is the cutoff edge already noted in N2 of 0060.
+
+### What is on branch `review/money-pr2-0061` (from PR head `01a11e5`)
+- `db/tests/checks_0061_review.sql` and this report. No migration (no fix needed, so no 0062).
+- No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
