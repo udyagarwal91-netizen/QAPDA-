@@ -14,6 +14,13 @@ export default async function Recon({ searchParams }: { searchParams: Promise<{ 
   const sb = await serverSupabase();
   const { data, error } = await sb.schema('settle').rpc('reconciliation', { day });
   const r = data as Reconciliation | null;
+  const um = await sb.schema('payments').from('unmatched')
+    .select('id, org_id, amount_paise, reason, gateway_payment_id, created_at')
+    .is('resolved_at', null).order('created_at', { ascending: false }).limit(100);
+  const unmatched = (um.data ?? []) as { id: string; org_id: string; amount_paise: number; reason: string; gateway_payment_id: string; created_at: string }[];
+  const orgIds = [...new Set(unmatched.map((u) => u.org_id))];
+  const orgs = orgIds.length ? (await sb.schema('identity').from('organisations').select('id, name').in('id', orgIds)).data ?? [] : [];
+  const orgName = new Map(orgs.map((o: { id: string; name: string }) => [o.id, o.name]));
   return (
     <AdminShell s={s} active="/reconciliation">
       <div className="flex flex-col gap-6">
@@ -22,6 +29,14 @@ export default async function Recon({ searchParams }: { searchParams: Promise<{ 
           <p className="mt-1 text-muted-foreground">Every gateway payment of the day and the ledger entry it must have produced. Anything that does not match is listed — check it the next morning. When Razorpay is connected, its settlement report is added here.</p>
           <form className="mt-3 flex gap-2 text-sm"><input type="date" name="day" defaultValue={day} className="rounded-md border border-border bg-background px-2 py-1" /><button className="rounded-md border border-border px-3 py-1">Show</button></form>
         </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Razorpay money not matched to a payment <Badge tone={unmatched.length ? 'danger' : 'success'}>{unmatched.length}</Badge></CardTitle>
+            <CardDescription>Razorpay took this money, but the QAPDA payment was already cancelled or already paid. Nothing is in the books for it. Refund it from the Razorpay dashboard (automatic refunds wait for Param's decision).</CardDescription>
+          </CardHeader>
+          <CardContent className="text-sm">{um.error ? <p className="text-destructive">{um.error.message}</p> : unmatched.length === 0 ? <p className="text-muted-foreground">None.</p>
+            : unmatched.map((u) => <p key={u.id}>{new Date(u.created_at).toLocaleString('en-IN')} · {orgName.get(u.org_id) ?? '—'} · <b>{formatINR(u.amount_paise)}</b> · {u.reason} · Razorpay {u.gateway_payment_id}</p>)}</CardContent>
+        </Card>
         {error ? <p className="text-sm text-destructive">{error.message}</p> : r && (<>
           <Card>
             <CardHeader><CardTitle>{r.captured_count} payments · {formatINR(r.captured_paise)}</CardTitle><CardDescription>Gateway fees {formatINR(r.fees_paise)} (paid by QAPDA)</CardDescription></CardHeader>

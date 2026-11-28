@@ -1,5 +1,8 @@
 # Changelog — admin
 
+## 28 Nov 2026 — Unmatched Razorpay money on Reconciliation (review 0065, S5)
+- Reconciliation lists Razorpay payments taken for a QAPDA payment already cancelled or paid (payments.unmatched, staff only). Read-only until Param decides refunds (Q2).
+
 ## 0.2.0 — 2026-11-25
 - Step 3: Approvals (list, application detail, documents through 5-minute links with every view logged, approve /
   reject with note), MRP approvals (grouped by product, competitor references, approve as proposed or at QAPDA's
