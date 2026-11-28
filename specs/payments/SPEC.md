@@ -33,4 +33,7 @@ Money from customers comes only through the payment gateway (Razorpay; decision 
 - Migration 0066: if recording fails for any other reason (the owner refuses the money), it is listed in
   `payments.unmatched` too, never lost. A clash with a cancel at the same moment is retried by the function. Money already
   listed stays with staff and is not recorded by a later retry.
+- Review of 0066 (function only, no migration): once Razorpay may hold the money, every failure to read it back or record
+  it answers "do not pay again; ask QAPDA to check this payment" (never a bare error the app shows as failed). A statement
+  timeout is retried like a lock clash.
 - Next: Razorpay webhook (signed; covers a closed browser after paying) and real refunds through the Razorpay API.

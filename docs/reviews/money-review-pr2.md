@@ -1946,3 +1946,92 @@ None new. Q1–Q3 above still stand. S5 depends on Q2.
 - `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
 - This report.
 - No PR was opened. Nothing was approved or merged, and nothing was pushed to `claude/keen-tesla-679xam`.
+
+## Review of 0066 (fresh session, 28 Nov 2026)
+Scope: commit `e076962`. That covers `supabase/migrations/0066_money_review_0065_fixes.sql`, `db/tests/checks_0066_review.sql`
+and the changes to `supabase/functions/razorpay/index.ts`. I read them against decision 0041, `specs/payments/SPEC.md`, the
+reviews of 0064 and 0065 above, `payments.capture` (`0035:11`), `payments.void_if_open` (`0020:240`), the four cancel paths
+(`b2c.cancel` `0035:37`, `orders.cancel_my_order` `0020:259`, `settle.pay_due` `0048:12`, `settle.void_statement` `0044:76`),
+the five owner handlers, and every `test_decide`. `pnpm install`, `pnpm test` (139 passed) and `pnpm db:test` (all checks
+passed) were run before and after my edits. I also ran two-session races on a throwaway local Postgres. The qapda-qa
+database was not touched, and Razorpay was not called. The Deno function could not be type-checked, because there is no
+Deno here.
+
+**Verdict: OK to merge.** 0066 fixes S1–S3 correctly and completely in the database. I found two gaps in the server
+function (T1, T2). They are about what the customer is told when recording fails, and they never post money. Both are fixed
+on `review/money-pr2-0066` by function edits only, and they should be merged with 0066. No migration 0067 is needed:
+0066 needs no change. Q1–Q3 are still with Param, and S5 (an Admin screen for the unmatched list) and S6 (webhook and sweep)
+are still open before live keys.
+
+### Every interleaving of verify with a cancel
+Lock order: verify takes the payment row, then the owner row. Every cancel path takes the owner row, then the payment row
+(`void_if_open`).
+
+| Order | What happens | Money |
+|---|---|---|
+| Verify commits, then cancel | The cancel waits on the owner row, then re-reads it after the wait. `b2c.cancel` sees `paid_at` and refunds. `cancel_my_order` cancels a paid refill and gives the money back to the balance (`refill_part_cancelled`). `pay_due` and `void_statement` find the due `collected` and refuse. | Recorded once. The cancel refunds it as before. |
+| Cancel commits, then verify | The payment is `failed`. `capture_gateway` lists it ("Paid after the payment was closed"). | Listed once, nothing posted. |
+| Overlap, capture is aborted (deadlock) | The whole call rolls back and the 40P01 error is passed back. The function retries, finds the payment `failed`, and lists it. | Listed once. **Reproduced:** `failed`, 1 row, 0 entries. |
+| Overlap, cancel is aborted | Capture records the money. The cancel errors, and trying again behaves as in the first row (S4). | Recorded once. **Reproduced:** `captured`, 0 rows, 2 entries (recharge + fee). |
+| Owner refuses the money (any non-lock error) | The sub-transaction rolls back the owner's half-done work and the money is listed with the reason. The payment stays `created`. | Listed once, nothing posted (proven in `checks_0066_review.sql`). |
+| Two verifies at once (same Razorpay payment) | They queue on the payment row. The second sees `captured` with the same id and gets `'already'`, or sees the listing and does nothing more. | Recorded once, or listed once. |
+| `recover_due` (does not void) racing a due payment | There is no deadlock. `due_paid` credits the shop even on a recovered due, and the excess becomes a payout. This is not new. | Recorded once. |
+
+**A retry cannot record money that is already listed.** `capture_gateway` records only if the payment is `created` and the
+Razorpay payment id is not already in `payments.unmatched`. Both checks are made under the payment row lock. In Postgres's
+default isolation (each new statement sees what other sessions have already saved), a retry waiting on the lock sees a
+listing saved before it. Money that is recorded cannot also be listed: the `'already'` answer returns before the insert.
+The payment status allows only `created`, `captured` and `failed`, so no later status can push recorded money into the list.
+Mock `test_decide` refuses any payment whose `gateway` is not `mock`, so a Razorpay payment can be recorded only through
+`capture_gateway`.
+
+### What holds (no change needed)
+| Check | Result |
+|---|---|
+| Error handling | Only lock clashes and cancels (`deadlock_detected`, `serialization_failure`, `lock_not_available`, `query_canceled`) are passed back. Each one rolls back the whole call, so nothing is half-written, and the retry starts clean. `when others` catches the rest. In PL/pgSQL, `others` never catches a cancel, so listing `query_canceled` is only explicit. A bug in posting (for example an entry that does not balance) is also caught: the money is listed with the error text and is not lost. Staff see the reason. Errors raised before the lock (bad id, mismatch, not found) refuse the call. The function already checks the same things against Razorpay, so in practice they cannot happen after money is taken. |
+| S2 | The function now sends Razorpay's `pay.amount` (an integer number of paise, already checked against the payment). The database's check is now a real second check. |
+| S3 | Missing inputs are refused, and the checks use `is distinct from` (proven). |
+| Grants and RLS | Unchanged from 0065. `capture_gateway` is `security definer` with `search_path = ''`. It is revoked from `public`, `anon` and `authenticated`, and granted to `service_role` only. Only QAPDA staff can read `payments.unmatched` (proven in 0066), and apps cannot write to it. |
+| Ledger | 0066 posts no entry of its own. Posting is still done only by `payments.capture` and the owners, with idempotency keys. No update or delete of journal entries. |
+| Money | Integer paise (`bigint`) throughout. |
+
+### Findings
+#### T1: low (fixed on branch). A statement timeout is passed back for a retry, but the function did not retry it
+0066 re-raises `query_canceled` (57014: a statement timeout or an admin cancel) so the call can be retried. The function
+retried only 40P01, 40001 and 55P03. On 57014 it answered a raw 409 ("canceling statement due to statement timeout"). Razorpay
+had the money and nothing was listed. If a cancel then committed, the money was recorded nowhere: the R1 loss again. This
+can happen only if a statement timeout applies to the server's database role, or a capture waits on a locked owner row for
+longer than that timeout. **Fix:** 57014 is added to the retried codes.
+
+#### T2: low-medium (fixed on branch). After Razorpay may hold the money, some failures still told the customer "failed"
+The app shows any error from verify as a failed payment, so the customer may pay again. Three paths did this:
+- Any non-lock error from the database call (a network error, a PostgREST error, a timeout) answered 409 with the raw
+  message, and nothing was listed.
+- If reading Razorpay's record failed after the capture call, the answer was 402 "Payment is not complete", although the
+  capture may have gone through.
+- If the first read of Razorpay's record failed (Razorpay usually captures automatically), the answer was 400 "Payment
+  does not match the order". A network error thrown by `fetch` became a 500.
+
+**Fix:** each of these now answers 503 with "Your payment reached Razorpay but QAPDA could not record it yet. Do not pay
+again; ask QAPDA to check this payment." Calls to Razorpay no longer throw. The money is still not listed on these paths,
+because the database could not be reached. Only the planned webhook and sweep (S6, items 2 and 5 under "What the planned
+webhook must add") close that. They must be in place before live keys.
+
+#### T3: info. Money listed after an owner error leaves the payment open
+When an owner refuses the money, the payment stays `created`, and the customer is told "already closed or paid … do not
+pay again". A later different Razorpay payment on the same order would try to record again, and would be listed again if
+the owner still refuses. This is safe (listed, never lost), and the reply text is good enough until S5 and Q2 are settled.
+
+#### T4: info. The race is not in the automatic checks
+The two-session race needs two connections and a test-only delay to make capture lose. It was run by hand here, as it was
+in the review of 0065. A repeatable race script in `db/tests` would be worth adding with the webhook work.
+
+### Questions for Param
+None new. Q1–Q3 still stand. S5 depends on Q2.
+
+### What is on branch `review/money-pr2-0066` (from `e076962`)
+- `supabase/functions/razorpay/index.ts` (T1, T2: replies and retries only; posts nothing, changes no table).
+- `specs/payments/SPEC.md` and `specs/payments/CHANGELOG.md`.
+- This report.
+- No migration: 0066 needs no change. No PR was opened. Nothing was approved or merged, and nothing was pushed to
+  `claude/keen-tesla-679xam`.
